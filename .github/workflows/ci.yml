@@ -1,6 +1,8 @@
 # Build anywin and run the whole test suite (tests/run.sh) on every push and pull request.
 # Arch Linux container: it ships ImageMagick 7 (`magick`), MinGW-w64, Xvfb, Mesa's software
-# Vulkan driver (lavapipe) and a static glibc (libc.a), which the tests need.
+# Vulkan driver (lavapipe) and a static glibc (libc.a), which the tests need.  `wayland` provides
+# wayland-scanner and libwayland-server for the Wayland backend tests; without it they skip, and
+# python-pillow for tests/todo_p0_check.py, which reads the screenshots it takes.
 name: CI
 
 on:
@@ -21,6 +23,8 @@ jobs:
             mingw-w64-gcc clang \
             xorg-server-xvfb xorg-xprop xdotool metacity imagemagick \
             vulkan-icd-loader vulkan-swrast libxcb \
+            wayland wayland-protocols \
+            python-pillow \
             ttf-dejavu ttf-liberation
 
       - uses: actions/checkout@v4

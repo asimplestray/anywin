@@ -1,9 +1,12 @@
-/* anywin platform layer (gui.h plat_*): raw X11 core-protocol client over a unix socket.
+/* anywin platform layer, X11 backend (gui.h plat_* via plat.c): raw X11 core-protocol client over a
+ * unix socket.
  * No libX11 / libxcb.  Scope and deferrals: PLAN-CORE.md 3.8 (no TCP, BIG-REQUESTS,
  * INCR, ARGB tray visual, tray re-dock).  Window contents go through MIT-SHM when the server
- * offers it (ANYWIN_NO_SHM=1 forces PutImage over the socket).  Requests are buffered; plat_flush / plat_poll /
+ * offers it (ANYWIN_NO_SHM=1 forces PutImage over the socket).  Requests are buffered; x11plat_flush / x11plat_poll /
  * blocking replies send them.  Nothing here is application specific. */
 #include "gui.h"
+#include "keys.h"
+#include "plat_backend.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -571,140 +574,10 @@ static uint32_t mods_of(unsigned st) {
     return m;
 }
 
-/* Windows virtual-key code for a keysym (unshifted level).  *ext: extended-key flag. */
-static int vk_of(uint32_t ks, int *ext) {
-    *ext = 0;
-    if (ks >= 'a' && ks <= 'z') return (int)ks - 32;
-    if ((ks >= 'A' && ks <= 'Z') || (ks >= '0' && ks <= '9')) return (int)ks;
-    if (ks >= 0xffb0 && ks <= 0xffb9) return 0x60 + (int)(ks - 0xffb0);
-    if (ks >= 0xffbe && ks <= 0xffd5) return 0x70 + (int)(ks - 0xffbe);
-    switch (ks) {
-    case ' ': case 0xff80: return 0x20;
-    case ';': return 0xBA;
-    case '=': return 0xBB;
-    case ',': return 0xBC;
-    case '-': return 0xBD;
-    case '.': return 0xBE;
-    case '/': return 0xBF;
-    case '`': return 0xC0;
-    case '[': return 0xDB;
-    case '\\': return 0xDC;
-    case ']': return 0xDD;
-    case '\'': return 0xDE;
-    case 0xff08: return 0x08;
-    case 0xff09: case 0xfe20: return 0x09;
-    case 0xff0d: return 0x0D;
-    case 0xff8d: *ext = 1; return 0x0D;
-    case 0xff1b: return 0x1B;
-    case 0xff13: return 0x13;
-    case 0xff14: return 0x91;
-    case 0xff61: *ext = 1; return 0x2C;
-    case 0xff7f: *ext = 1; return 0x90;
-    case 0xffe5: return 0x14;
-    case 0xffe1: case 0xffe2: return 0x10;
-    case 0xffe3: return 0x11;
-    case 0xffe4: *ext = 1; return 0x11;
-    case 0xffe9: case 0xffe7: case 0xffe8: return 0x12;
-    case 0xffea: *ext = 1; return 0x12;
-    case 0xffeb: return 0x5B;
-    case 0xffec: *ext = 1; return 0x5C;
-    case 0xff67: *ext = 1; return 0x5D;
-    case 0xff50: case 0xff95: *ext = 1; return 0x24;
-    case 0xff51: case 0xff96: *ext = 1; return 0x25;
-    case 0xff52: case 0xff97: *ext = 1; return 0x26;
-    case 0xff53: case 0xff98: *ext = 1; return 0x27;
-    case 0xff54: case 0xff99: *ext = 1; return 0x28;
-    case 0xff55: case 0xff9a: *ext = 1; return 0x21;
-    case 0xff56: case 0xff9b: *ext = 1; return 0x22;
-    case 0xff57: case 0xff9c: *ext = 1; return 0x23;
-    case 0xff9d: return 0x0C;
-    case 0xff63: case 0xff9e: *ext = 1; return 0x2D;
-    case 0xffff: case 0xff9f: *ext = 1; return 0x2E;
-    case 0xffaa: return 0x6A;
-    case 0xffab: return 0x6B;
-    case 0xffac: return 0x6C;
-    case 0xffad: return 0x6D;
-    case 0xffae: return 0x6E;
-    case 0xffaf: *ext = 1; return 0x6F;
-    default: return 0;
-    }
-}
-
-/* PC set-1 scancode (0x100 = extended, the E0 prefix) of an X keycode.  X servers on Linux (Xorg with
- * evdev/libinput, Xwayland, Xvfb) use keycode = evdev code + 8; evdev codes 1..88 are the set-1 codes
- * of the main block, the rest (arrows, the navigation block, right Ctrl/Alt, ...) need this table. */
-static int scancode_of(unsigned kc) {
-    unsigned ev = kc >= 8 ? kc - 8 : 0;
-    if (ev >= 1 && ev <= 88)
-        return ev == 69 ? 0x145 : (int)ev; /* Num Lock is reported as an extended 0x45 */
-    if (ev >= 183 && ev <= 194)              /* F13..F24 */
-        return ev == 194 ? 0x76 : 0x64 + (int)(ev - 183);
-    switch (ev) {
-    case 89:  return 0x73;  /* KEY_RO (ABNT2 "/?", JIS "\\_") */
-    case 92:  return 0x79;  /* henkan */
-    case 93:  return 0x70;  /* katakana/hiragana */
-    case 94:  return 0x7B;  /* muhenkan */
-    case 96:  return 0x11C; /* keypad Enter */
-    case 97:  return 0x11D; /* right Ctrl */
-    case 98:  return 0x135; /* keypad / */
-    case 99:  return 0x137; /* Print Screen */
-    case 100: return 0x138; /* right Alt / AltGr */
-    case 102: return 0x147; /* Home */
-    case 103: return 0x148; /* Up */
-    case 104: return 0x149; /* Page Up */
-    case 105: return 0x14B; /* Left */
-    case 106: return 0x14D; /* Right */
-    case 107: return 0x14F; /* End */
-    case 108: return 0x150; /* Down */
-    case 109: return 0x151; /* Page Down */
-    case 110: return 0x152; /* Insert */
-    case 111: return 0x153; /* Delete */
-    case 113: return 0x120; /* mute */
-    case 114: return 0x12E; /* volume down */
-    case 115: return 0x130; /* volume up */
-    case 116: return 0x15E; /* power */
-    case 117: return 0x59;  /* keypad = */
-    case 119: return 0x45;  /* Pause (WM_KEYDOWN reports 0x45 without the extended bit) */
-    case 121: return 0x7E;  /* keypad , (ABNT2 keypad ".") */
-    case 122: return 0x72;  /* hangeul */
-    case 123: return 0x71;  /* hanja */
-    case 124: return 0x7D;  /* yen */
-    case 125: return 0x15B; /* left Windows */
-    case 126: return 0x15C; /* right Windows */
-    case 127: return 0x15D; /* menu (Apps) */
-    case 128: return 0x168; /* browser stop */
-    case 140: return 0x121; /* calculator */
-    case 142: return 0x15F; /* sleep */
-    case 143: return 0x163; /* wake */
-    case 155: return 0x16C; /* mail */
-    case 156: return 0x166; /* favorites */
-    case 157: return 0x16B; /* my computer */
-    case 158: return 0x16A; /* browser back */
-    case 159: return 0x169; /* browser forward */
-    case 163: return 0x119; /* next track */
-    case 164: return 0x122; /* play/pause */
-    case 165: return 0x110; /* previous track */
-    case 166: return 0x124; /* stop */
-    case 172: return 0x132; /* browser home */
-    case 173: return 0x167; /* browser refresh */
-    case 217: return 0x165; /* browser search */
-    case 226: return 0x16D; /* media select */
-    default:  return 0;
-    }
-}
-
-/* Virtual key by position for keys whose keysym has no VK of its own (non-ASCII characters and dead
- * keys of a national layout, e.g. "ç" and the dead acute on ABNT2): the VK_OEM_* a Windows layout
- * gives the key at that position. */
-static int oem_vk_of(int sc) {
-    switch (sc) {
-    case 0x0C: return 0xBD; case 0x0D: return 0xBB; case 0x1A: return 0xDB; case 0x1B: return 0xDD;
-    case 0x27: return 0xBA; case 0x28: return 0xDE; case 0x29: return 0xC0; case 0x2B: return 0xDC;
-    case 0x33: return 0xBC; case 0x34: return 0xBE; case 0x35: return 0xBF; case 0x56: return 0xE2;
-    case 0x73: return 0xC1; case 0x7E: return 0xC2;
-    default:   return 0;
-    }
-}
+/* Keysym -> VK / scancode / text live in keys.c, shared with the Wayland backend. */
+static int vk_of(uint32_t ks, int *ext) { return aw_vk_of_keysym(ks, ext); }
+static int scancode_of(unsigned kc) { return aw_scancode_of_evdev(kc >= AW_EVDEV_X_OFFSET ? kc - AW_EVDEV_X_OFFSET : 0); }
+static int oem_vk_of(int sc) { return aw_oem_vk_of_scancode(sc); }
 
 /* Keysym whose level (shift / AltGr / caps lock) gives the character for a key. */
 static uint32_t text_keysym(unsigned kc, unsigned st) {
@@ -717,50 +590,8 @@ static uint32_t text_keysym(unsigned kc, unsigned st) {
     return ks;
 }
 
-static size_t utf8_encode(uint32_t cp, char *o) {
-    if (cp < 0x80) {
-        o[0] = (char)cp;
-        return 1;
-    }
-    if (cp < 0x800) {
-        o[0] = (char)(0xc0 | (cp >> 6));
-        o[1] = (char)(0x80 | (cp & 0x3f));
-        return 2;
-    }
-    if (cp < 0x10000) {
-        o[0] = (char)(0xe0 | (cp >> 12));
-        o[1] = (char)(0x80 | ((cp >> 6) & 0x3f));
-        o[2] = (char)(0x80 | (cp & 0x3f));
-        return 3;
-    }
-    o[0] = (char)(0xf0 | (cp >> 18));
-    o[1] = (char)(0x80 | ((cp >> 12) & 0x3f));
-    o[2] = (char)(0x80 | ((cp >> 6) & 0x3f));
-    o[3] = (char)(0x80 | (cp & 0x3f));
-    return 4;
-}
-
 /* UTF-8 text a key press produces (control characters included), "" if none. */
-static void key_text(uint32_t ks, unsigned st, char out[8]) {
-    uint32_t cp = 0;
-    out[0] = 0;
-    if (ks == 0xff08) cp = '\b';
-    else if (ks == 0xff09) cp = '\t';
-    else if (ks == 0xff0d || ks == 0xff8d) cp = '\r';
-    else if (ks == 0xff1b) cp = 0x1b;
-    else if (ks == 0xff80) cp = ' ';
-    else if (ks >= 0xffb0 && ks <= 0xffb9) cp = '0' + (ks - 0xffb0);
-    else if (ks == 0xffaa) cp = '*';
-    else if (ks == 0xffab) cp = '+';
-    else if (ks == 0xffad) cp = '-';
-    else if (ks == 0xffae) cp = '.';
-    else if (ks == 0xffaf) cp = '/';
-    else if (ks < 0x100) cp = ks >= 0x20 && ks != 0x7f ? ks : 0;
-    else if (ks >= 0x01000000 && ks <= 0x0110ffff) cp = ks - 0x01000000;
-    if (!cp) return;
-    if ((st & 0x04) && ((cp >= 0x40 && cp <= 0x5f) || (cp >= 0x61 && cp <= 0x7a))) cp &= 0x1f;
-    out[utf8_encode(cp, out)] = 0;
-}
+static void key_text(uint32_t ks, unsigned st, char out[8]) { aw_key_text(ks, (st & 0x04) != 0, out); }
 
 /* ======================================================================
  * Event queue
@@ -916,7 +747,7 @@ static void xi_init(void) {
     TRACE("x11: XInput %d raw motion available (%d devices)\n", vmaj, xi.ndev);
 }
 
-int plat_raw_motion(int on) {
+int x11plat_raw_motion(int on) {
     X_GUARD();
     if (X.state != 2) return 0;
     if (xi.state == 0) xi_init();
@@ -987,7 +818,7 @@ static void xi_raw_motion(const uint8_t *p) {
 static pthread_mutex_t g_keymap_mu = PTHREAD_MUTEX_INITIALIZER;
 static uint8_t g_keymap[32]; /* X keymap bits of the last KeymapNotify, bit kc = keycode kc held */
 
-void plat_keymap_held(uint8_t held[512]) {
+void x11plat_keymap_held(uint8_t held[512]) {
     uint8_t km[32];
     pthread_mutex_lock(&g_keymap_mu);
     memcpy(km, g_keymap, 32);
@@ -1261,7 +1092,7 @@ static void dispatch(const uint8_t *p) {
     }
 }
 
-/* Extra fd sources (plat_add_fd_source): Winsock sockets polled with the X connection. */
+/* Extra fd sources (x11plat_add_fd_source): Winsock sockets polled with the X connection. */
 #define FD_SRC_MAX 4
 #define FD_SRC_ENTRIES 256
 static struct {
@@ -1270,7 +1101,7 @@ static struct {
 } fd_src[FD_SRC_MAX];
 static volatile int fd_src_n;
 
-void plat_add_fd_source(int (*fill)(struct pollfd *, int), void (*ready)(struct pollfd *, int)) {
+void x11plat_add_fd_source(int (*fill)(struct pollfd *, int), void (*ready)(struct pollfd *, int)) {
     int n = fd_src_n;
     if (n >= FD_SRC_MAX) return;
     fd_src[n].fill = fill;
@@ -1612,7 +1443,7 @@ static void ensure_clip_win(void) {
 /* ======================================================================
  * gui.h: platform API
  * ====================================================================== */
-int plat_init(void) {
+int x11plat_init(void) {
     for (;;) {
         int st = __atomic_load_n(&X.state, __ATOMIC_ACQUIRE);
         if (st == 2) return 1;
@@ -1629,11 +1460,11 @@ int plat_init(void) {
     }
 }
 
-int plat_fd(void) { return X.state == 2 ? X.fd : -1; }
+int x11plat_fd(void) { return X.state == 2 ? X.fd : -1; }
 
-uint32_t plat_window_create(int x, int y, int w, int h, int kind, uint32_t owner) {
+uint32_t x11plat_window_create(int x, int y, int w, int h, int kind, uint32_t owner) {
     X_GUARD();
-    if (!plat_init()) return 0;
+    if (!x11plat_init()) return 0;
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     uint32_t id = rid_alloc();
@@ -1684,7 +1515,7 @@ uint32_t plat_window_create(int x, int y, int w, int h, int kind, uint32_t owner
     return id;
 }
 
-void plat_window_destroy(uint32_t win) {
+void x11plat_window_destroy(uint32_t win) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     for (int i = 0; i < X.ntray; i++)
@@ -1706,7 +1537,7 @@ void plat_window_destroy(uint32_t win) {
     rq_end();
 }
 
-void plat_window_show(uint32_t win, int show) {
+void x11plat_window_show(uint32_t win, int show) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     struct xwin *w = win_find(win);
@@ -1719,7 +1550,7 @@ void plat_window_show(uint32_t win, int show) {
 
 /* Screen coordinates.  A managed, mapped window under a WM moves through _NET_MOVERESIZE_WINDOW
  * (static gravity: x/y are the client area's top-left); otherwise ConfigureWindow directly. */
-void plat_window_move(uint32_t win, int x, int y, int w, int h) {
+void x11plat_window_move(uint32_t win, int x, int y, int w, int h) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     if (w < 1) w = 1;
@@ -1747,7 +1578,7 @@ void plat_window_move(uint32_t win, int x, int y, int w, int h) {
     rq_end();
 }
 
-void plat_window_set_title(uint32_t win, const char *utf8) {
+void x11plat_window_set_title(uint32_t win, const char *utf8) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     if (!utf8) utf8 = "";
@@ -1758,7 +1589,7 @@ void plat_window_set_title(uint32_t win, const char *utf8) {
     free(l1);
 }
 
-void plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h) {
+void x11plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     if (!argb || w <= 0 || h <= 0) {
@@ -1778,7 +1609,7 @@ void plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h) {
     free(v);
 }
 
-void plat_window_set_resizable(uint32_t win, int resizable) {
+void x11plat_window_set_resizable(uint32_t win, int resizable) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     struct xwin *r = win_find(win);
@@ -1787,7 +1618,7 @@ void plat_window_set_resizable(uint32_t win, int resizable) {
     write_size_hints(win, r->x, r->y, r->w, r->h, r->resizable);
 }
 
-void plat_window_activate(uint32_t win) {
+void x11plat_window_activate(uint32_t win) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     if (X.have_wm) {
@@ -1806,14 +1637,14 @@ void plat_window_activate(uint32_t win) {
     rq_end();
 }
 
-void plat_window_minimize(uint32_t win) {
+void x11plat_window_minimize(uint32_t win) {
     X_GUARD();
     if (X.state != 2 || !win || !X.have_wm) return;
     uint32_t d[5] = {3, 0, 0, 0, 0}; /* IconicState */
     send_cm(X.root, MASK_SubstructureRedirect | MASK_SubstructureNotify, win, A(A_WM_CHANGE_STATE), d);
 }
 
-void plat_window_maximize(uint32_t win, int on) {
+void x11plat_window_maximize(uint32_t win, int on) {
     X_GUARD();
     if (X.state != 2 || !win || !X.have_wm) return;
     uint32_t d[5] = {on ? 1u : 0u, A(A_NET_WM_STATE_MAXIMIZED_VERT), A(A_NET_WM_STATE_MAXIMIZED_HORZ), 1, 0};
@@ -1824,7 +1655,7 @@ void plat_window_maximize(uint32_t win, int on) {
  * (_MOTIF_WM_HINTS); fullscreen = _NET_WM_STATE_FULLSCREEN, for a frameless window over the whole
  * screen (the window manager then stacks it above panels and does not constrain it to the work area).
  * Only changes are sent. An unmapped window gets the property itself, a mapped one asks the WM. */
-void plat_window_set_frame(uint32_t win, int decorated, int fullscreen) {
+void x11plat_window_set_frame(uint32_t win, int decorated, int fullscreen) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     struct xwin *r = win_find(win);
@@ -1864,7 +1695,7 @@ void plat_window_set_frame(uint32_t win, int decorated, int fullscreen) {
     r->fullscreen = fullscreen;
 }
 
-void plat_window_get_pos(uint32_t win, int *x, int *y) {
+void x11plat_window_get_pos(uint32_t win, int *x, int *y) {
     X_GUARD();
     struct xwin *r = win_find(win);
     int rx = r ? r->x : 0, ry = r ? r->y : 0;
@@ -2097,7 +1928,7 @@ static int shm_put(uint32_t win, int x, int y, int w, int h, const uint32_t *bas
     return 1;
 }
 
-void plat_put(uint32_t win, const aw_surface *s, const RECT *r) {
+void x11plat_put(uint32_t win, const aw_surface *s, const RECT *r) {
     X_GUARD();
     if (X.state != 2 || !win || !s) return;
     int x0 = 0, y0 = 0, x1 = s->w, y1 = s->h;
@@ -2116,7 +1947,7 @@ void plat_put(uint32_t win, const aw_surface *s, const RECT *r) {
  * the window whenever it becomes visible (first map, WM reparent, workspace switch, resize) instead
  * of relying on the app to handle Expose.  The bitmap is uploaded once per update; ClearArea copies
  * it into the window on the server side. */
-void plat_window_set_content(uint32_t win, const aw_surface *s, const RECT *r) {
+void x11plat_window_set_content(uint32_t win, const aw_surface *s, const RECT *r) {
     X_GUARD();
     if (X.state != 2 || !win || !s || s->w < 1 || s->h < 1) return;
     struct xwin *rec = win_find(win);
@@ -2151,13 +1982,13 @@ void plat_window_set_content(uint32_t win, const aw_surface *s, const RECT *r) {
         rec->content_w = s->w;
         rec->content_h = s->h;
         RECT full = {0, 0, s->w, s->h};
-        plat_put(pm, s, &full);
+        x11plat_put(pm, s, &full);
         x0 = 0;
         y0 = 0;
         x1 = s->w;
         y1 = s->h;
     } else {
-        plat_put(rec->content_pm, s, r);
+        x11plat_put(rec->content_pm, s, r);
     }
     if (x0 >= x1 || y0 >= y1) return;
     rq_begin(OP_ClearArea, 0); /* second header byte: exposures = false */
@@ -2169,12 +2000,12 @@ void plat_window_set_content(uint32_t win, const aw_surface *s, const RECT *r) {
     rq_end();
 }
 
-void plat_flush(void) {
+void x11plat_flush(void) {
     X_GUARD();
     if (X.state == 2) flush_out();
 }
 
-int plat_poll(aw_plat_event *ev, int timeout_ms) {
+int x11plat_poll(aw_plat_event *ev, int timeout_ms) {
     if (X.state != 2) return 0;
     int64_t end = timeout_ms < 0 ? -1 : now_ms() + timeout_ms;
     for (;;) {
@@ -2199,14 +2030,14 @@ int plat_poll(aw_plat_event *ev, int timeout_ms) {
     }
 }
 
-void plat_wakeup(void) {
+void x11plat_wakeup(void) {
     if (X.state != 2) return;
     char c = 1;
     ssize_t r = write(X.wake_w, &c, 1);
     (void)r;
 }
 
-void plat_cursor_pos(int *x, int *y) {
+void x11plat_cursor_pos(int *x, int *y) {
     X_GUARD();
     *x = 0;
     *y = 0;
@@ -2222,7 +2053,7 @@ void plat_cursor_pos(int *x, int *y) {
     }
 }
 
-void plat_screen_size(int *w, int *h) {
+void x11plat_screen_size(int *w, int *h) {
     *w = X.state == 2 ? (int)X.root_w : 0;
     *h = X.state == 2 ? (int)X.root_h : 0;
 }
@@ -2286,7 +2117,7 @@ static uint32_t cursor_for(int idc) {
 }
 
 static uint32_t x_blank_cursor(void); /* wC block at the end of the file */
-void plat_set_cursor(uint32_t win, int idc) {
+void x11plat_set_cursor(uint32_t win, int idc) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     uint32_t cid = idc == PLAT_CURSOR_HIDDEN ? x_blank_cursor() : idc ? cursor_for(idc) : 0;
@@ -2297,7 +2128,7 @@ void plat_set_cursor(uint32_t win, int idc) {
     rq_end();
 }
 
-int plat_grab(uint32_t win, int on) {
+int x11plat_grab(uint32_t win, int on) {
     X_GUARD();
     if (X.state != 2) return 0;
     if (!on) {
@@ -2335,9 +2166,9 @@ int plat_grab(uint32_t win, int on) {
     return ok;
 }
 
-void plat_clipboard_set(const char *utf8) {
+void x11plat_clipboard_set(const char *utf8) {
     X_GUARD();
-    if (!plat_init()) return; /* the clipboard lives on the X display: connect even without windows */
+    if (!x11plat_init()) return; /* the clipboard lives on the X display: connect even without windows */
     free(X.clip_text);
     X.clip_text = utf8 ? strdup(utf8) : NULL;
     if (X.clip_text) ensure_clip_win();
@@ -2387,9 +2218,9 @@ static char *clipboard_fetch_remote(void) {
     return out;
 }
 
-char *plat_clipboard_get(void) {
+char *x11plat_clipboard_get(void) {
     X_GUARD();
-    if (!plat_init()) return NULL;
+    if (!x11plat_init()) return NULL;
     if (X.clip_text) return strdup(X.clip_text);
     return clipboard_fetch_remote();
 }
@@ -2401,9 +2232,9 @@ static int tray_index(uint32_t win) {
     return -1;
 }
 
-uint32_t plat_tray_add(int *icon_size) {
+uint32_t x11plat_tray_add(int *icon_size) {
     X_GUARD();
-    if (!plat_init() || X.ntray == MAX_TRAY) return 0;
+    if (!x11plat_init() || X.ntray == MAX_TRAY) return 0;
     char name[48];
     snprintf(name, sizeof name, "_NET_SYSTEM_TRAY_S%d", X.screen_num);
     uint32_t sel = intern(name, 1);
@@ -2454,12 +2285,12 @@ uint32_t plat_tray_add(int *icon_size) {
     return icon;
 }
 
-void plat_tray_remove(uint32_t win) { plat_window_destroy(win); }
+void x11plat_tray_remove(uint32_t win) { x11plat_window_destroy(win); }
 
 /* Composites the ARGB icon over the tray background (sampled once from the icon window, which
  * shows the tray's ParentRelative background before the first draw) and scales it to the icon
  * size with area averaging. */
-void plat_tray_draw(uint32_t win, const uint32_t *argb, int w, int h) {
+void x11plat_tray_draw(uint32_t win, const uint32_t *argb, int w, int h) {
     X_GUARD();
     if (X.state != 2 || !argb || w <= 0 || h <= 0) return;
     int ti = tray_index(win);
@@ -2544,7 +2375,7 @@ void plat_tray_draw(uint32_t win, const uint32_t *argb, int w, int h) {
     free(tmp);
 }
 
-void plat_bell(void) {
+void x11plat_bell(void) {
     X_GUARD();
     if (X.state != 2) return;
     rq_begin(OP_Bell, 0);
@@ -2564,7 +2395,7 @@ void plat_bell(void) {
 /* Confines the pointer to `win` (GrabPointer with confine_to; events keep flowing to the app's own
  * windows).  on = 0 releases the grab.  Returns 1 when the request was accepted. */
 static int x_confined; /* this block holds the pointer grab */
-int plat_confine_pointer(uint32_t win, int on) {
+int x11plat_confine_pointer(uint32_t win, int on) {
     X_GUARD();
     if (X.state != 2) return 0;
     if (!on || !win) {
@@ -2592,7 +2423,7 @@ int plat_confine_pointer(uint32_t win, int on) {
     return ok;
 }
 
-void plat_warp_pointer(int x, int y) {
+void x11plat_warp_pointer(int x, int y) {
     X_GUARD();
     if (X.state != 2) return;
     rq_begin(OPX_WarpPointer, 0);
@@ -2608,7 +2439,7 @@ void plat_warp_pointer(int x, int y) {
     flush_out();
 }
 
-void plat_window_set_opacity(uint32_t win, int alpha) {
+void x11plat_window_set_opacity(uint32_t win, int alpha) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     uint32_t atom = intern("_NET_WM_WINDOW_OPACITY", 0);
@@ -2627,7 +2458,7 @@ void plat_window_set_opacity(uint32_t win, int alpha) {
 
 /* _NET_WM_BYPASS_COMPOSITOR (EWMH): 0 no preference, 1 the window asks to be unredirected when it
  * covers the screen, 2 it asks never to be unredirected. */
-void plat_window_bypass_compositor(uint32_t win, int mode) {
+void x11plat_window_bypass_compositor(uint32_t win, int mode) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     uint32_t atom = intern("_NET_WM_BYPASS_COMPOSITOR", 0);
@@ -2710,7 +2541,7 @@ static uint32_t x_blank_cursor(void) {
 
 /* Two-colour cursor (white where the image is light, black where dark) from a 0xAARRGGBB image;
  * pixels with alpha < 128 are transparent.  Returns 0 when there is no display or the size is odd. */
-uint32_t plat_cursor_create_argb(const uint32_t *argb, int w, int h, int hotx, int hoty) {
+uint32_t x11plat_cursor_create_argb(const uint32_t *argb, int w, int h, int hotx, int hoty) {
     X_GUARD();
     if (X.state != 2 || !argb || w <= 0 || h <= 0 || w > 256 || h > 256) return 0;
     int stride = ((w + 31) / 32) * 4;
@@ -2736,7 +2567,7 @@ uint32_t plat_cursor_create_argb(const uint32_t *argb, int w, int h, int hotx, i
     return x_cursor_from_bitmaps(sp, mp, hotx, hoty);
 }
 
-void plat_cursor_free(uint32_t cid) {
+void x11plat_cursor_free(uint32_t cid) {
     X_GUARD();
     if (X.state != 2 || !cid) return;
     rq_begin(OP_FreeCursor, 0);
@@ -2744,7 +2575,7 @@ void plat_cursor_free(uint32_t cid) {
     rq_end();
 }
 
-void plat_set_cursor_id(uint32_t win, uint32_t cid) {
+void x11plat_set_cursor_id(uint32_t win, uint32_t cid) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     rq_begin(OP_ChangeWindowAttributes, 0);
@@ -2757,10 +2588,10 @@ void plat_set_cursor_id(uint32_t win, uint32_t cid) {
 /* ======================================================================
  * Child windows for GPU presentation (vulkan_1.c): an InputOutput child of a top-level window,
  * default visual, background None and no event mask, so input still goes to the parent and the
- * runtime's own drawing of the parent is clipped around it.  plat_sync() makes sure the server has
+ * runtime's own drawing of the parent is clipped around it.  x11plat_sync() makes sure the server has
  * created it before another X connection (the Vulkan driver's) refers to it.
  * ====================================================================== */
-uint32_t plat_child_create(uint32_t parent, int x, int y, int w, int h, int visible) {
+uint32_t x11plat_child_create(uint32_t parent, int x, int y, int w, int h, int visible) {
     X_GUARD();
     if (X.state != 2 || !parent) return 0;
     if (w < 1) w = 1;
@@ -2788,7 +2619,7 @@ uint32_t plat_child_create(uint32_t parent, int x, int y, int w, int h, int visi
     return id;
 }
 
-void plat_child_configure(uint32_t win, int x, int y, int w, int h, int visible) {
+void x11plat_child_configure(uint32_t win, int x, int y, int w, int h, int visible) {
     X_GUARD();
     if (X.state != 2 || !win) return;
     if (w < 1) w = 1;
@@ -2808,10 +2639,73 @@ void plat_child_configure(uint32_t win, int x, int y, int w, int h, int visible)
     x_sync(); /* the driver reads the new size on its own connection */
 }
 
-void plat_sync(void) {
+void x11plat_sync(void) {
     X_GUARD();
     if (X.state != 2) return;
     x_sync();
 }
 
-uint32_t plat_root_visual(void) { return plat_init() ? X.root_visual : 0; }
+uint32_t x11plat_root_visual(void) { return x11plat_init() ? X.root_visual : 0; }
+
+/* ======================================================================
+ * Backend vtable (plat.c dispatch) and the "can we use X11?" probe.
+ * ====================================================================== */
+/* 1 when DISPLAY names a local unix-socket display, without opening it: the X11 backend is the
+ * fallback, so it is chosen whenever Wayland is not, and a broken X setup still fails as before. */
+static int x11_probe(void) {
+    const char *d = getenv("DISPLAY");
+    if (!d || !*d) return 0;
+    const char *colon = strrchr(d, ':');
+    if (!colon) return 0;
+    size_t hl = (size_t)(colon - d);
+    if (hl != 0 && !(hl == 4 && !strncmp(d, "unix", 4))) return 0;
+    return 1;
+}
+
+const aw_backend aw_backend_x11 = {
+    .name = "x11",
+    .probe = x11_probe,
+    .init = x11plat_init,
+    .fd = x11plat_fd,
+    .window_create = x11plat_window_create,
+    .window_destroy = x11plat_window_destroy,
+    .window_show = x11plat_window_show,
+    .window_move = x11plat_window_move,
+    .window_set_title = x11plat_window_set_title,
+    .window_set_icon = x11plat_window_set_icon,
+    .window_set_resizable = x11plat_window_set_resizable,
+    .window_activate = x11plat_window_activate,
+    .window_minimize = x11plat_window_minimize,
+    .window_maximize = x11plat_window_maximize,
+    .window_set_frame = x11plat_window_set_frame,
+    .window_get_pos = x11plat_window_get_pos,
+    .put = x11plat_put,
+    .window_set_content = x11plat_window_set_content,
+    .flush = x11plat_flush,
+    .poll = x11plat_poll,
+    .wakeup = x11plat_wakeup,
+    .add_fd_source = x11plat_add_fd_source,
+    .cursor_pos = x11plat_cursor_pos,
+    .keymap_held = x11plat_keymap_held,
+    .raw_motion = x11plat_raw_motion,
+    .screen_size = x11plat_screen_size,
+    .set_cursor = x11plat_set_cursor,
+    .grab = x11plat_grab,
+    .clipboard_set = x11plat_clipboard_set,
+    .clipboard_get = x11plat_clipboard_get,
+    .tray_add = x11plat_tray_add,
+    .tray_remove = x11plat_tray_remove,
+    .tray_draw = x11plat_tray_draw,
+    .bell = x11plat_bell,
+    .confine_pointer = x11plat_confine_pointer,
+    .warp_pointer = x11plat_warp_pointer,
+    .window_set_opacity = x11plat_window_set_opacity,
+    .cursor_create_argb = x11plat_cursor_create_argb,
+    .cursor_free = x11plat_cursor_free,
+    .set_cursor_id = x11plat_set_cursor_id,
+    .child_create = x11plat_child_create,
+    .window_bypass_compositor = x11plat_window_bypass_compositor,
+    .child_configure = x11plat_child_configure,
+    .sync = x11plat_sync,
+    .root_visual = x11plat_root_visual,
+};

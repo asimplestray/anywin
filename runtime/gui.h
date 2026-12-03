@@ -62,7 +62,10 @@ int  rgn_contains_point(const aw_region *g, int x, int y);
 int  rgn_intersects_rect(const aw_region *g, const RECT *r);
 
 /* ======================================================================
- * Platform layer: raw X11 protocol client (x11.c).  No libX11.
+ * Platform layer.  Two native backends implement it (plat.c picks one):
+ *   x11.c      raw X11 core-protocol client over a unix socket.  No libX11.
+ *   wayland.c  native Wayland client; libwayland-client / libxkbcommon are dlopen'd.
+ * The choice is ANYWIN_BACKEND=x11|wayland, else Wayland when a compositor answers, else X11.
  * ====================================================================== */
 enum {
     PLAT_WIN_NORMAL = 0, /* managed, decorated top-level window */
@@ -110,6 +113,7 @@ typedef struct aw_plat_event {
 } aw_plat_event;
 
 int  plat_init(void);       /* 1 = display available. Idempotent, thread-safe. */
+const char *plat_backend_name(void); /* "wayland" or "x11": which backend plat.c picked */
 int  plat_fd(void);         /* connection fd (or -1) */
 uint32_t plat_window_create(int x, int y, int w, int h, int kind, uint32_t owner);
 void plat_window_destroy(uint32_t win);
@@ -144,7 +148,8 @@ void plat_set_cursor(uint32_t win, int idc);         /* IDC_* numeric id (32512 
 int  plat_grab(uint32_t win, int on);                /* pointer+keyboard grab (popup menus) */
 void plat_clipboard_set(const char *utf8);           /* take CLIPBOARD ownership */
 char *plat_clipboard_get(void);                      /* malloc'd UTF-8 or NULL */
-uint32_t plat_tray_add(int *icon_size);              /* XEmbed system tray icon window; 0 if no tray */
+/* XEmbed system tray icon window (X11); 0 if no tray.  Wayland has no tray protocol here: 0. */
+uint32_t plat_tray_add(int *icon_size);
 void plat_tray_remove(uint32_t win);
 void plat_tray_draw(uint32_t win, const uint32_t *argb, int w, int h); /* scaled, alpha over tray bg */
 void plat_bell(void);
@@ -152,17 +157,20 @@ void plat_bell(void);
 /* ---- STK bring-up additions (x11.c, marked block at the end of the file) ---- */
 #define PLAT_CURSOR_HIDDEN (-1)                       /* plat_set_cursor(win, PLAT_CURSOR_HIDDEN): blank cursor */
 int  plat_confine_pointer(uint32_t win, int on);      /* confine the pointer to the X window (ClipCursor) */
-void plat_warp_pointer(int x, int y);                 /* move the pointer to root coordinates (SetCursorPos) */
+void plat_warp_pointer(int x, int y);                 /* X11: move the pointer to root coords; Wayland: no-op */
 void plat_window_set_opacity(uint32_t win, int alpha);/* 0..255, _NET_WM_WINDOW_OPACITY (needs a compositor) */
 uint32_t plat_cursor_create_argb(const uint32_t *argb, int w, int h, int hotx, int hoty); /* 2-colour X cursor */
 void plat_cursor_free(uint32_t cid);
 void plat_set_cursor_id(uint32_t win, uint32_t cid);  /* cid from plat_cursor_create_argb (0: inherit) */
-/* child windows for GPU presentation (Vulkan swap chains): no events, background None */
+/* child windows for GPU presentation (Vulkan swap chains): no events, background None.
+ * X11 only: a Wayland surface has no child window and the compositor places it independently, so
+ * plat_child_create returns 0 there and vulkan_1.c fails cleanly instead of presenting (Vulkan on
+ * Wayland is not wired up yet; Direct3D through DXVK needs it). */
 uint32_t plat_child_create(uint32_t parent, int x, int y, int w, int h, int visible);
 void plat_window_bypass_compositor(uint32_t win, int mode); /* _NET_WM_BYPASS_COMPOSITOR */
 void plat_child_configure(uint32_t win, int x, int y, int w, int h, int visible); /* parent coords */
 void plat_sync(void);                                 /* round trip: the server has run every request */
-uint32_t plat_root_visual(void);                      /* default visual id (0: no display) */
+uint32_t plat_root_visual(void);                      /* default visual id (0: no display; 0 on Wayland) */
 
 /* ======================================================================
  * Fonts (font.c): TrueType (glyf) rasterizer with antialiasing, fonts

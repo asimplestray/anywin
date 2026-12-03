@@ -10,7 +10,15 @@ runtime/modules.c
 runtime/menu.c
 runtime/controls/button.c
 runtime/controls/common.c
+runtime/plat.c
+runtime/keys.c
 runtime/x11.c
+runtime/wayland.c
+runtime/wl_proto.c
+runtime/xdg_shell_proto.c
+runtime/cursor_shape_proto.c
+runtime/tablet_proto.c
+runtime/pointer_constraints_proto.c
 runtime/font.c
 runtime/msvcrt.c
 runtime/printf.c

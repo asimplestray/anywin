@@ -39,6 +39,10 @@ run() {
     printf '%-20s %-12s log: %s\n' "$name" "$st" "$log"
 }
 
+# The Wayland backend needs only wayland-scanner + libwayland-server (for the scripted compositor it
+# runs itself); the test skips when either is missing, so an X11-only machine still passes.
+run wayland          --tool wayland-scanner -- "$root/tests/wayland.sh" "$build"
+run wayland_stress   --tool wayland-scanner -- "$root/tests/wayland_stress.sh" "$build"
 run no_overfit       -- "$root/tests/no_overfit.sh"
 run check_hooks_core -- "$root/tests/check_hooks_core.sh" "$build"
 run check_imports    -- "$root/tests/check_imports.sh" "$build"

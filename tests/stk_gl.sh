@@ -21,7 +21,10 @@ x86_64-w64-mingw32-gcc -O1 -Wall -o "$exe" "$src" -lopengl32 -lgdi32 -luser32 \
 "$bin" "$exe" -o "$out" -r "$rt" >"$out.relink.log" 2>&1 \
     || { cat "$out.relink.log" >&2; echo "stk_gl: relink failed"; exit 1; }
 
-ANYWIN_STRICT=1 timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" "$out" >"$log" 2>&1
+# The program draws through GLX, so it needs the X11 backend: on a developer's Wayland session
+# the backend would (correctly) pick Wayland and refuse GL, and this would test the refusal
+# instead of the GL path.  Xvfb provides the X server; ANYWIN_BACKEND pins the backend.
+ANYWIN_STRICT=1 ANYWIN_BACKEND=x11 timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" "$out" >"$log" 2>&1
 status=$?
 cat "$log"
 if [ $status -ne 0 ]; then echo "stk_gl: FAIL (exit $status)"; exit 1; fi

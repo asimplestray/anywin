@@ -50,11 +50,24 @@ static HWND dc_hwnd(HDC hdc)
     return gdi_dc_window(hdc);
 }
 
+/* GLX draws into an X child window of an X parent, so a GL drawable exists only where there is an X
+ * display.  plat_root_visual() is 0 exactly when the active backend has none (gui.h): on Wayland
+ * `aw_win.xwin` is an opaque index into the backend's surface table, not an X id, so handing it to
+ * Xlib would address whatever X resource owns that number -- an unrelated client's window, or nothing.
+ * Both the drawable and the context are refused in that case, which is the same clean refusal
+ * plat_child_create() gives Vulkan; a program that needs GL runs with ANYWIN_BACKEND=x11. */
+static int gl_have_x(void)
+{
+    return plat_root_visual() != 0;
+}
+
 /* X geometry of a window's GL child: parent X window, position inside it, size, visibility */
 static int win_geom(HWND h, unsigned long *parent, int *x, int *y, int *w, int *hh, int *vis)
 {
     aw_win *aw = aw_win_from_hwnd(h);
     if (!aw || aw->destroyed || aw->is_message)
+        return 0;
+    if (!gl_have_x())
         return 0;
     aw_win *top = aw_top_ancestor(aw);
     if (!top || !top->xwin)
@@ -262,6 +275,13 @@ API(gdi32, int, ChoosePixelFormat, (HDC hdc, const PFD *want))
 API(gdi32, BOOL, SetPixelFormat, (HDC hdc, int fmt, const PFD *pfd))
 {
     (void)pfd;
+    if (!gl_have_x()) {
+        /* A pixel format is a promise that this window can be drawn through GL, which needs an X
+         * drawable.  On Wayland there is none, so refuse here as well: a program that ignores the
+         * context failure must not be left believing the window is set up for GL. */
+        aw_set_last_error(GLERR_NOT_SUPPORTED);
+        return FALSE;
+    }
     int n = glue_npf();
     if (!n) {
         aw_set_last_error(GLERR_NOT_SUPPORTED);
@@ -628,6 +648,11 @@ static int hdc_pixel_format(HDC hdc, HWND *hout)
 
 static HGLRC create_context(HDC hdc, struct wglctx *share, const int *glx_attribs)
 {
+    if (!gl_have_x()) {
+        /* No X display: there is no GLX drawable to bind the context to. */
+        aw_set_last_error(GLERR_NOT_SUPPORTED);
+        return NULL;
+    }
     if (!glue_init()) {
         aw_set_last_error(GLERR_NOT_SUPPORTED);
         return NULL;

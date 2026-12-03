@@ -22,13 +22,16 @@ is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COV
 
 ## Requirements
 
-- x86-64 Linux with an X server (Xorg, or XWayland on a Wayland desktop) for GUI programs.
+- x86-64 Linux with an X server (Xorg, or XWayland on a Wayland desktop) or a Wayland compositor
+  for GUI programs. On a Wayland session the program is a native Wayland client; on X11 it talks the
+  X11 protocol directly. `ANYWIN_BACKEND=x11|wayland` forces one.
 - To build anywin and relink programs: a C compiler (gcc; `CC` selects another), GNU make,
   binutils, and the static C library (`libc.a`: part of `glibc` on Arch, `libc6-dev` on
   Debian/Ubuntu, `glibc-static` on Fedora).
 - To run a relinked program: nothing for an ordinary program, which is a static ELF. Programs that
   use OpenGL, Vulkan (including Direct3D through DXVK) or sound load the host's `libGL`,
-  `libvulkan`, `libX11` / `libxcb` and `libpulse-simple` (see [How it works](#how-it-works)).
+  `libvulkan`, `libX11` / `libxcb` and `libpulse-simple`; a GUI program on a Wayland session loads
+  the host's `libwayland-client` and `libxkbcommon` (see [How it works](#how-it-works)).
 - To run the tests: MinGW-w64 (`x86_64-w64-mingw32-gcc`), Xvfb and xdotool; some tests also use
   clang, ImageMagick 7 (`magick`), metacity and Mesa's lavapipe. A test whose tools are missing is
   skipped.
@@ -49,7 +52,7 @@ With your own program:
 ```sh
 build/anywin --list app.exe            # which imports are implemented, which DLLs get bundled
 build/anywin app.exe -o app            # relink (DLLs next to the exe are bundled automatically)
-./app                                  # an ordinary X11 program
+./app                                  # a native X11 or Wayland program, whichever the session has
 build/anywin --bundle-all app.exe      # also every .dll/.pyd in the exe's folder tree (plugins,
                                        # Python extension modules: loaded by computed path)
 ANYWIN_DEBUG=1 ./app                   # also log failed GetProcAddress / LoadLibrary lookups
@@ -101,11 +104,15 @@ not tested yet.
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a
    file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1
    and Windows x64 SEH, including C++ exception unwinding.
-3. Windows, input, clipboard and the system tray go through a hand-written X11 wire-protocol
-   client, and text through a small TrueType rasterizer, so ordinary programs need no X11 or
-   font libraries and the output is a static ELF. Input reaches programs as window messages, raw
-   input (`WM_INPUT`) and DirectInput 8; relative mouse motion is the device's own (XInput 2 raw
-   motion), so mouse look works when a game recenters the pointer every frame.
+3. Windows, input, clipboard and the system tray go through a hand-written wire-protocol client
+   (X11) or a native Wayland client, and text through a small TrueType rasterizer, so ordinary
+   programs need no X11, Wayland or font libraries and the output is a static ELF. The backend is
+   chosen at run time: Wayland when a compositor answers, X11 otherwise, and `ANYWIN_BACKEND=x11`
+   or `ANYWIN_BACKEND=wayland` forces one. On Wayland the X11 client is not involved at all; the
+   Wayland and xkbcommon libraries are `dlopen`ed and the protocol bindings are compiled in, so a
+   build needs no wayland dev package. Input reaches programs as window messages, raw input
+   (`WM_INPUT`) and DirectInput 8; relative mouse motion is the device's own (XInput 2 raw motion),
+   so mouse look works when a game recenters the pointer every frame.
 4. Programs that use OpenGL are the exception: the GPU driver exists only as a shared library,
    so they are linked against the system libc and `dlopen` `libGL`, `libX11` and
    `libpulse-simple` at run time. Everything else is still relinked in at build time;
@@ -117,8 +124,10 @@ not tested yet.
    from the Khronos registry; Vulkan structures have the same layout on both sides).
    `VK_KHR_win32_surface` is offered to the program and backed by the host's xcb surface: the
    HWND gets an X child window over its client area that follows moves, resizes and show/hide.
-   So Direct3D 11 programs run with DXVK's unmodified `d3d11.dll` / `dxgi.dll` next
-   to the exe: they are bundled like any DLL, and DXVK renders on the host GPU.
+   So Direct3D 9/10/11 programs run with DXVK's unmodified `d3d11.dll` / `dxgi.dll` (etc.) next
+   to the exe: they are bundled like any DLL, and DXVK renders on the host GPU. This is the X11
+   path: on a Wayland session there is no child window to present into, so a Vulkan or D3D program
+   fails cleanly there (run it with `ANYWIN_BACKEND=x11` under XWayland instead).
 
 Rules: only general Win32 mechanisms, never application-specific behavior
 (`tests/no_overfit.sh` checks this); each new capability gets a regression test.

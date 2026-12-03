@@ -52,6 +52,7 @@ alternative was tried and is unsuitable for performance.
 |---|---|---|---|
 | OpenGL programs | libc (glibc), libGL, libX11, libpulse-simple via `dlopen` at run time | The GPU driver exists only as a host shared library. `--static` makes GL fail cleanly. | Open. See below. |
 | Vulkan programs, incl. Direct3D through DXVK's DLLs (any module that refers to `vulkan-1.dll`) | libc (glibc), `libvulkan.so.1` and `libxcb.so.1` via `dlopen` at run time; the host loader then loads the host's Vulkan drivers | The GPU driver exists only as a host shared library (a Vulkan ICD behind the host loader). The static alternative was tried: a `--static` relink has no Vulkan at all (`VK_ERROR_INITIALIZATION_FAILED`, D3D11 device creation fails, 0 frames; checked by `tests/vulkan_1.sh`). Measured cost of the dynamic part (glibc, ld.so, libm, libvulkan, libxcb + libXau/libXdmcp): 3.4 MB RSS, 0.8 MB PSS; `tests/bench_d3d11.py` shows the whole program still below Wine on memory, CPU, size and startup. | Open. See below. |
+| GUI programs on a Wayland session (`runtime/wayland.c`) | `libwayland-client.so.0` (and `libffi.so.8`, which it needs) plus `libxkbcommon.so.0`, via `dlopen` at run time | There is no static libwayland: the client library is a thin marshaller over a socket, and the compositor's protocol objects live behind it. The static alternative is the runtime's own wire client, which is what the X11 backend does and what this backend would need to reimplement for the Wayland protocol (wl_shm, xdg-shell, cursor-shape, data-device). That is not done yet. libxkbcommon is the same case: its keymap compiler is 440 KB of tables that the compositor's keymap needs, and the alternative is to parse the XKB text ourselves. The dynamic part is loaded only on a Wayland session and only when a compositor answers; the X11 backend and every console program never touch it. Measured cost (`/proc/<pid>/smaps` of `todo.exe` relinked with this backend, running against a compositor): `libwayland-client` 68 kB RSS / 13 kB PSS, `libffi` 60 kB / 8 kB, `libxkbcommon` 436 kB / 36 kB -- 564 kB RSS and 57 kB PSS together, loaded only when the Wayland backend is selected. On disk the three are 538 kB, and a program on an X11 session never opens them. | Open. See below. |
 
 Known work to keep the exception minimal:
 - Find out whether GL programs can be linked against a static libc without a second libc in the
@@ -65,6 +66,12 @@ Known work to keep the exception minimal:
 - Vulkan: the same libc question as for GL (the host's Vulkan drivers link against the host libc).
   `libxcb` is only the connection the driver presents through; it could go if the drivers accepted the
   runtime's own X11 wire client, which they do not.
+- Wayland: replace the `libwayland-client` dlopen with the runtime's own Wayland wire client, the way
+  the X11 backend talks the X11 protocol directly. The protocol is small (wl_display/wl_registry plus
+  wl_shm, xdg-shell, cursor-shape and data-device) and the generated bindings already describe the
+  wire format; only the marshalling layer would have to be written. `libxkbcommon` is the harder half
+  (an XKB keymap compiler); the fallback is to read the compositor's evdev keycodes and translate
+  them with the runtime's own tables, losing layout-specific text.
 
 ## Build, test and measure
 
