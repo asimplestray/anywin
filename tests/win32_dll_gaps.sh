@@ -23,6 +23,7 @@ x86_64-w64-mingw32-gcc -O1 -Wall -o "$exe" "$root/tests/win32_dll_gaps_probe.c" 
 "$bin" "$exe" -o "$out" -r "$rt" >"$out.relink.log" 2>&1 \
     || { cat "$out.relink.log"; echo "win32_dll_gaps: relink failed"; exit 1; }
 grep -q ', 0 unimplemented' "$out.relink.log" || { grep -i unimpl "$out.relink.log"; echo "win32_dll_gaps: unimplemented imports"; exit 1; }
+file "$out" | grep -q "statically linked" || { echo "win32_dll_gaps: the probe is not a static ELF"; exit 1; }
 
 font=$(find /usr/share/fonts -name '*.ttf' 2>/dev/null | head -1)
 winfont=""

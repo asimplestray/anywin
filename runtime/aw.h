@@ -102,6 +102,16 @@ struct aw_export {
     extern __typeof(target) __aw_##mod##_##name __attribute__((alias(#target)));                           \
     AW_EXPORT_ENTRY(mod, #name, __aw_##mod##_##name)
 
+#define AW_STR_(x) #x
+#define AW_STR(x) AW_STR_(x)
+
+/* A function run once at process start, after the TEB, the loader, the CRT and SEH are set up
+ * and before any DllMain, so it may call the runtime's WINAPI functions (start.c). For a part of
+ * the runtime linked only into some programs (steamclient.c), which has no place in start.c. */
+typedef void (*aw_init_fn)(void);
+#define AW_PROCESS_INIT(fn)                                                                                \
+    static const aw_init_fn __aw_init_##fn __attribute__((used, section("aw_inits"))) = fn;
+
 /* ---- runtime internals ------------------------------------------------ */
 extern char __aw_image_base[];
 extern const uint64_t __aw_image_entry;

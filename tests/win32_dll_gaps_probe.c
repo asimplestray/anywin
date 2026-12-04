@@ -474,11 +474,15 @@ static void test_secur32(void)
     memset(&cred, 0, sizeof cred);
     SECURITY_STATUS st = AcquireCredentialsHandleW(NULL, (WCHAR *)L"Negotiate", SECPKG_CRED_OUTBOUND, NULL, NULL,
                                                    NULL, NULL, &cred, &exp);
-    CHECKHRV(st, "AcquireCredentialsHandleW no package", SEC_E_NO_CREDENTIALS);
+    CHECKHRV(st, "AcquireCredentialsHandleW no package", SEC_E_SECPKG_NOT_FOUND);
     PSecPkgInfoW info = NULL;
     CHECKHRV(QuerySecurityPackageInfoW((WCHAR *)L"Negotiate", &info), "QuerySecurityPackageInfoW no package",
              SEC_E_SECPKG_NOT_FOUND);
-    CHECK(InitSecurityInterfaceW() == NULL, "InitSecurityInterfaceW NULL");
+    /* Schannel is only offered when the program ships an OpenSSL to run it on; this probe bundles
+     * none, so the static path must degrade cleanly instead of pretending TLS exists. */
+    CHECK(InitSecurityInterfaceW() == NULL, "InitSecurityInterfaceW NULL without OpenSSL");
+    CHECKHRV(QuerySecurityPackageInfoW((WCHAR *)L"Microsoft Unified Security Protocol Provider", &info),
+             "QuerySecurityPackageInfoW Schannel without OpenSSL", SEC_E_SECPKG_NOT_FOUND);
 }
 
 /* ---- locale names ---- */

@@ -262,6 +262,28 @@ int main(void)
     closesocket(e2);
     WSACloseEvent(ev);
 
+    /* 7b. WSAEventSelect sets the socket non-blocking, and clearing the registration (lNetworkEvents
+     * zero) does not change that: only ioctlsocket(FIONBIO) returns it to blocking. libcurl's poll
+     * waits this way and then issues recv expecting WSAEWOULDBLOCK rather than a block. */
+    SOCKET nb1, nb2;
+    pair(&nb1, &nb2);
+    WSAEVENT nev = WSACreateEvent();
+    check(WSAEventSelect(nb2, nev, FD_READ) == 0, "WSAEventSelect selects an event");
+    check(recv(nb2, buf, 1, 0) == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK,
+          "WSAEventSelect makes the socket non-blocking");
+    check(WSAEventSelect(nb2, nev, 0) == 0, "WSAEventSelect clears the registration");
+    check(recv(nb2, buf, 1, 0) == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK,
+          "clearing the registration leaves the socket non-blocking");
+    u_long nbon = 1;
+    check(ioctlsocket(nb2, FIONBIO, &nbon) == 0 && recv(nb2, buf, 1, 0) == SOCKET_ERROR &&
+              WSAGetLastError() == WSAEWOULDBLOCK,
+          "FIONBIO(1) keeps the socket non-blocking");
+    u_long nboff = 0;
+    check(ioctlsocket(nb2, FIONBIO, &nboff) == 0, "FIONBIO(0) restores blocking mode");
+    closesocket(nb1);
+    closesocket(nb2);
+    WSACloseEvent(nev);
+
     /* 8. a send from another thread wakes the blocked message loop */
     SOCKET w1, w2;
     pair(&w1, &w2);

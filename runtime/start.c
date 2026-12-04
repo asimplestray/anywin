@@ -149,6 +149,10 @@ extern void aw_kernel32_init(int argc, char **argv, char **envp);
 extern void aw_seh_init(void);
 extern void aw_msvcrt_init(void);
 
+/* AW_PROCESS_INIT entries (aw.h); this empty one keeps the section in every program */
+static const aw_init_fn aw_inits_anchor __attribute__((used, section("aw_inits"))) = NULL;
+extern const aw_init_fn __start_aw_inits[], __stop_aw_inits[];
+
 int main(int argc, char **argv, char **envp)
 {
     const char *d = getenv("ANYWIN_DEBUG");
@@ -178,6 +182,9 @@ int main(int argc, char **argv, char **envp)
     *(void **)(peb + 0x18) = aw_ldr_init(); /* PEB.Ldr: module lists, before any DllMain */
     aw_msvcrt_init();
     aw_seh_init();
+    for (const aw_init_fn *f = __start_aw_inits; f < __stop_aw_inits; f++)
+        if (*f)
+            (*f)();
 
     /* fault handlers: aw_seh_init() (seh.c) owns SIGSEGV/SIGBUS/SIGILL/SIGFPE */
     signal(SIGPIPE, SIG_IGN);

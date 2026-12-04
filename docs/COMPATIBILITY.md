@@ -20,7 +20,7 @@ covers what the notes say: a game without anti-cheat support is not playable onl
 | Program | Status | What works | Known blockers / workarounds | Last verified |
 |---|---|---|---|---|
 | **Far Cry 5** | Playable (single-player) | Menus, cutscenes and gameplay, voices and sound effects through Core Audio, keyboard and mouse look, fullscreen on a real desktop | Put DXVK's `d3d11.dll` and `dxgi.dll` in the game folder **before relinking**; add `--bundle EasyAntiCheat/EasyAntiCheat_x64.dll` (the path is built at run time, so it is not detected). Anti-cheat and multiplayer are not supported. | 2026-12-03, `6fd5fe3` |
-| **Geometry Dash 2.2** | Playable | Menus and levels, mouse and keyboard, fullscreen, FMOD sound through Core Audio, raw input | None known | 2026-12-02, `267e9fa` |
+| **Geometry Dash 2.2** | Playable | Menus and levels, mouse and keyboard, fullscreen, FMOD sound through Core Audio, raw input, online levels over HTTPS | Steam (account, achievements) needs `--steam` and a running Steam client | 2026-12-02, `267e9fa` |
 | **Fogo Cruzado** | Playable | Menus and games with sound; system fonts through the registry | Nuitka/pygame tree: relink with `--bundle-all` to include the 63 `.pyd` modules | — |
 | **SuperTuxKart 1.5** | Partial | Menus, kart selection and races with keyboard and mouse; OpenGL 4.x, C++ exceptions | No game controllers | — |
 | **PuTTY** | Partial | Config dialog (TreeView, combos, ListBox), SSH sessions over async Winsock | None known | — |
@@ -43,6 +43,9 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 - COM beyond the basics.
 - Direct3D without DXVK. With DXVK only D3D11 is tested; shared resources, GDI interop on DXGI
   surfaces and exclusive fullscreen are missing.
+- Steam without `--steam` (the game is told Steam is not running). With it, function pointers inside
+  `SteamNetworkingConfigValue_t` option arrays are passed to the client unconverted.
+- Certificate revocation checks in Schannel.
 - Catch blocks in MSVC-compiled C++ (`__CxxFrameHandler3/4` let exceptions pass; MinGW C++ works).
 
 ## Reporting a program

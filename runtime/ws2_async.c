@@ -13,8 +13,9 @@
  *   FD_ACCEPT  once per pending connection until accept is called
  *   FD_CONNECT once, with the connect error (if any) in the high word of lParam
  *   FD_CLOSE   once, when the peer closed (no data left) or the connection failed
- * The socket is switched to non-blocking mode while it is registered, as on Windows, and back
- * to blocking mode when the registration is cancelled with lEvent 0. */
+ * The socket is switched to non-blocking mode while it is registered, as on Windows. Cancelling
+ * the registration with lEvent 0 clears the interest but leaves the mode alone: like Windows,
+ * only ioctlsocket(FIONBIO) changes it. */
 #include "aw_api.h"
 #include "gui.h"
 #include "ws2_int.h"
@@ -346,7 +347,7 @@ void ws_async_write_blocked(int fd)
 
 /* ---- registration ------------------------------------------------------------ */
 /* Sets the registration of fd: window message (h != NULL) or event object (ev != NULL).
- * mask 0 cancels it and restores blocking mode. */
+ * mask 0 cancels it; the socket stays non-blocking (only ioctlsocket(FIONBIO) changes that). */
 static int register_socket(SOCKET s, HWND h, UINT msg, HANDLE ev, long mask)
 {
     int fd = (int)s;
@@ -368,8 +369,9 @@ static int register_socket(SOCKET s, HWND h, UINT msg, HANDLE ev, long mask)
         r->hwnd = NULL;
         r->ev = NULL;
         r->pend = 0;
-        if (!r->connecting)
-            fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
+        /* Clearing the registration does not put the socket back into blocking mode: as the
+         * WSAEventSelect documentation says, only ioctlsocket(FIONBIO) does. libcurl clears its
+         * registration after every wait and still expects a non-blocking recv. */
         if (!r->connecting && !r->listening)
             rec_unlink(fd);
         pthread_mutex_unlock(&g_lock);

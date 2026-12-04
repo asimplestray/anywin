@@ -47,6 +47,9 @@ typedef struct {
 #define WS2_SO_ERROR 0x1007
 #define WS2_SO_TYPE 0x1008
 #define WS2_SO_DONTLINGER 0xffffff7f
+/* ~SO_REUSEADDR: no other socket may bind the same address. POSIX has no inverse of SO_REUSEADDR,
+ * and leaving the option unset is the default, so this only has to keep SO_REUSEADDR off. */
+#define WS2_SO_EXCLUSIVEADDRUSE 0xfffffffb
 
 /* Windows WSAE* codes */
 #define WSAEINTR 10004

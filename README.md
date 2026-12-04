@@ -134,6 +134,21 @@ verified at are in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 Not there yet: 32-bit programs (planned), anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10
 through DXVK (only D3D11 is tested), MSVC C++ catch blocks.
 
+Steam is opt-in at relink time: `build/anywin --steam game.exe`. The game keeps its own
+`steam_api64.dll`, and the runtime provides the `steamclient64.dll` that DLL loads, which forwards
+every interface call to the running native Steam client (`steamclient.so`), converting between the
+Windows and Linux C++ ABIs with tables generated from every public Steamworks SDK
+(`tools/steam/gen_steam_abi.py`). Nothing is synthesized: ownership, identity and language come
+from the client. `--steam` makes the program dynamic (see `AGENTS.md`); without it the program
+stays static and Steam is "not running" for it. `tests/steam_api.sh` checks the forwarding against
+a fake client with the real GCC class layouts.
+
+HTTPS is static too: the Schannel implementation runs on the OpenSSL DLLs the program itself
+ships, embedded in the ELF at relink time (`--bundle libssl-3-x64.dll --bundle libcrypto-3-x64.dll`),
+so no host OpenSSL is involved and the result is still one static ELF. Without those DLLs the
+package reports `SEC_E_SECPKG_NOT_FOUND` and HTTPS fails cleanly. Certificate revocation is not
+checked.
+
 ## Profiling
 
 ```sh
@@ -149,15 +164,15 @@ copy of the program with function names for the exe and DLLs, taken from their P
 
 ## Progress
 
-[![Windows APIs implemented](docs/img/badge-api-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-ebc9e41cdd.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-ae5643cd72.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-ae5643cd72.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-ae5643cd72.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-ae5643cd72.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-ebc9e41cdd.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-ae5643cd72.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 1,949 / 18,319 (10.64%).** Started modules: 1,949 / 8,977 (21.71%). Sample-program imports: 1,906 / 1,906 (100.00%). Runtime exports: 3,410.
+**Windows APIs implemented: 1,962 / 18,319 (10.71%).** Started modules: 1,962 / 8,977 (21.86%). Sample-program imports: 1,936 / 1,936 (100.00%). Runtime exports: 3,436.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata
@@ -197,6 +212,30 @@ driver ~180 MB, libLLVM 34 MB); anywin's own part is the 10 MB ELF image and ~20
 3.4 MB for the dynamic exception (glibc, libvulkan, libxcb). On lavapipe (`--xvfb`, the CPU renders)
 anywin still wins startup (33 vs 489 ms), PSS (75 vs 255 MB) and processes (1 vs 9), while CPU per
 frame is within noise (92 vs 90 ms). Not measured: a real game, D3D9/D3D10, other GPUs and drivers.
+
+## Benchmark: Geometry Dash 2.2, anywin vs Wine 11.23 (Staging)
+
+One run each, 2026-12-02, commit `267e9fa` plus the uncommitted changes of that day: i5-11400H
+(12 threads), GeForce GTX 1650 through PRIME offload (`prime-run`, driver 620.73.04; the NVIDIA GL
+library was checked to be loaded in both), Cinnamon desktop at 1920x1080. Both started from the
+same state (throw-away `HOME`, fresh `WINEPREFIX`, no mono or gecko) and were measured on the same
+screen (the first-launch notice over the main menu), 20 s after launch. The same
+`GeometryDash.exe` and DLLs are used for both.
+
+| | anywin | Wine 11.23 |
+|---|---|---|
+| Memory, PSS (all processes) | **240 MB** | 443 MB |
+| Memory, RSS (all processes) | **300 MB** | 830 MB |
+| Processes | **1** | 10 |
+| Idle CPU at the menu (5 s) | **2.2 %** | 9.0 % |
+| On disk | **42.5 MB**, one ELF (exe and DLLs inside) | exe + DLLs (38.6 MB) + Wine (601 MB) + 382 MB prefix = 1,021 MB |
+
+Wine's memory is the game process (285 MB) plus `explorer.exe` (96 MB), `winedevice.exe`,
+`wineserver` and five more service processes. Not counted on either side: the game's `Resources`
+folder (307 MB) and the host libraries both need (glibc, libGL, libX11, libpulse). The anywin
+ELF is dynamically linked (the OpenGL exception in `AGENTS.md`). Caveats: a single run with a 5 s
+CPU window, so the CPU figures are rough; startup was not measured. Steam (`--steam`) was
+not enabled for this benchmark.
 
 The general `todo.exe` and CPU baseline is in [docs/BENCHMARK.md](docs/BENCHMARK.md), reproduced with
 `python3 -I tests/bench.py`. Plain compute is the same native x86-64 code either way; the wins are

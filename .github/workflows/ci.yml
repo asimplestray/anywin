@@ -17,7 +17,7 @@ jobs:
       - name: Install build and test tools
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git python curl \
+            base-devel git python python-pillow curl \
             mingw-w64-gcc clang \
             xorg-server-xvfb xorg-xprop xdotool metacity imagemagick \
             vulkan-icd-loader vulkan-swrast libxcb \
