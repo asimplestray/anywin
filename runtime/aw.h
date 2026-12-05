@@ -225,6 +225,24 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 #define AW_PE_NDIRS_OFF (AW_X86 ? 92 : 108)
 #define AW_PE_DIRS_OFF (AW_X86 ? 96 : 112)
 
+/* The end of the user address space a program sees: 128 TB on x64; on x86 2 GB, or 4 GB for an exe
+ * marked IMAGE_FILE_LARGE_ADDRESS_AWARE (as under WOW64). lpMaximumApplicationAddress is 64 KB + 1
+ * below it, MEMORYSTATUS(EX) total virtual 128 KB below it. */
+extern char __aw_image_base[];
+static inline uint64_t aw_va_limit(void)
+{
+#if AW_X86
+    const unsigned char *b = (const unsigned char *)__aw_image_base;
+    uint32_t lfanew;
+    uint16_t ch;
+    __builtin_memcpy(&lfanew, b + 0x3c, 4);
+    __builtin_memcpy(&ch, b + lfanew + 22, 2); /* FileHeader.Characteristics */
+    return (ch & 0x20) ? 0x100000000ull : 0x80000000ull;
+#else
+    return 1ull << 47;
+#endif
+}
+
 /* VARIANT / PROPVARIANT: vt and three reserved words, then the value union at +8 (DECIMAL overlays
  * all of it): 24 bytes on x64, 16 on x86 */
 #define AW_VARIANT_SIZE (AW_X86 ? 16 : 24)

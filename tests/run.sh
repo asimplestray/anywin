@@ -64,6 +64,8 @@ run dll_basic     --tool x86_64-w64-mingw32-gcc -- "$root/tests/dll_basic.sh" "$
 run dll_tls       --tool x86_64-w64-mingw32-gcc -- "$root/tests/dll_tls.sh" "$build"
 run dll_wrong_arch  --tool x86_64-w64-mingw32-gcc -- "$root/tests/dll_wrong_arch.sh" "$build"
 run x86_basic     --tool i686-w64-mingw32-gcc -- "$root/tests/x86_basic.sh" "$build"
+run k32_dll_reload --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_dll_reload.sh" "$build"
+run win32_gaps4    --tool x86_64-w64-mingw32-gcc -- "$root/tests/win32_gaps4.sh" "$build"
 run dll_regress      --tool Xvfb -- "$root/tests/dll_regress.sh" "$build"
 run perf_rt       --tool x86_64-w64-mingw32-gcc -- "$root/tests/perf_rt.sh" "$build"
 run ucrt_math     --tool x86_64-w64-mingw32-gcc -- "$root/tests/ucrt_math.sh" "$build"

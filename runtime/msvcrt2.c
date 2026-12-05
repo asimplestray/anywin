@@ -869,11 +869,10 @@ API(msvcrt, void, setbuf, (aw_file *f, char *buf))
 }
 
 /* Wide stream I/O: streams are byte streams holding UTF-8 text. */
-API(msvcrt, unsigned, getwc, (aw_file *f))
+/* one UTF-8 character from the stream: its code point, 0xffff at end of file; a byte that does not
+ * start a valid sequence is returned as itself */
+static unsigned utf8_getc(FILE *g)
 {
-    FILE *g = gfile(f);
-    if (!g)
-        return 0xffff;
     int c = getc(g);
     if (c == EOF)
         return 0xffff;
@@ -892,7 +891,16 @@ API(msvcrt, unsigned, getwc, (aw_file *f))
         }
         cp = (cp << 6) | ((unsigned)d & 0x3f);
     }
-    return cp > 0xffff ? 0xfffd : cp;
+    return cp;
+}
+
+API(msvcrt, unsigned, getwc, (aw_file *f))
+{
+    FILE *g = gfile(f);
+    if (!g)
+        return 0xffff;
+    unsigned cp = utf8_getc(g);
+    return cp > 0xffff ? 0xfffd : cp; /* one wint_t: no surrogate pair */
 }
 
 API(msvcrt, unsigned, putwc, (unsigned wc, aw_file *f))
@@ -926,6 +934,58 @@ API(msvcrt, unsigned, ungetwc, (unsigned wc, aw_file *f))
 
 ALIAS(msvcrt, fgetwc, __aw_msvcrt_getwc);
 ALIAS(msvcrt, fputwc, __aw_msvcrt_putwc);
+
+/* fputws / fgetws: the stream holds UTF-8 like putwc/getwc; the whole string is converted at once so
+ * that surrogate pairs become one UTF-8 sequence */
+API(msvcrt, int, fputws, (const WCHAR *s, aw_file *f))
+{
+    FILE *g = gfile(f);
+    if (!g || !s) {
+        errno = EINVAL;
+        return -1;
+    }
+    char *u = aw_w2u(s, -1);
+    if (!u)
+        return -1;
+    size_t n = strlen(u);
+    int r = fwrite(u, 1, n, g) == n ? 0 : -1;
+    free(u);
+    return r;
+}
+
+API(msvcrt, WCHAR *, fgetws, (WCHAR *buf, int n, aw_file *f))
+{
+    if (!buf || n <= 0 || !gfile(f)) {
+        errno = EINVAL;
+        return NULL;
+    }
+    FILE *g = gfile(f);
+    int i = 0;
+    while (i < n - 1) {
+        unsigned c = utf8_getc(g);
+        if (c == 0xffff)
+            break;
+        if (c > 0xffff) { /* a supplementary character: two code units, if both fit */
+            if (i + 2 > n - 1) { /* put its UTF-8 bytes back for the next read */
+                char u[4] = {(char)(0xf0 | (c >> 18)), (char)(0x80 | ((c >> 12) & 0x3f)),
+                             (char)(0x80 | ((c >> 6) & 0x3f)), (char)(0x80 | (c & 0x3f))};
+                for (int k = 3; k >= 0; k--)
+                    ungetc((unsigned char)u[k], g);
+                break;
+            }
+            buf[i++] = (WCHAR)(0xD800 | ((c - 0x10000) >> 10));
+            buf[i++] = (WCHAR)(0xDC00 | ((c - 0x10000) & 0x3ff));
+            continue;
+        }
+        buf[i++] = (WCHAR)c;
+        if (c == '\n')
+            break;
+    }
+    if (i == 0)
+        return NULL;
+    buf[i] = 0;
+    return buf;
+}
 
 API(msvcrt, int, _fileno, (aw_file *f))
 {

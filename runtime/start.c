@@ -223,6 +223,8 @@ int main(int argc, char **argv, char **envp)
     *(uint32_t *)(peb + AW_PEB_OSMAJOR + 4) = 0;     /* OSMinorVersion */
     *(uint16_t *)(peb + AW_PEB_OSMAJOR + 8) = 19045; /* OSBuildNumber */
     *(uint32_t *)(peb + AW_PEB_OSMAJOR + 12) = 2;    /* VER_PLATFORM_WIN32_NT */
+    long ncpu = sysconf(_SC_NPROCESSORS_ONLN);       /* as GetSystemInfo reports it */
+    *(uint32_t *)(peb + AW_PEB_NPROCS) = (uint32_t)(ncpu < 1 ? 1 : ncpu > 8 * (long)sizeof(void *) ? 8 * (long)sizeof(void *) : ncpu);
 
     aw_kusd_init();     /* KUSER_SHARED_DATA at 0x7ffe0000 (filled on first read) */
     aw_modules_init();  /* module table: TLS indices (before the main thread's TEB) */

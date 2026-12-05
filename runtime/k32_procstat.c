@@ -155,3 +155,27 @@ API(kernel32, BOOL, K32GetProcessMemoryInfo, (HANDLE h, void *counters, DWORD cb
         PMC_FIELD(p, 8) = (SIZE_T)(data_kb * 1024);                                             /* PrivateUsage */
     return TRUE;
 }
+
+/* GetSystemTimes: the whole machine's idle, kernel and user time from /proc/stat (USER_HZ ticks).
+ * As on Windows, the kernel time includes the idle time. */
+API(kernel32, BOOL, GetSystemTimes, (FILETIME *idle, FILETIME *kernel, FILETIME *user))
+{
+    FILE *f = fopen("/proc/stat", "re");
+    if (!f)
+        return aw_set_last_error(ERR_ACCESS_DENIED), FALSE;
+    unsigned long long u = 0, ni = 0, sy = 0, id = 0, io = 0, irq = 0, sirq = 0;
+    int got = fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu", &u, &ni, &sy, &id, &io, &irq, &sirq);
+    fclose(f);
+    if (got < 4)
+        return aw_set_last_error(ERR_ACCESS_DENIED), FALSE;
+    long hz = sysconf(_SC_CLK_TCK);
+    uint64_t per = 10000000ull / (uint64_t)(hz > 0 ? hz : 100); /* 100 ns units per tick */
+    uint64_t vi = (id + io) * per, vk = (sy + irq + sirq) * per + vi, vu = (u + ni) * per;
+    if (idle)
+        idle->dwLowDateTime = (DWORD)vi, idle->dwHighDateTime = (DWORD)(vi >> 32);
+    if (kernel)
+        kernel->dwLowDateTime = (DWORD)vk, kernel->dwHighDateTime = (DWORD)(vk >> 32);
+    if (user)
+        user->dwLowDateTime = (DWORD)vu, user->dwHighDateTime = (DWORD)(vu >> 32);
+    return TRUE;
+}

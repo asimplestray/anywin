@@ -700,7 +700,8 @@ API(shell32, BOOL, SHGetSpecialFolderPathW, (HWND hwnd, WCHAR *path, int csidl, 
 static int online_cpus(void)
 {
     long n = sysconf(_SC_NPROCESSORS_ONLN);
-    return n < 1 ? 1 : n > 64 ? 64 : (int)n;
+    long max = 8 * (long)sizeof(void *); /* the processor mask is pointer-sized: 32 on x86, 64 on x64 */
+    return n < 1 ? 1 : n > max ? (int)max : (int)n;
 }
 
 API(kernel32, void, GetSystemInfo, (void *si))
@@ -714,7 +715,7 @@ API(kernel32, void, GetSystemInfo, (void *si))
     *(WORD *)(p + 0) = AW_X86 ? 0 : 9;              /* PROCESSOR_ARCHITECTURE_INTEL / _AMD64 */
     *(DWORD *)(p + 4) = 4096;                       /* dwPageSize */
     *(uintptr_t *)(p + 8) = 0x10000;                /* lpMinimumApplicationAddress */
-    *(uintptr_t *)(p + 8 + P) = AW_X86 ? 0x7FFEFFFFu : (uintptr_t)0x7FFFFFFEFFFFull; /* 16: lpMaximumApplicationAddress */
+    *(uintptr_t *)(p + 8 + P) = (uintptr_t)(aw_va_limit() - 0x10001); /* 16: lpMaximumApplicationAddress */
     *(uintptr_t *)(p + 8 + 2 * P) = n >= (int)(8 * P) ? ~(uintptr_t)0 : (((uintptr_t)1 << n) - 1); /* 24 */
     p += 8 + 3 * P;                                 /* 32 */
     *(DWORD *)(p + 0) = (DWORD)n;                   /* dwNumberOfProcessors */
@@ -835,7 +836,7 @@ API(kernel32, BOOL, GlobalMemoryStatusEx, (void *ms))
             vsz = pages * 4096ull;
         fclose(f);
     }
-    uint64_t totvirt = AW_X86 ? 0x7FFE0000ull : 0x7FFFFFFE0000ull;
+    uint64_t totvirt = aw_va_limit() - 0x20000;
     uint8_t *p = ms;
     memset(p + 4, 0, 60);
     *(DWORD *)(p + 4) = total ? (DWORD)((total - (avail > total ? total : avail)) * 100 / total) : 0;
@@ -1345,6 +1346,97 @@ API(kernel32, BOOL, EnumResourceLanguagesA,
     return r;
 }
 
+/* EnumResourceTypes: the type entries of a module's resource directory, ids as MAKEINTRESOURCE and
+ * names as strings (narrow for the A entry). */
+typedef BOOL(WINAPI *ENUMRESTYPEPROC)(HMODULE, void *, LONG_PTR);
+
+static BOOL enum_types(HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam, int narrow)
+{
+    if (!cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    void *h = (void *)((uintptr_t)mod & ~(uintptr_t)3);
+    int mi = h ? aw_mod_find_handle(h) : 0;
+    if (mi < 0)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
+    const uint8_t *opt = base + rd32(base + 0x3c) + 24;
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
+    if (res + 16 > lim)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    uint32_t n = (uint32_t)rd16(res + 12) + rd16(res + 14);
+    for (uint32_t i = 0; i < n && res + 16 + 8 * (i + 1) <= lim; i++) {
+        uint32_t name = rd32(res + 16 + 8 * i);
+        void *arg, *owned = NULL;
+        if (name & 0x80000000u) {
+            const uint8_t *str = res + (name & 0x7fffffffu);
+            uint16_t len = rd16(str);
+            WCHAR *w = malloc(((size_t)len + 1) * sizeof(WCHAR));
+            if (!w)
+                return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+            memcpy(w, str + 2, (size_t)len * sizeof(WCHAR));
+            w[len] = 0;
+            if (narrow) {
+                owned = aw_w2u(w, -1);
+                free(w);
+            } else
+                owned = w;
+            if (!owned)
+                return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+            arg = owned;
+        } else
+            arg = (void *)(uintptr_t)(name & 0xFFFF);
+        BOOL go = cb(mod, arg, lparam);
+        free(owned);
+        if (!go)
+            break;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, EnumResourceTypesW, (HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam))
+{
+    return enum_types(mod, cb, lparam, 0);
+}
+
+API(kernel32, BOOL, EnumResourceTypesA, (HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam))
+{
+    return enum_types(mod, cb, lparam, 1);
+}
+
+/* EnumResourceNamesA: the W enumeration with the names narrowed; the callback gets the caller's type */
+typedef BOOL(WINAPI *ENUMRESNAMEPROCA)(HMODULE, const char *, char *, LONG_PTR);
+struct names_a {
+    const char *type;
+    ENUMRESNAMEPROCA cb;
+    LONG_PTR lparam;
+};
+
+static BOOL WINAPI names_a_thunk(HMODULE mod, const WCHAR *type, WCHAR *name, LONG_PTR lp)
+{
+    (void)type;
+    struct names_a *c = (struct names_a *)lp;
+    if (IS_INTRESOURCE(name))
+        return c->cb(mod, c->type, (char *)name, c->lparam);
+    char *u = aw_w2u(name, -1);
+    BOOL go = u ? c->cb(mod, c->type, u, c->lparam) : FALSE;
+    free(u);
+    return go;
+}
+
+API(kernel32, BOOL, EnumResourceNamesA, (HMODULE mod, const char *type, ENUMRESNAMEPROCA cb, LONG_PTR lparam))
+{
+    if (!type || !cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct names_a c = {type, cb, lparam};
+    WCHAR *wt = IS_INTRESOURCE(type) ? (WCHAR *)type : aw_u2w(type, -1);
+    BOOL r = __aw_kernel32_EnumResourceNamesW(mod, wt, names_a_thunk, (LONG_PTR)&c);
+    if (!IS_INTRESOURCE(type))
+        free(wt);
+    return r;
+}
+
 /* ===================================================================== */
 /* versions                                                               */
 /* ===================================================================== */
@@ -1560,6 +1652,17 @@ static int parse_hex(const WCHAR *s, int digits, uint32_t *out)
 }
 
 /* "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}" */
+HRESULT WINAPI __aw_ole32_CLSIDFromString(const WCHAR *s, GUID_L *id);
+/* IIDFromString parses the same "{...}" form; a NULL string gives GUID_NULL */
+API(ole32, HRESULT, IIDFromString, (const WCHAR *s, GUID_L *id))
+{
+    if (!s) {
+        if (id)
+            memset(id, 0, sizeof *id);
+        return 0;
+    }
+    return __aw_ole32_CLSIDFromString(s, id);
+}
 API(ole32, HRESULT, CLSIDFromString, (const WCHAR *s, GUID_L *id))
 {
     if (!id)

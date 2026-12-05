@@ -944,14 +944,14 @@ API(kernel32, void, Sleep, (DWORD ms))
     while (nanosleep(&ts, &ts) == -1 && errno == EINTR)
         ;
 }
+static DWORD wait_alertable(DWORD n, const HANDLE *hs, BOOL all, DWORD ms);
 API(kernel32, DWORD, SleepEx, (DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192; /* WAIT_IO_COMPLETION */
-    __aw_kernel32_Sleep(ms);
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    return 0;
+    if (!alertable) {
+        __aw_kernel32_Sleep(ms);
+        return 0;
+    }
+    return wait_alertable(0, NULL, FALSE, ms) == 192 ? 192 : 0; /* WAIT_IO_COMPLETION */
 }
 
 /* ---- waitable objects ------------------------------------------------------ */
@@ -1203,10 +1203,75 @@ static int64_t mono_ns(void)
     return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
-DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
+/* ---- APCs (QueueUserAPC) ---------------------------------------------------
+ * One FIFO per target thread id, under wait_lock: an alertable wait checks it in its loop, and
+ * QueueUserAPC wakes every waiter so that the target sees its APC. */
+typedef void(WINAPI *APCPROC)(ULONG_PTR);
+struct apc {
+    DWORD tid;
+    APCPROC fn;
+    ULONG_PTR arg;
+    struct apc *next;
+};
+static struct apc *apc_head, **apc_tail = &apc_head;
+
+static int apc_pending_locked(DWORD tid)
+{
+    for (struct apc *a = apc_head; a; a = a->next)
+        if (a->tid == tid)
+            return 1;
+    return 0;
+}
+
+/* runs the APCs queued for thread `tid` (the calling thread), in order; returns how many ran */
+int aw_apc_run(DWORD tid)
+{
+    struct apc *mine = NULL, **mt = &mine;
+    pthread_mutex_lock(&wait_lock);
+    for (struct apc **pp = &apc_head; *pp;) {
+        struct apc *a = *pp;
+        if (a->tid == tid) {
+            *pp = a->next;
+            a->next = NULL;
+            *mt = a;
+            mt = &a->next;
+        } else
+            pp = &a->next;
+    }
+    apc_tail = &apc_head;
+    while (*apc_tail)
+        apc_tail = &(*apc_tail)->next;
+    pthread_mutex_unlock(&wait_lock);
+    int n = 0;
+    while (mine) {
+        struct apc *a = mine;
+        mine = a->next;
+        a->fn(a->arg);
+        free(a);
+        n++;
+    }
+    return n;
+}
+
+static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alertable);
+
+DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms) { return wait_core(n, hs, all, ms, 0); }
+
+/* alertable waits: WAIT_IO_COMPLETION (192) after running the APCs that ended the wait. With n == 0
+ * it is an alertable sleep (SleepEx). */
+static DWORD wait_alertable(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
+{
+    DWORD r = wait_core(n, hs, all, ms, 1);
+    if (r == 192)
+        aw_apc_run(aw_current_tid());
+    return r;
+}
+
+static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alertable)
 {
     aw_object *objs[64];
-    if (n == 0 || n > 64) {
+    DWORD self = alertable ? aw_current_tid() : 0;
+    if ((n == 0 && !alertable) || n > 64) {
         aw_set_last_error(87);
         return (DWORD)-1;
     }
@@ -1229,11 +1294,15 @@ DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
     DWORD ret = 258; /* WAIT_TIMEOUT */
     pthread_mutex_lock(&wait_lock);
     for (;;) {
+        if (alertable && apc_pending_locked(self)) {
+            ret = 192; /* WAIT_IO_COMPLETION */
+            break;
+        }
         if (has_proc)
             for (DWORD i = 0; i < n; i++)
                 if (objs[i]->type == H_PROCESS && !objs[i]->finished)
                     aw_process_poll(objs[i]);
-        if (all) {
+        if (n && all) {
             DWORD ok = 0;
             for (DWORD i = 0; i < n; i++)
                 ok += check_obj(objs[i], 0);
@@ -1263,7 +1332,7 @@ DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
         if (has_proc && (rel < 0 || rel > 10000000))
             rel = 10000000; /* child processes are polled every 10 ms */
         if (!registered) {
-            for (DWORD i = 0; i < n; i++) {
+            for (DWORD i = 0; i < n; i++) { /* none for an alertable sleep: all_waiters wakes it */
                 nodes[i].w = &me;
                 nodes[i].prev = NULL;
                 nodes[i].next = objs[i]->wq;
@@ -1324,12 +1393,7 @@ int aw_obj_finished(aw_object *o) { return o->finished; }
 API(kernel32, DWORD, WaitForSingleObject, (HANDLE h, DWORD ms)) { return aw_wait_multiple(1, &h, FALSE, ms); }
 API(kernel32, DWORD, WaitForSingleObjectEx, (HANDLE h, DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(1, &h, FALSE, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
-    return r;
+    return alertable ? wait_alertable(1, &h, FALSE, ms) : aw_wait_multiple(1, &h, FALSE, ms);
 }
 API(kernel32, DWORD, WaitForMultipleObjects, (DWORD n, const HANDLE *h, BOOL all, DWORD ms))
 {
@@ -1337,12 +1401,38 @@ API(kernel32, DWORD, WaitForMultipleObjects, (DWORD n, const HANDLE *h, BOOL all
 }
 API(kernel32, DWORD, WaitForMultipleObjectsEx, (DWORD n, const HANDLE *h, BOOL all, DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(n, h, all, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
-    return r;
+    if (alertable && n == 0) /* an alertable sleep is SleepEx's job; with no handles this is invalid */
+        return aw_set_last_error(87), (DWORD)-1;
+    return alertable ? wait_alertable(n, h, all, ms) : aw_wait_multiple(n, h, all, ms);
+}
+
+API(kernel32, DWORD, QueueUserAPC, (APCPROC fn, HANDLE thread, ULONG_PTR arg))
+{
+    DWORD tid;
+    if (thread == (HANDLE)-2)
+        tid = aw_current_tid();
+    else {
+        aw_object *o = aw_handle_get(thread, H_THREAD);
+        if (!o)
+            return aw_set_last_error(6), 0;
+        if (o->finished)
+            return aw_set_last_error(31 /* ERROR_GEN_FAILURE */), 0;
+        tid = o->tid;
+    }
+    if (!fn)
+        return aw_set_last_error(87), 0;
+    struct apc *a = calloc(1, sizeof *a);
+    if (!a)
+        return aw_set_last_error(8), 0;
+    a->tid = tid;
+    a->fn = fn;
+    a->arg = arg;
+    pthread_mutex_lock(&wait_lock);
+    *apc_tail = a;
+    apc_tail = &a->next;
+    signal_all(); /* an alertable waiter re-checks its queue */
+    pthread_mutex_unlock(&wait_lock);
+    return 1;
 }
 API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BOOL alertable))
 {
@@ -1353,11 +1443,7 @@ API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BO
         __aw_kernel32_ReleaseMutex(sig);
     else if (o && o->type == H_SEM)
         __aw_kernel32_ReleaseSemaphore(sig, 1, NULL);
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(1, &wait, FALSE, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
+    DWORD r = alertable ? wait_alertable(1, &wait, FALSE, ms) : aw_wait_multiple(1, &wait, FALSE, ms);
     return r;
 }
 

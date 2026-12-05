@@ -51,6 +51,7 @@ runtime/toolhelp.c
 runtime/k32_file.c
 runtime/k32_misc.c
 runtime/k32_locale.c
+runtime/k32_locale_enum.c
 runtime/k32_proc.c
 runtime/k32_pipe.c
 runtime/k32_comm.c

@@ -14,8 +14,11 @@
 #include "k32.h"
 #include "modmap.h"
 #include "modules.h"
+#include <fcntl.h>
+#include <link.h>
 #include <pthread.h>
 #include <strings.h>
+#include <sys/auxv.h>
 #include <unistd.h>
 
 #define ERR_INVALID_HANDLE 6
@@ -37,6 +40,7 @@ typedef struct {
     int attached;              /* PROCESS_ATTACH done (the exe: from the start) */
     int seq;                   /* attach order; the exe is 0 */
     int no_thread_calls;       /* DisableThreadLibraryCalls */
+    int detached;              /* detached by a FreeLibrary: a new attach starts from fresh data */
     int has_tls;
     uint32_t tls_index;
     const uint8_t *tls_tmpl;   /* StartAddressOfRawData (absolute) */
@@ -341,6 +345,52 @@ static int call_dllmain(int i, DWORD reason, void *reserved)
     return fn((void *)(uintptr_t)m->base, reason, reserved) != 0;
 }
 
+/* A DLL loaded again after its last FreeLibrary starts from its initial data, as a fresh mapping does
+ * on Windows. The images are part of this ELF, so the initial bytes of every writable section are in
+ * the executable file: they are read back through the program headers (beyond p_filesz: zeros). */
+static void restore_from_exe(uintptr_t va, size_t len, int fd)
+{
+    const ElfW(Phdr) *ph = (const ElfW(Phdr) *)getauxval(AT_PHDR);
+    size_t n = getauxval(AT_PHNUM);
+    for (size_t k = 0; ph && k < n; k++) {
+        if (ph[k].p_type != PT_LOAD)
+            continue;
+        uintptr_t lo = ph[k].p_vaddr, hi = lo + ph[k].p_memsz, fend = lo + ph[k].p_filesz;
+        uintptr_t a = va > lo ? va : lo, b = va + len < hi ? va + len : hi;
+        if (a >= b)
+            continue;
+        uintptr_t fb = b < fend ? b : fend; /* [a, fb) comes from the file, [max(a,fb), b) is zero */
+        if (a < fb && pread(fd, (void *)a, fb - a, (off_t)(ph[k].p_offset + (a - lo))) != (ssize_t)(fb - a))
+            aw_log("FreeLibrary: could not restore the initial data at %p", (void *)a);
+        uintptr_t z = a > fb ? a : fb;
+        if (z < b)
+            memset((void *)z, 0, b - z);
+    }
+}
+
+static void restore_image_data(int i)
+{
+    const modrec *r = &mods[i];
+    const uint8_t *base = (const uint8_t *)(uintptr_t)r->m->base;
+    const uint8_t *nt = base + rd32(base + 0x3c);
+    unsigned nsec = rd16(nt + 6), optsize = rd16(nt + 20);
+    int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    for (unsigned s = 0; s < nsec; s++) {
+        const uint8_t *sh = nt + 24 + optsize + 40 * s;
+        uint32_t vsize = rd32(sh + 8), rva = rd32(sh + 12), ch = rd32(sh + 36);
+        if ((ch & 0x80000000u) && vsize) /* IMAGE_SCN_MEM_WRITE */
+            restore_from_exe((uintptr_t)base + rva, vsize, fd);
+    }
+    close(fd);
+    if (r->has_tls) { /* the index variable lives in the image's data: set it again */
+        const uintptr_t *va = (const uintptr_t *)(base + r->m->tls_rva);
+        if (va[2])
+            *(uint32_t *)va[2] = r->tls_index;
+    }
+}
+
 /* first reference of a DLL: its TLS block and callbacks, then DllMain(PROCESS_ATTACH) */
 static int attach_one(int i)
 {
@@ -380,6 +430,10 @@ static int ref_up(int i)
         r->refs = 0;
         return 0;
     }
+    if (r->detached) {
+        restore_image_data(i);
+        r->detached = 0;
+    }
     if (!attach_one(i)) { /* FALSE at attach: no DETACH for this module, its dependencies are released */
         for (k = 0; k < m->ndeps; k++)
             ref_down(m->deps[k]);
@@ -402,6 +456,7 @@ static void ref_down(int i)
         run_tls(i, 0);
         call_dllmain(i, 0, NULL);
         r->attached = 0;
+        r->detached = 1;
         aw_ldr_remove_module((const void *)(uintptr_t)r->m->base);
     }
     for (uint32_t k = 0; k < r->m->ndeps; k++)

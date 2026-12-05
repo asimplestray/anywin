@@ -1083,12 +1083,7 @@ void aw_file_close(aw_object *o)
 
 /* process objects (k32_proc.c): CloseHandle and child reaping */
 
-/* QueueUserAPC is not in Stage 1, so no APC can ever be pending */
-int aw_apc_run(DWORD tid)
-{
-    (void)tid;
-    return 0;
-}
+/* aw_apc_run and QueueUserAPC live in sync.c, next to the alertable waits */
 
 /* ------------------------------------------------------------------ */
 /* files and directories (Tier 1: CreateDirectoryA only)                */
