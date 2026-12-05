@@ -72,8 +72,26 @@ API(kernel32, BOOL, SetConsoleMode, (HANDLE h, DWORD mode))
     return aw_handle_fd(h) >= 0 ? TRUE : (aw_set_last_error(6), FALSE);
 }
 
-API(kernel32, UINT, GetConsoleOutputCP, (void)) { return 437; }
-API(kernel32, UINT, GetConsoleCP, (void)) { return 437; }
+BOOL WINAPI __aw_kernel32_IsValidCodePage(UINT cp);
+/* the console's code pages: 437 until a program sets them; bytes written to the console are passed
+ * through unconverted whatever the page */
+static UINT console_out_cp = 437, console_in_cp = 437;
+API(kernel32, UINT, GetConsoleOutputCP, (void)) { return console_out_cp; }
+API(kernel32, UINT, GetConsoleCP, (void)) { return console_in_cp; }
+API(kernel32, BOOL, SetConsoleOutputCP, (UINT cp))
+{
+    if (!__aw_kernel32_IsValidCodePage(cp))
+        return aw_set_last_error(87), FALSE;
+    console_out_cp = cp;
+    return TRUE;
+}
+API(kernel32, BOOL, SetConsoleCP, (UINT cp))
+{
+    if (!__aw_kernel32_IsValidCodePage(cp))
+        return aw_set_last_error(87), FALSE;
+    console_in_cp = cp;
+    return TRUE;
+}
 
 API(kernel32, BOOL, WriteConsoleW, (HANDLE h, const WCHAR *buf, DWORD n, DWORD *written, void *reserved))
 {
@@ -147,6 +165,25 @@ API(ntdll, DWORD, RtlNtStatusToDosError, (LONG status))
     case 0xC0000034u: return 2;   /* STATUS_OBJECT_NAME_NOT_FOUND */
     case 0xC000003Au: return 3;   /* STATUS_OBJECT_PATH_NOT_FOUND */
     case 0xC0000022u: return 5;   /* STATUS_ACCESS_DENIED */
+    case 0x80000005u: return 234; /* STATUS_BUFFER_OVERFLOW: ERROR_MORE_DATA */
+    case 0x80000006u: return 18;  /* STATUS_NO_MORE_FILES */
+    case 0xC0000001u: return 31;  /* STATUS_UNSUCCESSFUL: ERROR_GEN_FAILURE */
+    case 0xC0000003u: return 87;  /* STATUS_INVALID_INFO_CLASS */
+    case 0xC0000004u: return 24;  /* STATUS_INFO_LENGTH_MISMATCH: ERROR_BAD_LENGTH */
+    case 0xC0000005u: return 998; /* STATUS_ACCESS_VIOLATION: ERROR_NOACCESS */
+    case 0xC000000Fu: return 2;   /* STATUS_NO_SUCH_FILE */
+    case 0xC0000017u: return 8;   /* STATUS_NO_MEMORY */
+    case 0xC0000023u: return 122; /* STATUS_BUFFER_TOO_SMALL */
+    case 0xC0000033u: return 123; /* STATUS_OBJECT_NAME_INVALID */
+    case 0xC0000035u: return 183; /* STATUS_OBJECT_NAME_COLLISION: ERROR_ALREADY_EXISTS */
+    case 0xC000003Bu: return 161; /* STATUS_OBJECT_PATH_SYNTAX_BAD: ERROR_BAD_PATHNAME */
+    case 0xC0000043u: return 32;  /* STATUS_SHARING_VIOLATION */
+    case 0xC000007Fu: return 112; /* STATUS_DISK_FULL */
+    case 0xC00000BAu: return 5;   /* STATUS_FILE_IS_A_DIRECTORY: ERROR_ACCESS_DENIED */
+    case 0xC00000BBu: return 50;  /* STATUS_NOT_SUPPORTED */
+    case 0xC0000101u: return 145; /* STATUS_DIRECTORY_NOT_EMPTY */
+    case 0xC0000103u: return 267; /* STATUS_NOT_A_DIRECTORY: ERROR_DIRECTORY */
+    case 0xC0000185u: return 1117; /* STATUS_IO_DEVICE_ERROR */
     default: return 31;           /* ERROR_GEN_FAILURE */
     }
 }

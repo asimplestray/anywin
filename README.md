@@ -48,7 +48,7 @@ build/anywin todo.exe -o todo
 With your own program:
 
 ```sh
-build/anywin --list app.exe       # which imports are implemented, which DLLs get bundled
+build/anywin --list app.exe       # which imports (and managed P/Invokes) are implemented, which DLLs get bundled
 build/anywin app.exe -o app       # relink; DLLs next to the exe are bundled automatically
 ./app
 ```
@@ -140,15 +140,15 @@ Wayland, anti-cheat) are in the [FAQ](FAQ.md).
 
 ## API coverage
 
-[![Windows APIs implemented](docs/img/badge-api-85387cd8bf.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-85387cd8bf.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-85387cd8bf.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-85387cd8bf.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-9b3984c322.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-9b3984c322.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-9b3984c322.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-9b3984c322.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-85387cd8bf.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-9b3984c322.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 2,188 / 18,319 (11.94%).** Started modules: 2,188 / 9,082 (24.09%). Sample-program imports: 2,301 / 2,301 (100.00%). Runtime exports: 3,903.
+**Windows APIs implemented: 2,207 / 18,319 (12.05%).** Started modules: 2,207 / 9,082 (24.30%). Sample-program imports: 2,349 / 2,349 (100.00%). Runtime exports: 3,932.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata

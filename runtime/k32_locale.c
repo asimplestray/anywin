@@ -77,6 +77,49 @@ API(kernel32, BOOL, GetCPInfo, (UINT cp, CPINFO_L *info))
     return TRUE;
 }
 
+/* CPINFOEXW: CPINFO, then the default character as UTF-16, the code page and its display name
+ * ("1252  (ANSI - Latin I)" as Windows writes it; a page without a known name gets its number) */
+typedef struct {
+    UINT MaxCharSize;
+    BYTE DefaultChar[2];
+    BYTE LeadByte[12];
+    WCHAR UnicodeDefaultChar;
+    UINT CodePage;
+    WCHAR CodePageName[260];
+} CPINFOEXW_L;
+_Static_assert(sizeof(CPINFOEXW_L) == 544, "CPINFOEXW");
+
+API(kernel32, BOOL, GetCPInfoExW, (UINT cp, DWORD flags, CPINFOEXW_L *info))
+{
+    (void)flags;
+    if (cp == 0 || cp == 3) /* CP_ACP, CP_THREAD_ACP */
+        cp = __aw_kernel32_GetACP();
+    else if (cp == 1) /* CP_OEMCP */
+        cp = __aw_kernel32_GetOEMCP();
+    if (!info || !__aw_kernel32_GetCPInfo(cp, (CPINFO_L *)info))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    static const struct { UINT cp; const char *name; } names[] = {
+        {437, "OEM - United States"}, {850, "OEM - Multilingual Latin I"}, {932, "ANSI/OEM - Japanese Shift-JIS"},
+        {936, "ANSI/OEM - Simplified Chinese GBK"}, {949, "ANSI/OEM - Korean"},
+        {950, "ANSI/OEM - Traditional Chinese Big5"}, {1200, "Unicode UTF-16 LE"}, {1201, "Unicode UTF-16 BE"},
+        {1250, "ANSI - Central Europe"}, {1251, "ANSI - Cyrillic"}, {1252, "ANSI - Latin I"},
+        {1253, "ANSI - Greek"}, {1254, "ANSI - Turkish"}, {1255, "ANSI - Hebrew"}, {1256, "ANSI - Arabic"},
+        {1257, "ANSI - Baltic"}, {1258, "ANSI/OEM - Viet Nam"}, {20127, "US-ASCII"},
+        {28591, "ISO 8859-1 Latin I"}, {65000, "UTF-7"}, {65001, "UTF-8"}};
+    char text[96];
+    snprintf(text, sizeof text, "%u", cp);
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (names[i].cp == cp)
+            snprintf(text, sizeof text, "%u  (%s)", cp, names[i].name);
+    info->UnicodeDefaultChar = '?';
+    info->CodePage = cp;
+    size_t k = 0;
+    for (; text[k] && k < 259; k++)
+        info->CodePageName[k] = (WCHAR)(unsigned char)text[k];
+    info->CodePageName[k] = 0;
+    return TRUE;
+}
+
 /* ---- locale data ------------------------------------------------------------------ */
 static int locale_known(DWORD lcid)
 {

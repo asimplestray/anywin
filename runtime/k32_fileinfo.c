@@ -26,6 +26,7 @@
 #include "k32.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <linux/falloc.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -290,17 +291,47 @@ void aw_dirscan_release(aw_object *o)
     pthread_mutex_unlock(&scan_lock);
 }
 
-/* fills one entry of class cls at e (room bytes); returns the entry's full size, or 0 when the
+/* Directory entry layouts, by NT FILE_INFORMATION_CLASS (the Win32 directory classes are three of
+ * them): where the name starts and the size of the fixed structure. Every class but FileNames
+ * starts with the 68-byte head, FileDirectoryInformation without its EaSize. */
+#define NT_FileDirectoryInformation 1
+#define NT_FileFullDirectoryInformation 2
+#define NT_FileBothDirectoryInformation 3
+#define NT_FileNamesInformation 12
+#define NT_FileIdBothDirectoryInformation 37
+#define NT_FileIdFullDirectoryInformation 38
+#define NT_FileIdExtdDirectoryInformation 60
+
+static int dir_layout(DWORD ntcls, size_t *name_off, size_t *min)
+{
+    switch (ntcls) {
+    case NT_FileDirectoryInformation: *name_off = 64, *min = 72; return 1;
+    case NT_FileFullDirectoryInformation: *name_off = offsetof(FILE_FULL_DIR_INFO_, FileName), *min = sizeof(FILE_FULL_DIR_INFO_); return 1;
+    case NT_FileBothDirectoryInformation: *name_off = 94, *min = 96; return 1;
+    case NT_FileNamesInformation: *name_off = 12, *min = 16; return 1;
+    case NT_FileIdBothDirectoryInformation: *name_off = offsetof(FILE_ID_BOTH_DIR_INFO_, FileName), *min = sizeof(FILE_ID_BOTH_DIR_INFO_); return 1;
+    case NT_FileIdFullDirectoryInformation: *name_off = 80, *min = 88; return 1;
+    case NT_FileIdExtdDirectoryInformation: *name_off = offsetof(FILE_ID_EXTD_DIR_INFO_, FileName), *min = sizeof(FILE_ID_EXTD_DIR_INFO_); return 1;
+    }
+    return 0;
+}
+
+/* fills one entry of NT class ntcls at e (room bytes); returns the entry's full size, or 0 when the
  * fixed part fits but the name does not (the fixed part and the part of the name that fits are
  * written; *need is the size the entry wants) */
-static size_t fill_entry(DWORD cls, int dirfd, const char *name, BYTE *e, size_t room, size_t *need)
+static size_t fill_entry(DWORD ntcls, int dirfd, const char *name, BYTE *e, size_t room, size_t *need)
 {
-    size_t name_off = cls == FileFullDirectoryInfo     ? offsetof(FILE_FULL_DIR_INFO_, FileName)
-                      : cls == FileIdBothDirectoryInfo ? offsetof(FILE_ID_BOTH_DIR_INFO_, FileName)
-                                                       : offsetof(FILE_ID_EXTD_DIR_INFO_, FileName);
+    size_t name_off, min;
+    dir_layout(ntcls, &name_off, &min);
     struct stat st;
     int have = fstatat(dirfd, name, &st, AT_SYMLINK_NOFOLLOW) == 0;
     memset(e, 0, name_off);
+    DWORD bytes = put_name(name, (WCHAR *)(e + name_off), (DWORD)(room - name_off));
+    *need = name_off + bytes;
+    if (ntcls == NT_FileNamesInformation) {
+        memcpy(e + 8, &bytes, sizeof bytes); /* NextEntryOffset, FileIndex, FileNameLength, FileName */
+        return *need <= room ? *need : 0;
+    }
     DIR_ENTRY_HEAD *h = (DIR_ENTRY_HEAD *)e;
     if (have) {
         h->CreationTime = ft_of(st.st_ctim);
@@ -313,36 +344,59 @@ static size_t fill_entry(DWORD cls, int dirfd, const char *name, BYTE *e, size_t
     } else {
         h->FileAttributes = 0x80; /* FILE_ATTRIBUTE_NORMAL: removed since the snapshot */
     }
-    uint64_t ino = have ? (uint64_t)st.st_ino : 0;
-    if (cls == FileIdBothDirectoryInfo)
-        ((FILE_ID_BOTH_DIR_INFO_ *)e)->FileId = (LONGLONG)ino;
-    else if (cls == FileIdExtdDirectoryInfo)
-        memcpy(((FILE_ID_EXTD_DIR_INFO_ *)e)->FileId, &ino, sizeof ino);
-    DWORD bytes = put_name(name, (WCHAR *)(e + name_off), (DWORD)(room - name_off));
     h->FileNameLength = bytes;
-    *need = name_off + bytes;
+    uint64_t ino = have ? (uint64_t)st.st_ino : 0;
+    if (ntcls == NT_FileIdBothDirectoryInformation)
+        ((FILE_ID_BOTH_DIR_INFO_ *)e)->FileId = (LONGLONG)ino;
+    else if (ntcls == NT_FileIdFullDirectoryInformation)
+        memcpy(e + 72, &ino, sizeof ino);
+    else if (ntcls == NT_FileIdExtdDirectoryInformation)
+        memcpy(((FILE_ID_EXTD_DIR_INFO_ *)e)->FileId, &ino, sizeof ino);
     return *need <= room ? *need : 0;
 }
 
-static BOOL query_directory(aw_object *o, DWORD cls, BYTE *buf, DWORD size)
+/* Windows wildcard (UTF-8) -> fnmatch pattern; "*.*" and "" match everything, '[' is literal */
+static char *mask_pattern(const char *mask)
 {
-    int restart = cls == FileIdBothDirectoryRestartInfo || cls == FileFullDirectoryRestartInfo ||
-                  cls == FileIdExtdDirectoryRestartInfo;
-    if (restart)
-        cls--; /* each Restart class follows its class */
-    size_t min = cls == FileFullDirectoryInfo     ? sizeof(FILE_FULL_DIR_INFO_)
-                 : cls == FileIdBothDirectoryInfo ? sizeof(FILE_ID_BOTH_DIR_INFO_)
-                                                  : sizeof(FILE_ID_EXTD_DIR_INFO_);
+    char *fp = malloc(strlen(mask) * 3 + 2);
+    if (!fp)
+        return NULL;
+    size_t o = 0;
+    if (!*mask || !strcmp(mask, "*.*"))
+        fp[o++] = '*';
+    else
+        for (const char *p = mask; *p; p++) {
+            if (*p == '[')
+                o += (size_t)sprintf(fp + o, "[[]");
+            else
+                fp[o++] = *p;
+        }
+    fp[o] = 0;
+    return fp;
+}
+
+/* The directory scan of handle o, shared by GetFileInformationByHandleEx's directory classes and
+ * NtQueryDirectoryFile (declared in k32.h): fills buf with as many entries of NT class ntcls as fit
+ * (only one when single), taking a new snapshot on the first call or when restart is set. mask
+ * (UTF-8 Windows wildcard, NULL: every name) is kept from the call that takes the snapshot, as
+ * NTFS keeps the first call's FileName. *written is the bytes used. */
+int aw_dir_query(aw_object *o, DWORD ntcls, BYTE *buf, size_t size, int restart, int single, const char *mask,
+                 size_t *written)
+{
+    *written = 0;
+    size_t name_off, min;
+    if (!dir_layout(ntcls, &name_off, &min))
+        return AW_DIRQ_BAD_CLASS;
     int fd = aw_obj_fd(o);
     struct stat st;
     if (fstat(fd, &st) != 0)
-        return fail(aw_errno_to_win(errno));
+        return AW_DIRQ_ERRNO;
     if (!S_ISDIR(st.st_mode))
-        return fail(ERR_INVALID_PARAMETER);
+        return AW_DIRQ_NOT_DIR;
     if (size < min)
-        return fail(ERR_BAD_LENGTH);
+        return AW_DIRQ_SMALL;
     if (!buf)
-        return fail(ERR_NOACCESS);
+        return AW_DIRQ_FAULT;
 
     pthread_mutex_lock(&scan_lock);
     struct dir_scan *s = scans;
@@ -352,13 +406,14 @@ static BOOL query_directory(aw_object *o, DWORD cls, BYTE *buf, DWORD size)
         s = calloc(1, sizeof *s);
         if (!s) {
             pthread_mutex_unlock(&scan_lock);
-            return fail(ERR_NOT_ENOUGH_MEMORY);
+            return AW_DIRQ_NOMEM;
         }
         s->obj = o;
         s->next = scans;
         __atomic_store_n(&scans, s, __ATOMIC_RELEASE);
         restart = 1;
     }
+    int first = 0;
     if (restart) {
         scan_free_names(s);
         char dir[64];
@@ -368,30 +423,72 @@ static BOOL query_directory(aw_object *o, DWORD cls, BYTE *buf, DWORD size)
             int e = errno;
             s->n = 0;
             pthread_mutex_unlock(&scan_lock);
-            return fail(aw_errno_to_win(e));
+            errno = e;
+            return AW_DIRQ_ERRNO;
         }
+        if (mask) { /* keep only the matching names */
+            char *pat = mask_pattern(mask);
+            size_t k = 0;
+            for (size_t i = 0; i < s->n; i++) {
+                if (pat && fnmatch(pat, s->names[i], FNM_CASEFOLD | FNM_NOESCAPE) == 0)
+                    s->names[k++] = s->names[i];
+                else
+                    free(s->names[i]);
+            }
+            s->n = k;
+            free(pat);
+        }
+        first = 1;
     }
-    BOOL ok = TRUE;
-    size_t off = 0, prev = (size_t)-1;
+    int r = AW_DIRQ_OK;
+    size_t off = 0, prev = (size_t)-1, last = 0;
     while (s->pos < s->n) {
-        size_t need, got = fill_entry(cls, fd, s->names[s->pos], buf + off, size - off, &need);
+        size_t need, got = fill_entry(ntcls, fd, s->names[s->pos], buf + off, size - off, &need);
         if (!got) {
-            if (prev == (size_t)-1) /* not even the first entry: it stays for a larger buffer */
-                ok = fail(ERR_MORE_DATA);
+            if (prev == (size_t)-1) { /* not even the first entry: it stays for a larger buffer */
+                r = AW_DIRQ_PARTIAL;
+                off = size;
+            }
             break;
         }
         if (prev != (size_t)-1)
-            ((DIR_ENTRY_HEAD *)(buf + prev))->NextEntryOffset = (DWORD)(off - prev);
+            *(DWORD *)(buf + prev) = (DWORD)(off - prev); /* NextEntryOffset */
         prev = off;
+        last = got;
         s->pos++;
         off += (got + 7) & ~(size_t)7;
-        if (off + min > size)
+        if (single || off + min > size)
             break;
     }
-    if (ok && prev == (size_t)-1)
-        ok = fail(ERR_NO_MORE_FILES);
+    if (r == AW_DIRQ_OK && prev == (size_t)-1)
+        r = first && s->n == 0 ? AW_DIRQ_NO_MATCH : AW_DIRQ_NO_MORE;
+    else if (r == AW_DIRQ_OK)
+        off = prev + last; /* the last entry is not padded */
     pthread_mutex_unlock(&scan_lock);
-    return ok;
+    *written = off;
+    return r;
+}
+
+static BOOL query_directory(aw_object *o, DWORD cls, BYTE *buf, DWORD size)
+{
+    int restart = cls == FileIdBothDirectoryRestartInfo || cls == FileFullDirectoryRestartInfo ||
+                  cls == FileIdExtdDirectoryRestartInfo;
+    if (restart)
+        cls--; /* each Restart class follows its class */
+    DWORD ntcls = cls == FileFullDirectoryInfo     ? NT_FileFullDirectoryInformation
+                  : cls == FileIdBothDirectoryInfo ? NT_FileIdBothDirectoryInformation
+                                                   : NT_FileIdExtdDirectoryInformation;
+    size_t written;
+    switch (aw_dir_query(o, ntcls, buf, size, restart, 0, NULL, &written)) {
+    case AW_DIRQ_OK: return TRUE;
+    case AW_DIRQ_ERRNO: return fail(aw_errno_to_win(errno));
+    case AW_DIRQ_NOT_DIR: return fail(ERR_INVALID_PARAMETER);
+    case AW_DIRQ_SMALL: return fail(ERR_BAD_LENGTH);
+    case AW_DIRQ_FAULT: return fail(ERR_NOACCESS);
+    case AW_DIRQ_NOMEM: return fail(ERR_NOT_ENOUGH_MEMORY);
+    case AW_DIRQ_PARTIAL: return fail(ERR_MORE_DATA);
+    default: return fail(ERR_NO_MORE_FILES);
+    }
 }
 
 /* ---- GetFileInformationByHandleEx ------------------------------------------------ */

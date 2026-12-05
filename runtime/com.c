@@ -68,6 +68,16 @@ API(ole32, HRESULT, CoCreateGuid, (void *out))
 }
 
 API(ole32, void *, CoTaskMemAlloc, (SIZE_T n)) { return malloc(n ? n : 1); }
+/* a size of 0 frees the block and gives NULL */
+API(ole32, void *, CoTaskMemRealloc, (void *p, SIZE_T n))
+{
+    if (p && !n) {
+        free(p);
+        return NULL;
+    }
+    return realloc(p, n ? n : 1);
+}
+ALIAS(combase, CoTaskMemRealloc, __aw_ole32_CoTaskMemRealloc);
 
 API(oleaut32, WCHAR *, SysAllocStringLen, (const WCHAR *s, UINT n))
 {
@@ -84,6 +94,22 @@ API(oleaut32, WCHAR *, SysAllocStringLen, (const WCHAR *s, UINT n))
     return chars;
 }
 
+/* a BSTR holding len bytes (copied from s when given) and a 16-bit terminator */
+API(oleaut32, WCHAR *, SysAllocStringByteLen, (const char *s, UINT len))
+{
+    uint32_t *p = malloc(sizeof(uint32_t) + (size_t)len + sizeof(WCHAR) + 1);
+    if (!p)
+        return NULL;
+    *p = len;
+    char *bytes = (char *)(p + 1);
+    if (s)
+        memcpy(bytes, s, len);
+    else
+        memset(bytes, 0, len);
+    bytes[len] = bytes[len + 1] = bytes[len + 2] = 0;
+    return (WCHAR *)bytes;
+}
+
 API(oleaut32, WCHAR *, SysAllocString, (const WCHAR *s))
 {
     return __aw_oleaut32_SysAllocStringLen(s, s ? (UINT)aw_wcslen(s) : 0);
@@ -94,6 +120,8 @@ API(oleaut32, void, SysFreeString, (WCHAR *bstr))
     if (bstr)
         free((uint32_t *)bstr - 1);
 }
+
+API(oleaut32, UINT, SysStringByteLen, (WCHAR *bstr)) { return bstr ? *((uint32_t *)bstr - 1) : 0; }
 
 API(oleaut32, UINT, SysStringLen, (WCHAR *bstr))
 {

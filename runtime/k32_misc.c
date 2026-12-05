@@ -384,6 +384,40 @@ API(kernel32, BOOL, SystemTimeToTzSpecificLocalTime, (const void *tz, const SYST
     return TRUE;
 }
 
+/* local calendar fields to UTC: the inverse of SystemTimeToTzSpecificLocalTime */
+API(kernel32, BOOL, TzSpecificLocalTimeToSystemTime, (const void *tz, const SYSTEMTIME *local, SYSTEMTIME *utc))
+{
+    if (!utc || !local)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct tm t = {0};
+    t.tm_year = local->wYear - 1900;
+    t.tm_mon = local->wMonth - 1;
+    t.tm_mday = local->wDay;
+    t.tm_hour = local->wHour;
+    t.tm_min = local->wMinute;
+    t.tm_sec = local->wSecond;
+    t.tm_isdst = -1;
+    time_t secs;
+    if (tz) {
+        secs = timegm(&t) + (time_t)((const tz_info_l *)tz)->Bias * 60; /* UTC = local + Bias */
+    } else {
+        secs = mktime(&t);
+    }
+    struct tm ut;
+    if (secs == (time_t)-1 || !gmtime_r(&secs, &ut))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    memset(utc, 0, sizeof *utc);
+    utc->wYear = (WORD)(ut.tm_year + 1900);
+    utc->wMonth = (WORD)(ut.tm_mon + 1);
+    utc->wDayOfWeek = (WORD)ut.tm_wday;
+    utc->wDay = (WORD)ut.tm_mday;
+    utc->wHour = (WORD)ut.tm_hour;
+    utc->wMinute = (WORD)ut.tm_min;
+    utc->wSecond = (WORD)ut.tm_sec;
+    utc->wMilliseconds = local->wMilliseconds;
+    return TRUE;
+}
+
 /* DYNAMIC_TIME_ZONE_INFORMATION is TIME_ZONE_INFORMATION plus the key name and the disabled flag */
 API(kernel32, DWORD, GetDynamicTimeZoneInformation, (void *dtzi))
 {

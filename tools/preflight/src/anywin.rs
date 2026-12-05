@@ -197,7 +197,9 @@ pub fn run_list(anywin: &Anywin, exe: &Path, extra: &[String]) -> Result<ListOut
 /// The `--list` format (tool/anywin.c, print_list):
 ///   `exe  NAME  WHY  base=0x.. size=0x..[ static]` and `dll  ...` for modules,
 ///   `# imports of NAME` before each module's imports (only when there are DLLs),
-///   `ok|emb|MISS  DLL  FUNC[  (error)]` for each import.
+///   `ok|emb|MISS  DLL  FUNC[  (error)]` for each import,
+///   `pinv ok|MISS  ASSEMBLY  DLL  FUNC` for each P/Invoke of a managed assembly (the assembly is
+///   the importer; it may contain spaces, DLL and FUNC never do), then `# managed P/Invokes: ...`.
 pub fn parse_list(text: &str) -> ListOutput {
     let mut out = ListOutput::default();
     let mut importer = String::new();
@@ -224,6 +226,7 @@ pub fn parse_list(text: &str) -> ListOutput {
                 }
                 out.modules.push(ListModule { name: name.to_string(), why: Why::parse(why) });
             }
+            "pinv" => out.imports.extend(parse_pinvoke(rest)),
             "ok" | "emb" | "MISS" => {
                 let mut words = rest.split_whitespace();
                 let (Some(dll), Some(func)) = (words.next(), words.next()) else { continue };
@@ -245,6 +248,21 @@ pub fn parse_list(text: &str) -> ListOutput {
         }
     }
     out
+}
+
+/// The rest of a `pinv STATUS ASSEMBLY DLL FUNC` line: the last two words are the DLL and the
+/// function, what precedes them (after the status) is the assembly's name.
+fn parse_pinvoke(rest: &str) -> Option<ListImport> {
+    let (status, rest) = rest.trim_start().split_once(char::is_whitespace)?;
+    let (head, func) = rest.trim().rsplit_once(char::is_whitespace)?;
+    let (assembly, dll) = head.trim_end().rsplit_once(char::is_whitespace)?;
+    Some(ListImport {
+        importer: assembly.trim().to_string(),
+        dll: dll.to_string(),
+        func: func.to_string(),
+        binding: if status == "ok" { Binding::Runtime } else { Binding::Missing },
+        error: None,
+    })
 }
 
 #[cfg(test)]
@@ -278,5 +296,38 @@ MISS foo.dll                      Bar  (no export Bar in foo.dll)
     fn single_module_has_no_header() {
         let l = parse_list("exe  todo.exe  exe  base=0x1 size=0x2\nok   USER32.dll  MessageBoxA\n");
         assert_eq!(l.imports[0].importer, "todo.exe");
+    }
+
+    #[test]
+    fn parses_managed_pinvokes_as_imports_of_their_assembly() {
+        let text = "\
+exe  Game.exe                     exe         base=0x140000000 size=0x39000
+# imports of Game.exe
+ok   KERNEL32.dll                 GetLastError
+pinv ok   System.Private.CoreLib.dll   kernel32.dll   GetThreadIOPendingFlag
+pinv MISS System.Private.CoreLib.dll   ntdll.dll      NtQueryDirectoryFile
+pinv MISS My Managed Lib.dll           advapi32.dll   LsaClose
+# managed P/Invokes: 3 (2 not implemented), from 2 managed assemblies
+";
+        let l = parse_list(text);
+        assert_eq!(l.modules.len(), 1);
+        assert_eq!(l.imports.len(), 4);
+        let p = &l.imports[1];
+        let want = ("System.Private.CoreLib.dll", "kernel32.dll", "GetThreadIOPendingFlag");
+        assert_eq!((p.importer.as_str(), p.dll.as_str(), p.func.as_str()), want);
+        assert_eq!(p.binding, Binding::Runtime);
+        assert_eq!(l.imports[2].binding, Binding::Missing);
+        assert_eq!(l.imports[2].func, "NtQueryDirectoryFile");
+        assert_eq!(l.imports[3].importer, "My Managed Lib.dll");
+        assert_eq!(l.imports[3].dll, "advapi32.dll");
+        assert_eq!(l.imports[3].func, "LsaClose");
+        // the native import keeps its own importer
+        assert_eq!(l.imports[0].importer, "Game.exe");
+    }
+
+    #[test]
+    fn damaged_pinvoke_line_is_skipped() {
+        let l = parse_list("pinv ok   Lib.dll\npinv\n");
+        assert!(l.imports.is_empty());
     }
 }

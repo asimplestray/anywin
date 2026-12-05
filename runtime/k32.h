@@ -42,6 +42,11 @@ void aw_dirwatch_release(aw_object *o);   /* k32_dirwatch.c: stops ReadDirectory
 int aw_pipe_cancel(aw_object *o, void *ov);  /* k32_pipe.c: CancelIo(Ex) of a pending overlapped ConnectNamedPipe */
 void aw_pipe_release(aw_object *o);          /* k32_pipe.c: ends a pending connect, forgets a closing server instance */
 void aw_dirscan_release(aw_object *o);    /* k32_fileinfo.c: drops the directory scan of a closing handle */
+/* k32_fileinfo.c: the directory scan of a handle, in an NT FILE_INFORMATION_CLASS layout (see there) */
+enum { AW_DIRQ_OK, AW_DIRQ_NO_MORE, AW_DIRQ_NO_MATCH, AW_DIRQ_PARTIAL, AW_DIRQ_SMALL, AW_DIRQ_FAULT, AW_DIRQ_NOT_DIR,
+       AW_DIRQ_BAD_CLASS, AW_DIRQ_NOMEM, AW_DIRQ_ERRNO };
+int aw_dir_query(aw_object *o, DWORD ntcls, BYTE *buf, size_t size, int restart, int single, const char *mask,
+                 size_t *written);
 struct stat;
 DWORD aw_stat_attrs(const struct stat *st, const char *name); /* file.c: FILE_ATTRIBUTE_* of a stat */
 int aw_apc_run(DWORD tid);                /* run the APCs queued for the calling thread (sync.c) */

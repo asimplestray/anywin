@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T19:10:32Z",
+ "generated": "2026-12-05T20:45:51Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,33 +10,33 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2188,
+  "implemented": 2207,
   "total": 18319,
-  "pct": 11.94
+  "pct": 12.05
  },
  "started_modules": {
-  "implemented": 2188,
+  "implemented": 2207,
   "total": 9082,
-  "pct": 24.09
+  "pct": 24.3
  },
  "runtime": {
-  "exports": 3903,
+  "exports": 3932,
   "modules": 50,
-  "matched": 2188,
-  "outside_inventory": 1715
+  "matched": 2207,
+  "outside_inventory": 1725
  },
  "sample_imports": {
-  "covered": 2301,
-  "total": 2301,
+  "covered": 2349,
+  "total": 2349,
   "pct": 100.0
  },
- "sample_programs": 147,
+ "sample_programs": 158,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 616,
-   "pct": 38.86,
+   "implemented": 627,
+   "pct": 39.56,
    "started": true
   },
   {
@@ -96,6 +96,13 @@
    "started": true
   },
   {
+   "module": "ole32",
+   "apis": 319,
+   "implemented": 27,
+   "pct": 8.46,
+   "started": true
+  },
+  {
    "module": "secur32",
    "apis": 89,
    "implemented": 26,
@@ -114,13 +121,6 @@
    "apis": 45,
    "implemented": 22,
    "pct": 48.89,
-   "started": true
-  },
-  {
-   "module": "ole32",
-   "apis": 319,
-   "implemented": 21,
-   "pct": 6.58,
    "started": true
   },
   {
@@ -161,8 +161,8 @@
   {
    "module": "oleaut32",
    "apis": 405,
-   "implemented": 10,
-   "pct": 2.47,
+   "implemented": 12,
+   "pct": 2.96,
    "started": true
   },
   {
@@ -2583,6 +2583,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/dll_tls_late/x86_64/late.exe",
+   "imports": 53,
+   "covered": 53,
+   "pct": 100.0
+  },
+  {
    "program": "build/dll_wrong_arch/app.exe",
    "imports": 48,
    "covered": 48,
@@ -2667,6 +2673,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_cpu_info/x86_64/probe.exe",
+   "imports": 79,
+   "covered": 79,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_dll_reload/x86_64/probe.exe",
    "imports": 48,
    "covered": 48,
@@ -2691,6 +2703,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_mapimage/probe.exe",
+   "imports": 63,
+   "covered": 63,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_misc_gaps/x86_64/probe.exe",
+   "imports": 66,
+   "covered": 66,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_more_probe.exe",
    "imports": 157,
    "covered": 157,
@@ -2700,6 +2724,24 @@
    "program": "build/k32_paths_x86_64/probe.exe",
    "imports": 57,
    "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_pipe_overlapped/probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_suspend_waits_x86_64/probe.exe",
+   "imports": 55,
+   "covered": 55,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_sys_extras_x86_64/probe.exe",
+   "imports": 72,
+   "covered": 72,
    "pct": 100.0
   },
   {
@@ -2718,6 +2760,12 @@
    "program": "build/k32_threadpool_probe.exe",
    "imports": 56,
    "covered": 56,
+   "pct": 100.0
+  },
+  {
+   "program": "build/managed_pinvoke/host.exe",
+   "imports": 45,
+   "covered": 45,
    "pct": 100.0
   },
   {
@@ -2805,15 +2853,33 @@
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_file_x86_64/probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
    "program": "build/ntdll_ldr_probe.exe",
    "imports": 9,
    "covered": 9,
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_sysinfo/x86_64/probe.exe",
+   "imports": 51,
+   "covered": 51,
+   "pct": 100.0
+  },
+  {
    "program": "build/ntdll_time_x86_64/probe.exe",
    "imports": 49,
    "covered": 49,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ole32_context_x86_64/probe.exe",
+   "imports": 64,
+   "covered": 64,
    "pct": 100.0
   },
   {
@@ -3145,7 +3211,13 @@
    "BCryptDeriveKey.part.0"
   ],
   "combase": [
+   "CoGetContextToken",
+   "CoGetObjectContext",
+   "CoRegisterInitializeSpy",
+   "CoRevokeInitializeSpy",
    "CoTaskMemFree",
+   "CoTaskMemRealloc",
+   "CoWaitForMultipleHandles",
    "RoInitialize",
    "RoUninitialize"
   ],
@@ -4536,7 +4608,11 @@
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
    "NtContinue",
+   "NtCreateFile",
    "NtDelayExecution",
+   "NtOpenFile",
+   "NtQueryDirectoryFile",
+   "NtQueryInformationFile",
    "NtQueryPerformanceCounter",
    "NtQuerySystemInformation",
    "NtQueryTimerResolution",
