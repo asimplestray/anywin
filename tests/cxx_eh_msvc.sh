@@ -1,6 +1,6 @@
 #!/bin/bash
 # MSVC C++ exception handling (catch blocks, destructors, rethrow, nested catches, translators,
-# std::terminate, std::exception_ptr, /EHa) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
+# std::terminate, std::exception_ptr, /EHa, bad_cast / bad_typeid from the RTTI functions) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
 # targets (x86_64-pc-windows-msvc: __CxxFrameHandler3 tables and catch funclets; i686-pc-windows-msvc:
 # fs:[0] registrations, __CxxFrameHandler3 thunks, catch blocks on the function's ebp), linked with
 # lld-link without a CRT, relinked and run. Also: an exception leaving a noexcept function calls the
@@ -41,6 +41,8 @@ __std_terminate
 __uncaught_exceptions
 _set_se_translator
 set_terminate
+__RTDynamicCast
+__RTtypeid
 EOF
 
 # exception_ptr: x64 and x86 decorated names

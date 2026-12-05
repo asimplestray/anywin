@@ -521,6 +521,51 @@ static void t_exception_ptr()
     check(got == 88, 33);
 }
 
+// the library's exceptions are caught by their names: these declarations give the same type
+// descriptors (".?AVbad_cast@std@@") as <typeinfo>
+namespace std {
+class bad_cast {
+  public:
+    virtual ~bad_cast();
+};
+class bad_typeid {
+  public:
+    virtual ~bad_typeid();
+};
+} // namespace std
+struct Poly {
+    virtual ~Poly() {}
+};
+struct PolyA : Poly {};
+struct PolyB : Poly {};
+static PolyA poly_a;
+static PolyB poly_b;
+__declspec(noinline) static Poly *make_poly(int b) { return b ? (Poly *)&poly_b : (Poly *)&poly_a; }
+static void t_rtti_throws()
+{
+    int got = 0;
+    try {
+        PolyB &r = dynamic_cast<PolyB &>(*make_poly(0));
+        (void)r;
+    } catch (std::bad_cast &) {
+        got = 1;
+    } catch (...) {
+        got = 2;
+    }
+    check(got == 1, 34);
+    got = 0;
+    Poly *volatile np = 0;
+    try {
+        const void *volatile n = &typeid(*np);
+        (void)n;
+    } catch (std::bad_typeid &) {
+        got = 1;
+    } catch (...) {
+        got = 2;
+    }
+    check(got == 1, 35);
+}
+
 static void __cdecl on_terminate()
 {
     out("terminate handler\n");
@@ -569,6 +614,7 @@ extern "C" int entry()
     t_translator();
     t_thread();
     t_exception_ptr();
+    t_rtti_throws();
     (void)t_seh;
     out("cxx_eh: ");
     outn(checks);

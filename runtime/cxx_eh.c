@@ -3,8 +3,9 @@
  * Throwing, catching and the frame handlers are in cxx_except.c, cxx_frame_x64.c and
  * cxx_frame_x86.c.
  *
- * __RTDynamicCast / __RTCastToVoid / __RTtypeid walk the x64 RTTI a MSVC image emits:
- *   vftable[-1] -> RTTICompleteObjectLocator (image-relative RVAs and pSelf on x64)
+ * __RTDynamicCast / __RTCastToVoid / __RTtypeid walk the RTTI a MSVC image emits:
+ *   vftable[-1] -> RTTICompleteObjectLocator (image-relative RVAs and pSelf on x64; absolute
+ *                  pointers and no pSelf on x86, where every RVA field below is a pointer)
  *     -> RTTIClassHierarchyDescriptor -> RTTIBaseClassArray -> RTTIBaseClassDescriptor (PMD)
  *     -> TypeDescriptor (".?AVname@scope@@")
  * The algorithm follows the one in Microsoft's vcruntime140: the source class is located in the
@@ -99,13 +100,15 @@ typedef struct {
     uint32_t cdOffset;
     int32_t pTypeDescriptor;
     int32_t pClassDescriptor;
+#if !AW_X86
     int32_t pSelf;
+#endif
 } rtti_complete_object_locator;
 
-_Static_assert(offsetof(rtti_type_descriptor, name) == 16, "TypeDescriptor name");
+_Static_assert(offsetof(rtti_type_descriptor, name) == 2 * sizeof(void *), "TypeDescriptor name");
 _Static_assert(sizeof(rtti_base_class_descriptor) == 28, "RTTIBaseClassDescriptor");
 _Static_assert(sizeof(rtti_class_hierarchy_descriptor) == 16, "RTTIClassHierarchyDescriptor");
-_Static_assert(sizeof(rtti_complete_object_locator) == 24, "RTTICompleteObjectLocator");
+_Static_assert(sizeof(rtti_complete_object_locator) == (AW_X86 ? 20 : 24), "RTTICompleteObjectLocator");
 
 /* RTTIBaseClassDescriptor::attributes */
 #define BCD_NOTVISIBLE 0x01
@@ -119,18 +122,33 @@ _Static_assert(sizeof(rtti_complete_object_locator) == 24, "RTTICompleteObjectLo
 #define CHD_MULTINH 0x01
 #define CHD_VIRTINH 0x02
 
-static const void *rtti_at(uintptr_t base, int32_t rva) { return (const void *)(base + (intptr_t)rva); }
+/* an RVA of the image (x64) or an absolute pointer (x86) */
+static const void *rtti_at(uintptr_t base, int32_t rva)
+{
+#if AW_X86
+    (void)base;
+    return (const void *)(uintptr_t)(uint32_t)rva;
+#else
+    return (const void *)(base + (intptr_t)rva);
+#endif
+}
 
 /* The module an object locator's RVAs are relative to. Locators in a PE image carry pSelf (the RVA
  * of the locator itself); the runtime's own tables (msvcp_exc.c) do too. Old-style locators
- * (signature 0) are resolved through the module registry like RtlPcToFileHeader. */
+ * (signature 0) are resolved through the module registry like RtlPcToFileHeader. x86 locators
+ * hold pointers: no base. */
 static uintptr_t rtti_image_base(const rtti_complete_object_locator *col)
 {
+#if AW_X86
+    (void)col;
+    return 0;
+#else
     if (col->signature != 0 && col->pSelf != 0)
         return (uintptr_t)col - (intptr_t)col->pSelf;
     int mi = aw_mod_find_addr((uint64_t)(uintptr_t)col);
     const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
     return m ? (uintptr_t)m->base : (uintptr_t)col;
+#endif
 }
 
 /* The complete object of the vftable at `inptr`: the locator's `offset` is the displacement of
@@ -282,6 +300,17 @@ static void *rt_dynamic_cast(void *inptr, int vfdelta, void *src_td, void *dst_t
     return ret;
 }
 
+#if AW_X86
+/* x86: __RTDynamicCast is cdecl; the generic stub of msvcp.h copies its five arguments */
+void *AWCDECL __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td, int is_reference);
+__attribute__((used)) void *AWCDECL aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void *dst_td,
+                                                         int is_reference)
+{
+    return rt_dynamic_cast(inptr, vfdelta, src_td, dst_td, is_reference);
+}
+MSVCP_THROWING(__aw_msvcrt___RTDynamicCast, aw_RTDynamicCast_impl);
+AW_EXPORT_ENTRY(msvcrt, "__RTDynamicCast", __aw_msvcrt___RTDynamicCast);
+#else
 void *WINAPI aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void *dst_td, int is_reference)
 {
     return rt_dynamic_cast(inptr, vfdelta, src_td, dst_td, is_reference);
@@ -312,3 +341,4 @@ __asm__(".text\n\t.p2align 4\n"
         "\tmov $1, %edx\n"
         "\tmov $4, %r8d\n"
         "\tjmp __aw_kernel32_RaiseException\n");
+#endif
