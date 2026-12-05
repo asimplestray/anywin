@@ -30,7 +30,7 @@ unimplemented function.
 Stay on Wine or Proton when:
 
 - the program's imports are not covered yet;
-- it is a 32-bit program that needs Vulkan/DXVK or MSVC C++ exception handling (see below);
+- it is a 32-bit program that needs Vulkan/DXVK (see below);
 - it needs something that is not there yet: game controllers, XAudio2, IME, anti-cheat, Direct3D 9
   or 10 without DXVK, installers or a full Windows desktop;
 - you want a drop-in launcher with no per-program step: anywin is one relink per program, and you
@@ -100,8 +100,9 @@ needed to run it, not even 32-bit libraries on the host (the kernel must run 32-
 `CONFIG_IA32_EMULATION`, on by default in the common distributions). To build the x86 runtime, install the
 32-bit static C library (see the README's requirements); `make` builds it when it finds it.
 
-Not ported to 32-bit yet: Vulkan and Direct3D through DXVK and MSVC C++ exception handling
-(`__CxxFrameHandler3`). The MSVC C++ standard library (`msvcp140`: narrow iostreams, the exceptions it
+Not ported to 32-bit yet: Vulkan and Direct3D through DXVK. MSVC C++ exception handling
+(`__CxxFrameHandler3` catch blocks and destructors, RTTI, `std::exception_ptr`, `/EHa`) works on 32-bit
+as on 64-bit (`tests/cxx_eh_msvc.sh` runs the same checks on both). The MSVC C++ standard library (`msvcp140`: narrow iostreams, the exceptions it
 throws, mutexes, condition variables, threads) is there for 32-bit programs too, with the x86 decorated
 names and `__thiscall` members, checked against real 32-bit DLLs (`tests/x86_cxx_names.sh`) and against
 the Microsoft C++ ABI as clang compiles it (`tests/msvcp_abi.sh`). Structured exception handling

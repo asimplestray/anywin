@@ -16,7 +16,8 @@ Experimental, and growing one program at a time. It runs real programs, games in
 [What it runs](#what-it-runs)), but most Windows programs will still stop at a Win32 function that
 is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COVERAGE.md)).
 
-- **64-bit (x86-64) programs only.** 32-bit programs are not supported yet.
+- **x86-64 and x86 programs.** A 64-bit program becomes an x86-64 ELF, a 32-bit (PE32) one an i386
+  ELF (see the [FAQ](FAQ.md#does-it-run-32-bit-programs)).
 - **One relink per program.** The output contains the program's own code, so it is for your own
   use: a relinked commercial program cannot be shared any more than the original can.
 
@@ -100,8 +101,10 @@ not tested yet.
 2. The runtime (`runtime/`) implements Win32 in C, using the Windows calling convention
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a
    file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1,
-   the MSVC C++ standard library (`msvcp140`: iostreams, library exceptions, threads; x86-64 and
-   x86) and Windows x64 SEH, including C++ exception unwinding.
+   the MSVC C++ standard library (`msvcp140`: iostreams, library exceptions, threads,
+   `std::exception_ptr`), structured exception handling, and MSVC C++ exception handling
+   (`__CxxFrameHandler3`/`4` catch blocks and destructors, RTTI, `/EHa`, translators), all on x86-64
+   and x86. MinGW C++ exceptions work through the same SEH.
 3. Windows, input, clipboard and the system tray go through a hand-written X11 wire-protocol
    client, and text through a small TrueType rasterizer, so ordinary programs need no X11 or
    font libraries and the output is a static ELF. Input reaches programs as window messages, raw
@@ -132,8 +135,8 @@ single-player), Geometry Dash 2.2 (OpenGL, FMOD), SuperTuxKart 1.5 (OpenGL), Fog
 this repository. Per-program status, setup notes, known blockers and the commit each was last
 verified at are in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-Not there yet: 32-bit programs (planned), anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10
-through DXVK (only D3D11 is tested), MSVC C++ catch blocks.
+Not there yet: anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10 through DXVK (only D3D11
+is tested).
 
 Steam is opt-in at relink time: `build/anywin --steam game.exe`. The game keeps its own
 `steam_api64.dll`, and the runtime provides the `steamclient64.dll` that DLL loads, which forwards

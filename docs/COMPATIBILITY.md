@@ -34,9 +34,9 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 
 ## Not supported yet
 
-- On 32-bit (x86) programs: Vulkan and Direct3D through DXVK and MSVC C++ exception handling. The MSVC C++
-  standard library (`msvcp140`) works on 32-bit as on 64-bit. Other 32-bit programs are relinked into
-  i386 ELFs.
+- On 32-bit (x86) programs: Vulkan and Direct3D through DXVK. The MSVC C++ standard library
+  (`msvcp140`) and MSVC C++ exception handling work on 32-bit as on 64-bit. Other 32-bit programs are
+  relinked into i386 ELFs.
 - Anti-cheat and protected multiplayer. Kernel-level checks expect a real Windows kernel.
 - Game controllers and haptics. DirectInput sees only the system keyboard and mouse.
 - XAudio2.
@@ -48,7 +48,6 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 - Steam without `--steam` (the game is told Steam is not running). With it, function pointers inside
   `SteamNetworkingConfigValue_t` option arrays are passed to the client unconverted.
 - Certificate revocation checks in Schannel.
-- Catch blocks in MSVC-compiled C++ (`__CxxFrameHandler3/4` let exceptions pass; MinGW C++ works).
 
 ## Reporting a program
 
