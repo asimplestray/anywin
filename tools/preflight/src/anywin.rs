@@ -41,8 +41,8 @@ impl Anywin {
         }
     }
 
-    /// Finds the relinker: an explicit path, $ANYWIN, `build/anywin` in any folder above this
-    /// crate's source, this program or the working directory, then `anywin` on PATH.
+    /// Finds the relinker: an explicit path, $ANYWIN, `anywin` or `build/anywin` in any folder above
+    /// this program, this crate's source or the working directory, then `anywin` on PATH.
     pub fn locate(explicit: Option<&Path>) -> Option<Anywin> {
         if let Some(p) = explicit {
             let p = if p.is_dir() { p.join("anywin") } else { p.to_path_buf() };
@@ -52,11 +52,13 @@ impl Anywin {
             && let Some(a) = Anywin::at(PathBuf::from(p)) {
                 return Some(a);
             }
-        // this crate's own folder first: tools/preflight sits inside the anywin tree
-        let mut starts = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR"))];
+        // next to this program first (an unpacked release), then this crate's source folder
+        // (tools/preflight inside the anywin tree), then the working directory
+        let mut starts = Vec::new();
         if let Ok(exe) = env::current_exe() {
             starts.push(exe);
         }
+        starts.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
         if let Ok(cwd) = env::current_dir() {
             starts.push(cwd);
         }
