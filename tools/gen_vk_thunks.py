@@ -20,12 +20,17 @@ parameters (5 of them) get a C thunk instead.
 VkAllocationCallbacks holds ms_abi function pointers the host driver cannot call, so pAllocator is
 replaced by NULL in every stub (consistently for create and destroy, which Vulkan allows).
 
+x86 (32-bit PE) programs: the same file also holds the x86 thunks, under `#if AW_X86`.  Win32 x86 aligns
+64-bit structure members to 8 and the host's i386 libvulkan to 4, and Win32 calls are stdcall, so the
+structures are converted (see vk_model.py, vk_x86gen.py and runtime/vulkan_conv32.c).
+
 Commands listed in CUSTOM are written by hand in runtime/vulkan_1.c (API(vulkan_1, ...)); the
 table still lists them so that vkGetInstanceProcAddr finds them.  Commands in EXPORT_FEATURES /
 EXPORT_EXTENSIONS are also exported from the vulkan_1 namespace (what vulkan-1.dll exports on Windows).
 """
 import sys, os, re
 import xml.etree.ElementTree as ET
+import vk_model, vk_x86gen
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)
@@ -153,6 +158,12 @@ for n in names:
     if n in CUSTOM:
         w("extern char __aw_vulkan_1_%s[];" % n)
 w("")
+model = vk_model.Model(REG)
+x86_cmds, x86_aliases = vk_model.parse_commands(model)
+x86 = vk_x86gen.X86Gen(model, x86_cmds, x86_aliases, names, exported, known_ext, callback_ext, CUSTOM)
+w("#if AW_X86")
+x86.emit(w)
+w("#else")
 # C thunks for float commands
 ctype = lambda t, ptr: "void *" if ptr else ("float" if t == "float" else "double" if t == "double" else "uint64_t")
 cfuncs = set()
@@ -300,8 +311,13 @@ for n in names:
         else:
             w("extern char __aw_vulkan_1_%s[];" % n)
             w("AW_EXPORT_ENTRY(vulkan_1, \"%s\", __aw_vulkan_1_%s)" % (n, n))
+w("#endif")
 with open(OUT, "w") as f:
     f.write("\n".join(out) + "\n")
 print("%s: %d commands, %d asm stubs, %d C thunks, %d custom, %d exported, %d extensions (%d hidden)" %
       (OUT, len(names), nstub, len(cfuncs), len(CUSTOM & set(names)), len([n for n in names if n in exported]),
        len(known_ext), len(callback_ext)))
+print("x86: %d converting C thunks, %d pass-through stubs (%d shared thunks), %d commands and %d extensions "
+      "not offered, %d structures described (%d converted), %d members" %
+      (x86.stats[0], x86.stats[1], x86.stats[3], x86.stats[2], x86.stats[4], len(x86.order),
+       sum(1 for d in x86.desc if d[4] & 1), len(x86.fields)))

@@ -9,6 +9,3 @@ runtime/msvcrt_jmp.c
 runtime/msvcp_exc.c
 runtime/msvcp_ios.c
 runtime/msvcp_thread.c
-# Vulkan: Win32 x86 aligns 64-bit members to 8, Linux i386 to 4; structures need converting (not done yet)
-runtime/vulkan_thunks.c
-runtime/vulkan_1.c
