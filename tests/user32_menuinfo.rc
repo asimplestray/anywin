@@ -1,0 +1,40 @@
+#include <windows.h>
+
+/* standard MENU template (version 0) */
+100 MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open\tCtrl+O", 101
+        MENUITEM "&Save", 102, GRAYED
+        MENUITEM SEPARATOR
+        POPUP "&Recent"
+        BEGIN
+            MENUITEM "One", 111, CHECKED
+            MENUITEM "Two", 112
+        END
+        MENUITEM "E&xit", 103
+    END
+    MENUITEM "&Help", 104
+END
+
+/* MENUEX template (version 1) with a string name */
+EXMENU MENUEX
+BEGIN
+    POPUP "&Edit", 200, MFT_STRING, MFS_ENABLED
+    BEGIN
+        MENUITEM "&Undo", 201, MFT_STRING, MFS_DEFAULT
+        MENUITEM "", 0, MFT_SEPARATOR
+        MENUITEM "Radio", 202, MFT_RADIOCHECK, MFS_CHECKED
+        MENUITEM "Gray", 203, MFT_STRING, MFS_GRAYED
+    END
+    MENUITEM "&View", 210
+END
+
+100 ACCELERATORS
+BEGIN
+    "O", 101, VIRTKEY, CONTROL
+    VK_F5, 102, VIRTKEY
+    "a", 103
+    VK_F6, 104, VIRTKEY, SHIFT, NOINVERT
+END

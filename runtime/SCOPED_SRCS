@@ -135,6 +135,8 @@ runtime/shlwapi.c
 runtime/user32_hook.c
 runtime/user32_string.c
 runtime/user32_layered.c
+runtime/user32_menures.c
+runtime/user32_accel.c
 runtime/winmm_volume.c
 # UCRT / msvcrt.dll gap closing (locale, undecorator, C++ support, stdlib extras)
 runtime/ucrt_locale.c
