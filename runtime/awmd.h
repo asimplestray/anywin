@@ -617,7 +617,6 @@ typedef struct {
     LPARAM lParam;
     DWORD time;
     POINT pt;
-    DWORD lPrivate;
 } AW_MSG;
 
 typedef struct {

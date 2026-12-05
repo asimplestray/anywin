@@ -789,7 +789,10 @@ typedef struct tagCREATESTRUCTW {
     DWORD dwExStyle;
 } CREATESTRUCTW;
 
-typedef struct { HWND hwnd; UINT message; WPARAM wParam; LPARAM lParam; DWORD time; POINT pt; DWORD lPrivate; } MSG;
+/* no lPrivate: the Windows SDK has it only for _MAC; with it the x86 MSG would be 32 bytes, not 28,
+ * and every GetMessage / PeekMessage would write past the caller's structure */
+typedef struct { HWND hwnd; UINT message; WPARAM wParam; LPARAM lParam; DWORD time; POINT pt; } MSG;
+_Static_assert(sizeof(MSG) == (AW_X86 ? 28 : 48), "MSG layout");
 typedef struct tagPAINTSTRUCT {
     HDC hdc;
     BOOL fErase;
@@ -1419,6 +1422,10 @@ typedef struct aw_win {
     HRGN wnd_rgn;          /* SetWindowRgn region, owned by the window (user32_wndrgn.c) */
 } aw_win;
 void aw_wndrgn_free(aw_win *w); /* user32_wndrgn.c: aw_win_free */
+/* user32_geom.c: WM_GETMINMAXINFO (Wine's WINPOS_GetMinMaxInfo) and the size clamp it implies */
+void aw_get_minmax(aw_win *w, MINMAXINFO *mm);
+int aw_minmax_applies(DWORD style);
+int aw_minmax_clamp(aw_win *w, int *cx, int *cy);
 
 typedef struct aw_timer {
     struct aw_timer *next;

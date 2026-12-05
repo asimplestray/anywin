@@ -47,7 +47,6 @@ typedef struct {
     LPARAM lParam;
     DWORD time;
     POINT pt;
-    DWORD lPrivate;
 } MSG;
 
 typedef struct {
