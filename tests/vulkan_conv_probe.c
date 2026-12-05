@@ -19,7 +19,9 @@
  *     duration) through pointers inside a read-only argument, which must reach the program's memory;
  *   - x86 only (the callbacks are hidden on x86-64): VK_EXT_debug_utils and VK_EXT_debug_report callbacks, a
  *     messenger in the pNext chain of vkCreateInstance, vkSubmitDebugUtilsMessageEXT with a VkDebugUtils
- *     ObjectNameInfoEXT holding a 64-bit handle that arrives in the callback unchanged.
+ *     ObjectNameInfoEXT holding a 64-bit handle that arrives in the callback unchanged; the device memory
+ *     report callback (VK_EXT_device_memory_report, when the driver has it) of a device created with the
+ *     callback in its pNext chain, whose data holds 64-bit sizes and handles.
  * Prints "ok" / "FAIL" / "skip" lines and "vulkan_conv_probe: N checks, M failures"; driven by
  * tests/vulkan_1.sh.  The Vulkan types used are declared here (mingw has no Vulkan headers). */
 #include <windows.h>
@@ -153,6 +155,14 @@ typedef struct { VkFlags flags; uint64_t duration; } VkPipelineCreationFeedback;
 typedef struct { int32_t sType; const void *pNext; VkPipelineCreationFeedback *pPipelineCreationFeedback;
                  uint32_t pipelineStageCreationFeedbackCount; VkPipelineCreationFeedback *pPipelineStageCreationFeedbacks; } VkPipelineCreationFeedbackCreateInfo;
 
+/* device memory report */
+typedef struct { int32_t sType; void *pNext; VkBool32 deviceMemoryReport; } VkPhysicalDeviceDeviceMemoryReportFeaturesEXT;
+typedef struct { int32_t sType; const void *pNext; VkFlags flags; int32_t type; uint64_t memoryObjectId; VkDeviceSize size;
+                 int32_t objectType; uint64_t objectHandle; uint32_t heapIndex; } VkDeviceMemoryReportCallbackDataEXT;
+typedef void(WINAPI *PFN_vkDeviceMemoryReportCallbackEXT)(const VkDeviceMemoryReportCallbackDataEXT *, void *);
+typedef struct { int32_t sType; const void *pNext; VkFlags flags; PFN_vkDeviceMemoryReportCallbackEXT pfnUserCallback;
+                 void *pUserData; } VkDeviceDeviceMemoryReportCreateInfoEXT;
+
 /* debug utils / report */
 typedef struct { int32_t sType; const void *pNext; int32_t objectType; uint64_t objectHandle; const char *pObjectName; } VkDebugUtilsObjectNameInfoEXT;
 typedef struct { int32_t sType; const void *pNext; VkFlags flags; const char *pMessageIdName; int32_t messageIdNumber;
@@ -168,6 +178,7 @@ typedef struct { int32_t sType; const void *pNext; VkFlags flags; PFN_vkDebugRep
 #define FN(ret, name, args) static ret(WINVK *name) args
 typedef PFN_vkVoidFunction(WINVK *PFN_gipa)(VkInstance, const char *);
 FN(VkResult, vkEnumerateInstanceExtensionProperties, (const char *, uint32_t *, void *));
+FN(VkResult, vkEnumerateDeviceExtensionProperties, (VkPhysicalDevice, const char *, uint32_t *, void *));
 FN(VkResult, vkCreateInstance, (const VkInstanceCreateInfo *, const VkAllocationCallbacks *, VkInstance *));
 FN(void, vkDestroyInstance, (VkInstance, const VkAllocationCallbacks *));
 FN(VkResult, vkEnumeratePhysicalDevices, (VkInstance, uint32_t *, VkPhysicalDevice *));
@@ -348,6 +359,31 @@ static VkBool32 WINAPI report_cb(VkFlags flags, int32_t type, uint64_t object, s
     return 0;
 }
 
+static volatile LONG mem_events, mem_bad;
+static uint32_t mem_alloc_type = 99, mem_free_type = 99, mem_object_type, mem_heap, mem_flags;
+static uint64_t mem_alloc_size, mem_alloc_id, mem_free_id, mem_handle;
+static void WINAPI mem_report_cb(const VkDeviceMemoryReportCallbackDataEXT *d, void *user)
+{
+    if (user != CB_USER || !d || d->sType != 1000284002) {
+        mem_bad++;
+        return;
+    }
+    mem_events++;
+    if (d->type == 0 && d->size >= 0x100000 && !mem_alloc_size) { /* the program's allocation: the driver reports its own too */
+        mem_alloc_type = (uint32_t)d->type;
+        mem_alloc_size = d->size;
+        mem_alloc_id = d->memoryObjectId;
+        mem_object_type = (uint32_t)d->objectType;
+        mem_heap = d->heapIndex;
+        mem_flags = d->flags;
+        mem_handle = d->objectHandle;
+    }
+    if (d->type == 1 && d->memoryObjectId == mem_alloc_id) {
+        mem_free_type = (uint32_t)d->type;
+        mem_free_id = d->memoryObjectId;
+    }
+}
+
 /* ------------------------------------------------------------------ helpers */
 static VkInstance inst;
 static VkPhysicalDevice pd;
@@ -482,6 +518,7 @@ int main(void)
     LOADI(vkGetPhysicalDeviceProperties2); LOADI(vkGetPhysicalDeviceFeatures2);
     LOADI(vkGetPhysicalDeviceQueueFamilyProperties); LOADI(vkGetPhysicalDeviceMemoryProperties);
     LOADI(vkGetPhysicalDeviceMemoryProperties2); LOADI(vkCreateDevice); LOADI(vkGetDeviceProcAddr);
+    LOADI(vkEnumerateDeviceExtensionProperties);
     if (have_utils) {
         LOADI(vkCreateDebugUtilsMessengerEXT); LOADI(vkDestroyDebugUtilsMessengerEXT); LOADI(vkSubmitDebugUtilsMessageEXT);
     }
@@ -813,6 +850,47 @@ int main(void)
               (long)report_calls, report_flags, report_type, (unsigned long long)report_object, (unsigned)report_location,
               report_code, report_prefix);
         vkDestroyDebugReportCallbackEXT(inst, rcb, &ALLOC);
+    }
+
+    /* ----- device memory report: a second device with the callback in its pNext chain */
+    if (IS_X86) {
+        uint32_t ndext = 0;
+        vkEnumerateDeviceExtensionProperties(pd, NULL, &ndext, NULL);
+        char *dexts = calloc(ndext + 1, 260);
+        vkEnumerateDeviceExtensionProperties(pd, NULL, &ndext, dexts);
+        VkPhysicalDeviceDeviceMemoryReportFeaturesEXT mrf = {1000284000, NULL, 0};
+        VkPhysicalDeviceFeatures2 mf2;
+        memset(&mf2, 0, sizeof mf2);
+        mf2.sType = 1000059000;
+        mf2.pNext = &mrf;
+        vkGetPhysicalDeviceFeatures2(pd, &mf2);
+        if (has_ext(dexts, ndext, "VK_EXT_device_memory_report") && mrf.deviceMemoryReport) {
+            const char *mext[] = {"VK_EXT_device_memory_report"};
+            VkDeviceDeviceMemoryReportCreateInfoEXT mci = {1000284001, NULL, 0, mem_report_cb, CB_USER};
+            VkPhysicalDeviceDeviceMemoryReportFeaturesEXT mren = {1000284000, &mci, 1};
+            VkDeviceCreateInfo dci2 = {3, &mren, 0, 1, &qci, 0, NULL, 1, mext, NULL};
+            VkDevice dev2 = NULL;
+            r = vkCreateDevice(pd, &dci2, &ALLOC, &dev2);
+            CHECK(r == 0 && dev2, "vkCreateDevice with VkDeviceDeviceMemoryReportCreateInfoEXT in the chain -> %d", r);
+            if (r == 0) {
+                int mt = mem_type(~0u, 0);
+                VkMemoryAllocateInfo mai = {5, NULL, 0x100000, (uint32_t)(mt < 0 ? 0 : mt)};
+                VkDeviceMemory m2 = 0;
+                r = vkAllocateMemory(dev2, &mai, &ALLOC, &m2);
+                vkFreeMemory(dev2, m2, &ALLOC);
+                vkDeviceWaitIdle(dev2);
+                CHECK(r == 0 && mem_events >= 2 && mem_bad == 0 && mem_alloc_type == 0 && mem_alloc_size >= 0x100000 &&
+                          mem_alloc_id != 0 && mem_object_type == 8 && mem_free_type == 1 && mem_free_id == mem_alloc_id &&
+                          mem_heap < memprops.memoryHeapCount,
+                      "device memory report: allocate event (size %llu, object id 0x%llx, handle 0x%llx, heap %u) and free "
+                      "event of the same object (%ld events)",
+                      (unsigned long long)mem_alloc_size, (unsigned long long)mem_alloc_id, (unsigned long long)mem_handle,
+                      mem_heap, (long)mem_events);
+                vkDestroyDevice(dev2, &ALLOC);
+            }
+        } else
+            printf("skip device memory report (the driver does not have VK_EXT_device_memory_report)\n");
+        free(dexts);
     }
 
     /* ----- teardown, and the allocation callbacks */
