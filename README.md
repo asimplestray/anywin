@@ -39,7 +39,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
 - To run a relinked program: nothing for an ordinary program, which is a static ELF. Programs that
   use OpenGL, Vulkan (including Direct3D through DXVK) or sound load the host's `libGL`,
   `libvulkan`, `libX11` / `libxcb` and `libpulse-simple`; a GUI program on a Wayland session loads
-  the host's `libwayland-client` and `libxkbcommon` (see [How it works](#how-it-works)).
+  the host's `libxkbcommon`, for the compositor's own keymap (see [How it works](#how-it-works)).
 - To run the tests: MinGW-w64 (`x86_64-w64-mingw32-gcc`), Xvfb and xdotool; some tests also use
   clang, ImageMagick 7 (`magick`), metacity and Mesa's lavapipe. A test whose tools are missing is
   skipped.
@@ -144,8 +144,12 @@ disk.
    exe's folder, each module's imports searched in its own folder first (Windows' altered
    search path). Every import is bound at relink time either to another bundled module or to
    `__aw_<dll>_<function>` in the runtime. Image bases are assigned and relocations applied
-   at relink time, and the result is linked into one ELF together with `libanywin.o`.
-   Modules from subfolders keep their relative path, so `LoadLibrary("...\\sub\\x.pyd")` and
+   at relink time, and the result is linked into one ELF together with `libanywin.o`. The runtime
+   is compiled with `-ffunction-sections -fdata-sections` and the link runs `--gc-sections`, so the
+   ELF keeps only the runtime code the program reaches: the Wayland protocol interfaces the backend
+   never binds and the other unreached, unexported code are dropped at relink time. The
+   `aw_exports` GetProcAddress table keeps every exported function. Modules
+   from subfolders keep their relative path, so `LoadLibrary("...\\sub\\x.pyd")` and
    `GetModuleFileName` see the same files as on Windows.
 2. The runtime (`runtime/`) implements Win32 in C, using the Windows calling convention
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a

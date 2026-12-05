@@ -1459,6 +1459,7 @@ static void emit_module(FILE *o, int K, const char *bin)
         hdr_end = first;
     mod_sec_name(nm, sizeof nm, K, -1);
     fprintf(o, "\t.section %s,\"a\",@progbits\n", nm);
+    fprintf(o, "\tawroot%dh:\n", K);
     emit_range(o, bin, m, 0, hdr_end);
     if (first > hdr_end)
         fprintf(o, "\t.zero %u\n", first - hdr_end);
@@ -1483,6 +1484,7 @@ static void emit_module(FILE *o, int K, const char *bin)
         const char *flags = x ? (w ? "awx" : "ax") : (w ? "aw" : "a");
         mod_sec_name(nm, sizeof nm, K, i);
         fprintf(o, "\t.section %s,\"%s\",@%s\n", nm, flags, has_data ? "progbits" : "nobits");
+        fprintf(o, "\tawroot%d_%d:\n", K, i);
         if (has_data)
             emit_range(o, bin, m, start, end);
         else
@@ -1530,6 +1532,22 @@ static void emit_table(FILE *o)
 }
 
 /* weak fallbacks for every system symbol the modules import, de-duplicated */
+/* Roots for --gc-sections.  A program's sections are reached only through addresses the runtime
+ * computes at run time (the module table holds raw base addresses), so the linker sees no reference
+ * into them and would discard every one.  Each section carries an awroot label and this kept table
+ * points at all of them, which is what holds the images in place; nothing else is rooted, so the
+ * runtime's unreached, unexported code -- the Wayland protocol interfaces the backend never binds,
+ * for one -- is dropped here, at relink time. */
+static void emit_gc_roots(FILE *o)
+{
+    fprintf(o, "\t.section .rodata\n\t.p2align 3\n");
+    for (int i = 0; i < nmods; i++) {
+        fprintf(o, "\t%s awroot%dh\n", pe32 ? ".long" : ".quad", i);
+        for (int k = 0; k < mods[i].nsects; k++)
+            fprintf(o, "\t%s awroot%d_%d\n", pe32 ? ".long" : ".quad", i, k);
+    }
+}
+
 /* --count-calls: thunk i = "incq counter i; jmp runtime function". Counters sit on their own
  * cache lines and are not atomic (approximate under contention, never a lock). The runtime
  * (aw_callcount_dump) writes them out at exit. */
@@ -1997,6 +2015,7 @@ int main(int argc, char **argv)
             pe32 ? ".long" : ".quad", (unsigned long long)(mods[0].base + mods[0].entry_rva));
     fprintf(o, "\t.globl __aw_image_subsystem\n__aw_image_subsystem:\n\t.long %d\n", mods[0].subsystem);
     emit_table(o);
+    emit_gc_roots(o);
     emit_call_counters(o);
     emit_stubs(o);
     fprintf(o, "\t.section .note.GNU-stack,\"\",@progbits\n");
@@ -2031,6 +2050,7 @@ int main(int argc, char **argv)
     ld[n++] = ttext;
     for (int i = 0; i < nsectopts; i++)
         ld[n++] = sectopts[i];
+    ld[n++] = "-Wl,--gc-sections";
     ld[n++] = "-Wl,--no-warn-rwx-segments";
     ld[n++] = "-Wl,-z,noexecstack";
     ld[n++] = "-lm";

@@ -25,6 +25,16 @@ See `README.md` for an overview and `docs/ARCHITECTURE.md` for the architecture;
    close to static as possible: the smallest set of host libraries, loaded the fewest ways, with
    nothing else pulled in.
 
+The runtime is compiled with `-ffunction-sections -fdata-sections` and the relinker links every
+program with `--gc-sections` (the generated assembly roots each PE image section with an `awroot`
+label, since the runtime reaches the images only through computed addresses). Code the program never
+reaches is therefore dropped at relink time, per program: the Wayland protocol interfaces the
+backend never binds (`runtime/wayland_proto.c` is generated complete; the unused part is dead weight
+unless the GC drops it) and the other unreached, unexported code. The `aw_exports` GetProcAddress
+table roots every exported function and the init chains keep the display backends reachable, so the
+exported Win32 handlers all stay; what the GC removes is the code that is neither exported nor
+reached (about 12 kB per ELF today).
+
 Correctness comes first within each goal. A faster program that runs wrongly is not a win.
 
 ## Rules for the code

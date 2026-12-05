@@ -2,8 +2,13 @@
 CC      ?= gcc
 BUILD   ?= build
 CFLAGS  ?= -O2 -g
+# -ffunction-sections/-fdata-sections: every function and object in its own section, so the
+# relinker's --gc-sections keeps only the code a program reaches -- in particular the Wayland
+# protocol interfaces the backend never binds (runtime/wayland_proto.c generates all of them; the
+# used set is fixed, the unused set is dead weight in every ELF without the GC).
 RTFLAGS  = $(CFLAGS) -Wall -Wno-unused-function -Wno-unused-variable -fno-pie -mcmodel=large \
-           -fno-stack-protector -fcf-protection=none -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -Iruntime
+           -fno-stack-protector -fcf-protection=none -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 \
+           -ffunction-sections -fdata-sections -Iruntime
 TOOLFLAGS = $(CFLAGS) -Wall
 
 # Runtime sources compiled into libanywin.o come only from runtime/SCOPED_SRCS
@@ -22,7 +27,8 @@ RT_HDRS := $(wildcard runtime/*.h) $(wildcard runtime/controls/*.h)
 HAVE32  ?= $(shell printf 'int main(void){return 0;}' | $(CC) -m32 -static -x c - -o /dev/null 2>/dev/null && echo 1)
 RT32FLAGS = $(CFLAGS) -m32 -march=i686 -msse2 -mfpmath=sse -mstackrealign -freg-struct-return -Wall \
            -Wno-unused-function -Wno-unused-variable -fno-pie -fno-stack-protector -fcf-protection=none \
-           -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -Iruntime
+           -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
+           -ffunction-sections -fdata-sections -Iruntime
 # x86-64-only parts that the 32-bit runtime leaves out (they have x86 counterparts or are not ported yet)
 RT32_EXCLUDE := $(shell sed 's/#.*//' runtime/SCOPED_SRCS32_EXCLUDE 2>/dev/null)
 RT32_SRCS   := $(filter-out $(RT32_EXCLUDE),$(RT_SRCS)) $(wildcard $(shell sed 's/#.*//' runtime/SCOPED_SRCS32 2>/dev/null))
