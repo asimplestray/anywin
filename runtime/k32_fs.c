@@ -572,8 +572,9 @@ API(kernel32, UINT, GetDriveTypeA, (const char *root))
 
 /* GetVolumeInformation: the volume that holds a drive. Linux volumes have no label, so the label is
  * empty; the serial number is the device number of the drive's directory (the same value
- * GetFileInformationByHandle reports); names are case preserved and stored as UTF-8; the file system
- * name comes from the statfs type. */
+ * GetFileInformationByHandle reports); names are case preserved and stored as UTF-8. The file system
+ * name is one a Windows program can meet: FAT32 and exFAT for those Linux file systems, NTFS for every
+ * other (programs compare it against the Windows names, and NTFS also reports case-sensitive search). */
 #define FILE_CASE_SENSITIVE_SEARCH 0x00000001u
 #define FILE_CASE_PRESERVED_NAMES 0x00000002u
 #define FILE_UNICODE_ON_DISK 0x00000004u
@@ -583,8 +584,8 @@ static const struct {
     uint32_t magic;
     const char *name;
 } fs_type_names[] = {
-    {0xEF53, "Ext"},      {0x9123683Eu, "Btrfs"}, {0x58465342u, "XFS"}, {0x01021994u, "TMPFS"},
-    {0x4d44, "FAT"},      {0x2011BAB0u, "exFAT"}, {0x2FC12FC1u, "ZFS"},
+    {0x4d44, "FAT32"}, /* MSDOS_SUPER_MAGIC (vfat) */
+    {0x2011BAB0u, "exFAT"},
 };
 
 API(kernel32, BOOL, GetVolumeInformationW, (const WCHAR *root, WCHAR *volname, DWORD volsize, DWORD *serial,
@@ -611,7 +612,7 @@ API(kernel32, BOOL, GetVolumeInformationW, (const WCHAR *root, WCHAR *volname, D
         return fail(path_err(e)), FALSE;
     }
     free(u);
-    const char *fs = "Unknown";
+    const char *fs = "NTFS";
     for (size_t i = 0; i < sizeof fs_type_names / sizeof *fs_type_names; i++)
         if (fs_type_names[i].magic == (uint32_t)sf.f_type)
             fs = fs_type_names[i].name;
