@@ -226,6 +226,8 @@ extern void aw_msvcrt_init(void);
 static const aw_init_fn aw_inits_anchor __attribute__((used, section("aw_inits"))) = NULL;
 extern const aw_init_fn __start_aw_inits[], __stop_aw_inits[];
 
+static void run_program(void *unused);
+
 int main(int argc, char **argv, char **envp)
 {
     const char *d = getenv("ANYWIN_DEBUG");
@@ -264,6 +266,16 @@ int main(int argc, char **argv, char **envp)
     /* fault handlers: aw_seh_init() (seh.c) owns SIGSEGV/SIGBUS/SIGILL/SIGFPE */
     signal(SIGPIPE, SIG_IGN);
 
+    /* the rest runs on a Win32 stack sized by the PE header (k32_stack.c) */
+    extern void aw_stack_main(void (*fn)(void *), void *arg);
+    aw_stack_main(run_program, NULL);
+    return 0;
+}
+
+/* DllMains and the entry point, on the main thread's Win32 stack */
+static void run_program(void *unused)
+{
+    (void)unused;
     aw_modules_attach_static(); /* static DLLs (DllMain), then the exe's TLS callbacks */
     TRACE("calling entry point %#lx", (unsigned long)__aw_image_entry);
 #if AW_X86
@@ -284,5 +296,4 @@ int main(int argc, char **argv, char **envp)
 #endif
     extern void WINAPI __aw_kernel32_ExitProcess(UINT);
     __aw_kernel32_ExitProcess(ret);
-    return ret;
 }

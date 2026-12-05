@@ -200,6 +200,7 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 #define AW_TEB_DEALLOCSTACK 0xe0c
 #define AW_TEB_TLSSLOTS 0xe10
 #define AW_TEB_TLSEXPANSION 0xf94
+#define AW_TEB_GUARANTEE 0xf78 /* GuaranteedStackBytes */
 #define AW_PEB_IMAGEBASE 0x08
 #define AW_PEB_LDR 0x0c
 #define AW_PEB_PARAMS 0x10
@@ -221,6 +222,7 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 #define AW_TEB_DEALLOCSTACK 0x1478
 #define AW_TEB_TLSSLOTS 0x1480
 #define AW_TEB_TLSEXPANSION 0x1780
+#define AW_TEB_GUARANTEE 0x1748 /* GuaranteedStackBytes */
 #define AW_PEB_IMAGEBASE 0x10
 #define AW_PEB_LDR 0x18
 #define AW_PEB_PARAMS 0x20

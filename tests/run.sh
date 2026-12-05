@@ -86,6 +86,7 @@ run k32_threadpool --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_threadpool.
 run k32_thread_priority --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_thread_priority.sh" "$build"
 run k32_paths      --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_paths.sh" "$build"
 run k32_fileinfo   --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_fileinfo.sh" "$build"
+run core_stack       --tool clang -- "$root/tests/core_stack.sh" "$build"
 run k32_thread_context --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_thread_context.sh" "$build"
 run ntdll_time     --tool x86_64-w64-mingw32-gcc -- "$root/tests/ntdll_time.sh" "$build"
 run dpnhpast       --tool x86_64-w64-mingw32-gcc -- "$root/tests/dpnhpast.sh" "$build"

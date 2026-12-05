@@ -51,6 +51,9 @@ extern void WINAPI __aw_kernel32_ExitProcess(UINT);
 
 #define STATUS_ACCESS_VIOLATION 0xC0000005u
 #define STATUS_STACK_OVERFLOW 0xC00000FDu
+#define STATUS_GUARD_PAGE_VIOLATION 0x80000001u
+int aw_stack_fault(uintptr_t addr, uintptr_t pc); /* k32_stack.c */
+int aw_vmem_guard_fault(uintptr_t addr);          /* k32_mem.c */
 #define STATUS_ILLEGAL_INSTRUCTION 0xC000001Du
 #define STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025u
 #define STATUS_INVALID_DISPOSITION 0xC0000026u
@@ -1028,11 +1031,22 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
     int winsig;
     uintptr_t addr = (uintptr_t)si->si_addr;
     uintptr_t esp = uc->uc_mcontext.gregs[REG_ESP], eip = uc->uc_mcontext.gregs[REG_EIP];
+    /* the thread's stack: growth through its guard page needs no handler (k32_stack.c) */
+    int stk = sig == SIGSEGV ? aw_stack_fault(addr, eip) : 0;
+    if (stk == 1)
+        return 1;
+    if (stk == 4)
+        stk = -1; /* the stack's own committed page: never an overflow */
     switch (sig) {
     case SIGSEGV:
     case SIGBUS:
         code = STATUS_ACCESS_VIOLATION;
-        if (addr < esp + 0x1000 && addr + 0x10000 >= esp)
+        if (stk == 2)
+            code = STATUS_STACK_OVERFLOW;
+        else if (stk <= 0 && sig == SIGSEGV && aw_vmem_guard_fault(addr))
+            code = STATUS_GUARD_PAGE_VIOLATION; /* the page is accessible again (one-shot) */
+        /* not a Win32 stack (a fiber's): a fault just below the stack pointer is its guard page */
+        else if (!stk && addr < esp + 0x1000 && addr + 0x10000 >= esp)
             code = STATUS_STACK_OVERFLOW;
         winsig = 11;
         /* int 3 and other privileged instructions also arrive as SIGSEGV (si_code SI_KERNEL) */
@@ -1081,8 +1095,8 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
         inplace_eip = 0;
         inplace_count = 0;
     }
-    if (code == STATUS_STACK_OVERFLOW) {
-        /* no room to dispatch on the faulting stack */
+    if (code == STATUS_STACK_OVERFLOW && stk != 2) {
+        /* no room to dispatch on the faulting stack (a Win32 stack has its host headroom for it) */
         CONTEXT c;
         ctx_from_uc(uc, &c);
         EXCEPTION_RECORD r = {code, EXC_NONCONTINUABLE, NULL, (void *)eip, 0, {0}};
@@ -1103,11 +1117,11 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
         eip--; /* int 3: Windows reports the breakpoint instruction itself */
     f->rec.ExceptionCode = code;
     f->rec.ExceptionAddress = (void *)eip;
-    if (code == STATUS_ACCESS_VIOLATION) {
+    if (code == STATUS_ACCESS_VIOLATION || code == STATUS_STACK_OVERFLOW || code == STATUS_GUARD_PAGE_VIOLATION) {
         f->rec.NumberParameters = 2;
         f->rec.ExceptionInformation[0] = (uc->uc_mcontext.gregs[REG_ERR] & 2) ? 1 : 0;
         f->rec.ExceptionInformation[1] = addr;
-        if (addr == eip && aw_mod_find_addr(eip) < 0)
+        if (addr == eip)
             f->rec.ExceptionInformation[0] = 8; /* EXCEPTION_EXECUTE_FAULT */
     }
     if (sig == SIGTRAP) {

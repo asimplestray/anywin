@@ -41,6 +41,7 @@ struct aw_object {
     void *susp_ctx; /* the context the suspended thread stopped at */
     THREADPROC proc;
     void *arg;
+    struct aw_stack *wstack; /* the Win32 stack the thread runs on (k32_stack.c) */
     /* thread scheduling hints (SetThreadIdealProcessor, SetThreadPriorityBoost) */
     int ideal_cpu;
     int boost_disabled;
@@ -616,6 +617,23 @@ int aw_child_nice(DWORD flags, DWORD *cls)
     return aw_nice_allowed(nice, prio_home, prio_floor);
 }
 
+struct aw_stack *aw_stack_create(size_t size, DWORD flags); /* k32_stack.c */
+void aw_stack_enter(struct aw_stack *s, int owned);
+void aw_stack_run(struct aw_stack *s, void (*fn)(void *), void *arg);
+
+/* on the thread's Win32 stack: DllMain(THREAD_ATTACH), the thread procedure, ExitThread */
+static void thread_run(void *p)
+{
+    aw_object *o = p;
+    aw_thread_attach();
+    DWORD r = o->proc(o->arg);
+    extern void WINAPI __aw_kernel32_ExitThread(DWORD);
+    __aw_kernel32_ExitThread(r);
+}
+
+/* Starts on a small host stack (the pthread's), sets up the TEB, then switches to the Win32 stack
+ * that CreateThread allocated. pthread_exit (ExitThread) unwinds back here; the Win32 stack is freed
+ * when the thread ends (k32_stack.c). */
 static void *thread_start(void *p)
 {
     aw_object *o = p;
@@ -626,6 +644,7 @@ static void *thread_start(void *p)
     pthread_attr_getstack(&attr, &stackaddr, &stacksize);
     pthread_attr_destroy(&attr);
     aw_teb_create((uint8_t *)stackaddr + stacksize, stacksize);
+    aw_stack_enter(o->wstack, 1);
     self_thread = o;
     pthread_mutex_lock(&wait_lock);
     o->tid = aw_current_tid();
@@ -636,29 +655,33 @@ static void *thread_start(void *p)
         pthread_cond_wait(&wait_cond, &wait_lock);
     o->running = 1;
     pthread_mutex_unlock(&wait_lock);
-    aw_thread_attach();
-    DWORD r = o->proc(o->arg);
-    extern void WINAPI __aw_kernel32_ExitThread(DWORD);
-    __aw_kernel32_ExitThread(r);
+    aw_stack_run(o->wstack, thread_run, o);
     return NULL;
 }
 
 HANDLE aw_create_thread(THREADPROC proc, void *arg, size_t stack, DWORD flags, DWORD *tid)
 {
+    /* the stack is allocated here, as Windows does, so a size that cannot be had fails the call */
+    struct aw_stack *ws = aw_stack_create(stack, flags);
+    if (!ws) {
+        aw_set_last_error(8);
+        return NULL;
+    }
     aw_object *o = aw_object_new(H_THREAD);
     o->proc = proc;
     o->arg = arg;
+    o->wstack = ws;
     o->suspended = (flags & 4) != 0; /* CREATE_SUSPENDED */
     o->refs = 1;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
-    if (stack < (8u << 20))
-        stack = 8u << 20;
-    pthread_attr_setstacksize(&attr, stack);
+    pthread_attr_setstacksize(&attr, 256u << 10); /* host stack: TEB setup only (and static TLS) */
     HANDLE h = aw_handle_alloc(H_THREAD, o);
     o->refs = 2; /* handle + running thread */
     if (pthread_create(&o->thread, &attr, thread_start, o)) {
         pthread_attr_destroy(&attr);
+        extern void aw_stack_destroy(struct aw_stack *s);
+        aw_stack_destroy(ws);
         aw_set_last_error(8);
         return NULL;
     }

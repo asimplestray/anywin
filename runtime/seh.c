@@ -35,6 +35,9 @@ extern const char __aw_image_size[];
 #define UNW_FLAG_CHAININFO 0x4
 #define STATUS_ACCESS_VIOLATION 0xC0000005u
 #define STATUS_STACK_OVERFLOW 0xC00000FDu
+#define STATUS_GUARD_PAGE_VIOLATION 0x80000001u
+int aw_stack_fault(uintptr_t addr, uintptr_t pc); /* k32_stack.c */
+int aw_vmem_guard_fault(uintptr_t addr);          /* k32_mem.c */
 #define STATUS_ILLEGAL_INSTRUCTION 0xC000001Du
 #define STATUS_STACK_BUFFER_OVERRUN 0xC0000409u
 
@@ -1415,20 +1418,30 @@ void aw_crash_report(int sig, siginfo_t *si, void *uc_);
 int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
 {
     ucontext_t *uc = uc_;
-    if (seh_busy)
-        return 0; /* a fault while dispatching a fault: report it and stop */
     if (sig == SIGSEGV && aw_kusd_fault(si->si_addr))
         return 1; /* first read of KUSER_SHARED_DATA: the page is filled and readable now */
     uint32_t code;
     int winsig;
     uint64_t addr = (uint64_t)si->si_addr;
     uint64_t rsp = uc->uc_mcontext.gregs[REG_RSP];
+    /* the thread's stack: growth through its guard page needs no handler (k32_stack.c) */
+    int stk = sig == SIGSEGV ? aw_stack_fault(addr, uc->uc_mcontext.gregs[REG_RIP]) : 0;
+    if (stk == 1)
+        return 1;
+    if (stk == 4)
+        stk = -1; /* the stack's own committed page: never an overflow */
+    if (seh_busy)
+        return 0; /* a fault while dispatching a fault: report it and stop */
     switch (sig) {
     case SIGSEGV:
     case SIGBUS:
         code = STATUS_ACCESS_VIOLATION;
-        /* a fault just below the stack pointer is the guard page: report it as overflow */
-        if (addr < rsp + 0x1000 && addr + 0x10000 >= rsp)
+        if (stk == 2)
+            code = STATUS_STACK_OVERFLOW;
+        else if (stk <= 0 && sig == SIGSEGV && aw_vmem_guard_fault(addr))
+            code = STATUS_GUARD_PAGE_VIOLATION; /* the page is accessible again (one-shot) */
+        /* not a Win32 stack (a fiber's): a fault just below the stack pointer is its guard page */
+        else if (!stk && addr < rsp + 0x1000 && addr + 0x10000 >= rsp)
             code = STATUS_STACK_OVERFLOW;
         winsig = 11; /* SIGSEGV: the C signal() number the program knows */
         break;
@@ -1480,10 +1493,12 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
     memset(&rec, 0, sizeof rec);
     rec.ExceptionCode = code;
     rec.ExceptionAddress = (void *)rip;
-    if (code == STATUS_ACCESS_VIOLATION || code == STATUS_STACK_OVERFLOW) {
+    if (code == STATUS_ACCESS_VIOLATION || code == STATUS_STACK_OVERFLOW || code == STATUS_GUARD_PAGE_VIOLATION) {
         rec.NumberParameters = 2;
         rec.ExceptionInformation[0] = (uc->uc_mcontext.gregs[REG_ERR] & 2) ? 1 : 0;
         rec.ExceptionInformation[1] = addr;
+        if (addr == rip)
+            rec.ExceptionInformation[0] = 8; /* EXCEPTION_EXECUTE_FAULT: the instruction fetch faulted */
     }
 
     if (rec.NumberParameters == 2 && addr == rip && aw_mod_find_addr(rip) < 0) {

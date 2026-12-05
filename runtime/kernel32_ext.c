@@ -190,12 +190,7 @@ API(kernel32, void, GetLocalTime, (SYSTEMTIME *st))
 /* ---- fibers, stack guarantee, vectored handlers -------------------------- */
 /* IsThreadAFiber: k32_fiber.c */
 
-/* No guard page is reserved for the stack, so the requested guarantee is trivially met. */
-API(kernel32, BOOL, SetThreadStackGuarantee, (ULONG *size))
-{
-    (void)size;
-    return TRUE;
-}
+/* SetThreadStackGuarantee, GetCurrentThreadStackLimits: k32_stack.c */
 
 /* AddVectoredExceptionHandler / AddVectoredContinueHandler: seh.c */
 /* RtlCaptureContext / RtlUnwindEx / RtlUnwind / RtlRestoreContext: seh.c */

@@ -26,6 +26,14 @@ memory, display mode), setupapi, opengl32 (WGL over GLX), vulkan-1, the MSVC C++
 and MSVC C++ exception handling (`__CxxFrameHandler3`/`4` catch blocks and destructors, RTTI, `/EHa`,
 translators), all on x86-64 and x86. MinGW C++ exceptions work through the same SEH.
 
+Every Win32 thread, the main thread included, runs on a stack laid out as Windows lays it out
+(`runtime/k32_stack.c`): a reservation sized by the PE header or by CreateThread, its committed top,
+and a `PAGE_GUARD` page between them. The TEB's StackBase, StackLimit and DeallocationStack name it, and
+VirtualQuery reports it page by page. The fault handler grows the stack through the guard page and raises
+`STATUS_STACK_OVERFLOW` the way Windows does. `PAGE_GUARD` works on any memory: the first touch raises
+`STATUS_GUARD_PAGE_VIOLATION`. Below each reservation is address space reserved only for the runtime's
+own code, which is compiled for Linux and does not probe its stack frames. Program code never uses it.
+
 The runtime is compiled twice, for x86-64 and for x86 (`-m32`). A 32-bit (PE32) program becomes an
 i386 ELF linked against the x86 build.
 
