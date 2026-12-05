@@ -27,7 +27,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
 | **Grand Theft Auto: San Andreas** (Steam) | Playable | 32-bit, Direct3D 9 through DXVK, keyboard and mouse, new game and gameplay |
 | **Geometry Dash 2.2** | Playable | OpenGL, FMOD sound, online levels |
 | **Stardew Valley 1.6** | Playable | .NET 6 (CoreCLR) with MonoGame, SDL2 and OpenGL; fullscreen and borderless fullscreen |
-| **ULTRAKILL** (Unity) | Runs | 64-bit, Direct3D 11 through DXVK, menu with sound and raw input |
+| **ULTRAKILL** (Unity) | Runs | 64-bit, Direct3D 11 through DXVK, menu with sound and raw input. Reported by the contributor who wrote the code to run it; not tested by the maintainers, gameplay not reported yet |
 | **Fogo Cruzado** | Playable | Nuitka/pygame, sound |
 | **SuperTuxKart 1.5** | Partial | OpenGL; no game controllers |
 | **PuTTY** | Partial | Config dialog and SSH sessions |
