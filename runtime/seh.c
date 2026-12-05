@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 extern int aw_msvcrt_fault_signal(int ws);
+extern void cxx_seh_caught(const void *rec); /* cxx_except.c */
 extern void WINAPI __aw_kernel32_ExitProcess(UINT);
 extern const char __aw_image_size[];
 
@@ -844,6 +845,7 @@ API(msvcrt, int, __C_specific_handler, (EXCEPTION_RECORD * rec, uint64_t frame, 
             return 0; /* ExceptionContinueExecution */
         /* EXECUTE_HANDLER: second pass up to this frame, then the __except body with the exception
          * code in RAX (__except bodies read GetExceptionCode() from there) */
+        cxx_seh_caught(rec);
         unwind_run(frame, base + e->JumpTarget, rec, rec->ExceptionCode, NULL, dc->HistoryTable, NULL);
     }
     return 1; /* ExceptionContinueSearch */

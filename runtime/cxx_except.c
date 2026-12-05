@@ -37,6 +37,13 @@ API(msvcrt, int *, __processing_throw, (void)) { return &uncaught; }
 
 void cxx_throw_counted(void) { uncaught++; }
 
+/* a structured exception handler (__except) takes a C++ exception: it is caught too */
+void cxx_seh_caught(const void *rec)
+{
+    if (uncaught > 0 && cxx_is_cxx_exception(rec))
+        uncaught--;
+}
+
 /* ---- records ------------------------------------------------------------------------------- */
 int cxx_is_cxx_exception(const cxx_exception_record *rec)
 {

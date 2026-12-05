@@ -28,6 +28,7 @@
 #endif
 
 extern int aw_msvcrt_fault_signal(int ws);
+extern void cxx_seh_caught(const void *rec); /* cxx_except.c */
 extern void WINAPI __aw_kernel32_ExitProcess(UINT);
 
 #define EXC_CONTINUE_EXECUTION (-1)
@@ -705,6 +706,7 @@ static int eh_common(EXCEPTION_RECORD *rec, EH_REG *r, CONTEXT *ctx, const SCOPE
         if (v < 0)
             return DISP_CONTINUE_EXECUTION;
         if (v > 0) {
+            cxx_seh_caught(rec);
             unwind_to(&r->reg, rec, ctx); /* _global_unwind2: the frames above this one */
             fs0_set(&r->reg);
             local_unwind(r, tab, level, end); /* the __finally blocks inside this __try */

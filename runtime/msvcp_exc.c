@@ -374,11 +374,13 @@ static __thread ULONG_PTR pend_args[4]; /* RaiseException's parameters: 4 on x64
 __thread int msvcp_pend_flag; /* read by the MSVCP_THROWING stubs */
 #define pend_flag msvcp_pend_flag
 
+extern void cxx_throw_counted(void); /* cxx_except.c: std::uncaught_exceptions */
 void *WINAPI msvcp_pending_take(void)
 {
     if (!pend_flag)
         return NULL;
     pend_flag = 0;
+    cxx_throw_counted(); /* raised by the stub that called this */
     return pend_args;
 }
 
