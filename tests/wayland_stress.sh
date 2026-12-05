@@ -81,10 +81,8 @@ pass "build mock compositor"
 
 if ! cc $CF -o "$work/wayland_stress" "$root/tests/wayland_stress.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/build.log"; then
     bad "build stress harness" "see $work/build.log"
     exit 1
 fi

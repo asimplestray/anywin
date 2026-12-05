@@ -206,18 +206,10 @@ API(kernel32, HANDLE, CreateIoCompletionPort, (HANDLE file, HANDLE existing, ULO
     return existing;
 }
 
-API(kernel32, BOOL, GetQueuedCompletionStatus,
-    (HANDLE port, DWORD *bytes, ULONG_PTR *key, void **ov, DWORD timeout))
+/* Block until a packet is queued or the timeout (milliseconds; INFINITE none) runs out. Returns 1
+ * with the queue lock held and at least one packet queued, 0 when it timed out. */
+static int iocp_wait(struct iocp *q, DWORD timeout)
 {
-    struct iocp *q = iocp_get(port);
-    if (!q)
-        return (aw_set_last_error(ERR_INVALID_HANDLE), FALSE);
-    if (bytes)
-        *bytes = 0;
-    if (key)
-        *key = 0;
-    if (ov)
-        *ov = NULL;
     struct timespec deadline;
     if (timeout != INFINITE) {
         clock_gettime(CLOCK_MONOTONIC, &deadline);
@@ -236,12 +228,30 @@ API(kernel32, BOOL, GetQueuedCompletionStatus,
         else
             rc = pthread_cond_timedwait(&q->cv, &q->m, &deadline);
     }
-    struct packet *p = q->head;
-    if (!p) {
+    if (!q->head) {
         pthread_mutex_unlock(&q->m);
-        aw_set_last_error(rc == ETIMEDOUT ? WAIT_TIMEOUT : ERR_NOT_FOUND);
+        return 0;
+    }
+    return 1; /* the caller unlocks */
+}
+
+API(kernel32, BOOL, GetQueuedCompletionStatus,
+    (HANDLE port, DWORD *bytes, ULONG_PTR *key, void **ov, DWORD timeout))
+{
+    struct iocp *q = iocp_get(port);
+    if (!q)
+        return (aw_set_last_error(ERR_INVALID_HANDLE), FALSE);
+    if (bytes)
+        *bytes = 0;
+    if (key)
+        *key = 0;
+    if (ov)
+        *ov = NULL;
+    if (!iocp_wait(q, timeout)) {
+        aw_set_last_error(WAIT_TIMEOUT);
         return FALSE;
     }
+    struct packet *p = q->head;
     q->head = p->next;
     if (!q->head)
         q->tail = NULL;
@@ -253,6 +263,54 @@ API(kernel32, BOOL, GetQueuedCompletionStatus,
     if (ov)
         *ov = p->ov;
     free(p);
+    aw_set_last_error(0);
+    return TRUE;
+}
+
+/* OVERLAPPED_ENTRY: the completion key, the OVERLAPPED, the I/O status (the OVERLAPPED's Internal)
+ * and the transferred byte count. */
+typedef struct {
+    ULONG_PTR key;
+    void *ov;
+    ULONG_PTR internal;
+    DWORD bytes;
+    AW_PAD64(pad)
+} OVERLAPPED_ENTRY_L;
+_Static_assert(sizeof(OVERLAPPED_ENTRY_L) == (AW_X86 ? 16 : 32), "OVERLAPPED_ENTRY layout");
+
+/* The batch form of GetQueuedCompletionStatus: it removes up to ulCount packets and returns as soon
+ * as one is available. There is no APC queue for I/O completion, so fAlertable waits like a plain
+ * wait (the runtime has no queued APCs to run for this call). */
+API(kernel32, BOOL, GetQueuedCompletionStatusEx,
+    (HANDLE port, OVERLAPPED_ENTRY_L *entries, ULONG count, ULONG *removed, DWORD timeout, BOOL alertable))
+{
+    (void)alertable;
+    if (removed)
+        *removed = 0;
+    struct iocp *q = iocp_get(port);
+    if (!q)
+        return (aw_set_last_error(ERR_INVALID_HANDLE), FALSE);
+    if (!entries || !count || !removed)
+        return (aw_set_last_error(ERR_INVALID_PARAMETER), FALSE);
+    if (!iocp_wait(q, timeout)) {
+        aw_set_last_error(WAIT_TIMEOUT);
+        return FALSE;
+    }
+    ULONG n = 0;
+    while (n < count && q->head) {
+        struct packet *p = q->head;
+        q->head = p->next;
+        if (!q->head)
+            q->tail = NULL;
+        OVERLAPPED_ENTRY_L *e = &entries[n++];
+        e->key = (ULONG_PTR)p->key;
+        e->ov = p->ov;
+        e->internal = p->ov ? AW_OV_STATUS(p->ov) : 0;
+        e->bytes = (DWORD)p->bytes;
+        free(p);
+    }
+    pthread_mutex_unlock(&q->m);
+    *removed = n;
     aw_set_last_error(0);
     return TRUE;
 }

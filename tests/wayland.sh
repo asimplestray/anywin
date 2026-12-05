@@ -13,8 +13,8 @@
 # small purpose-built client (tests/wayland_pending.c, wayland_probe.c, wayland_screen.c,
 # wayland_seat.c) against its own compositor: a paint that arrives with every buffer held, backend
 # selection when the compositor is broken, a rotated output, and an old wl_seat without the v3
-# release requests.  tests/old_wayland_shim.c reproduces a libwayland older than 1.23, where
-# wl_display_set_max_buffer_size does not exist.
+# release requests.  The backend is a Wayland client of its own, so one check poisons
+# libwayland-client on the library search path to prove nothing loads it.
 set -u
 # A check may kill the compositor on purpose, and the mock may exit while the script still writes a
 # command to the fifo.  Writing to a fifo whose reader is gone raises SIGPIPE, which would kill this
@@ -101,24 +101,24 @@ pass "build mock compositor"
 # ---- 2. build the harness (the backend, no user32) ----
 if ! cc $CF -o "$work/wayland_check" "$root/tests/wayland_check.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/check_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/check_build.log"; then
     bad "build backend harness" "see $work/check_build.log"
     exit 1
 fi
-# The Wayland backend must not need the wayland dev package: runtime/wayland-util.h and
-# runtime/wayland-client.h are vendored, and -Iruntime wins over the system include path.  Verify no
-# translation unit reaches for <wayland-client.h> or <wayland-util.h> from outside runtime/, and that
-# the generated protocol code compiles with the vendored copies.
-if grep -rn '#include <wayland-\(client\|util\|server\)\.h>' "$root/runtime/" "$root/tests/wayland_check.c" \
+# The backend must need neither the wayland dev package nor a Wayland library: the client is the
+# runtime's own (runtime/wayland-client.[ch]) and the protocol code is generated from the XMLs and
+# checked in.  Verify no translation unit reaches for a system Wayland header, and that the wire layer
+# and the generated protocol code preprocess on their own.
+if grep -rn '#include <wayland-\(client\|util\|server\|core\)\.h>' "$root/runtime/" "$root/tests/wayland_check.c" \
         >"$work/inc_scan.log" 2>&1; then
-    bad "vendored wayland headers" "system header included: $(head -1 "$work/inc_scan.log")"
-elif ! cc $CF -E -o /dev/null "$root/runtime/wl_proto.c" 2>"$work/inc_build.log"; then
-    bad "vendored wayland headers" "see $work/inc_build.log"
+    bad "no Wayland dev package needed" "system header included: $(head -1 "$work/inc_scan.log")"
+elif ! cc $CF -E -o /dev/null "$root/runtime/wayland_proto.c" 2>"$work/inc_build.log"; then
+    bad "no Wayland dev package needed" "see $work/inc_build.log"
+elif ! cc $CF -E -o /dev/null "$root/runtime/wayland-client.c" 2>"$work/inc_build2.log"; then
+    bad "no Wayland dev package needed" "see $work/inc_build2.log"
 else
-    pass "vendored wayland headers"
+    pass "no Wayland dev package needed"
 fi
 
 # start_private_compositor FIFO OUT LOG: run a fresh mock compositor for one check and set
@@ -752,10 +752,8 @@ fi
 # is exactly the "session says Wayland but it is broken" case.
 if ! cc $CF -o "$work/wayland_probe" "$root/tests/wayland_probe.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/probe_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/probe_build.log"; then
     bad "broken compositor falls back to X11" "build failed: see $work/probe_build.log"
 else
     start_private_compositor "$work/pin" "$work/pout" "$work/probe_mock.log"
@@ -797,10 +795,8 @@ fi
 # void) reports the desktop as 1024x768, which is what a monitor in portrait mode then gets wrong.
 if ! cc $CF -o "$work/wayland_screen" "$root/tests/wayland_screen.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/screen_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/screen_build.log"; then
     bad "rotated output reports the logical size" "build failed: see $work/screen_build.log"
 else
     rm -f "$work/rin" "$work/rout"
@@ -828,52 +824,57 @@ else
     stop_private_compositor
 fi
 
-# ---- 4b3. a libwayland without wl_display_set_max_buffer_size still works ----
-# That function was added in libwayland 1.23.  A host with 1.22 (Ubuntu 24.04, for one) has a working
-# client library, so the symbol has to be optional: a backend that requires it refuses to start on those
-# machines, and every Wayland program silently drops back to X11.  tests/old_wayland_shim.c forwards all
-# the entry points to the real library except that one, which is then genuinely missing.
-olshimdir="$work/oldlib"
+# ---- 4b3. the backend needs no Wayland library at all ----
+# The wire protocol is the runtime's own (runtime/wayland-client.c plus the generated
+# runtime/wayland_proto.c), so a relinked program must not open libwayland-client: no dlopen of it, no
+# DT_NEEDED on it, no reference to it left in the object.  A lib is put on the search path that aborts
+# the moment anything loads it, so a regression cannot pass quietly.
+olshimdir="$work/poisonlib"
 rm -rf "$olshimdir" && mkdir -p "$olshimdir"
-reallib=$(ldconfig -p 2>/dev/null | awk '/libwayland-client\.so\.0 /{print $NF; exit}')
+cat >"$work/poison.c" <<'POISON'
+#include <stdlib.h>
+#include <stdio.h>
+__attribute__((constructor)) static void poison(void) {
+    fprintf(stderr, "POISONED: libwayland-client was loaded\n");
+    _Exit(99);
+}
+POISON
 if ! cc $CF -shared -fPIC -Wl,-soname,libwayland-client.so.0 -o "$olshimdir/libwayland-client.so.0" \
-        "$root/tests/old_wayland_shim.c" -ldl 2>"$work/oldshim_build.log"; then
-    bad "old libwayland (no set_max_buffer_size)" "shim build failed: see $work/oldshim_build.log"
-elif [ -z "${reallib:-}" ]; then
-    bad "old libwayland (no set_max_buffer_size)" "no libwayland-client.so.0 to forward to"
+        "$work/poison.c" 2>"$work/poison_build.log"; then
+    bad "no libwayland loaded" "poison build failed: see $work/poison_build.log"
+elif nm -u "$work/wayland_screen" 2>/dev/null | grep -q 'wl_display_connect\|wl_proxy_marshal'; then
+    bad "no libwayland loaded" "the harness still references libwayland symbols"
+elif readelf -d "$work/wayland_screen" 2>/dev/null | grep -q 'libwayland'; then
+    bad "no libwayland loaded" "the harness links against libwayland-client"
 else
-    # the shim must really be missing the symbol, or the check would prove nothing
-    if nm -D "$olshimdir/libwayland-client.so.0" 2>/dev/null | grep -q ' T wl_display_set_max_buffer_size'; then
-        bad "old libwayland (no set_max_buffer_size)" "the shim still defines the symbol"
+    rm -f "$work/olin" "$work/olout"
+    mkfifo "$work/olin"
+    "$work/mock_wayland" <"$work/olin" >"$work/olout" 2>"$work/ol_mock.log" &
+    PRIVATE_PID=$!
+    PRIVATE_FIFO="$work/olin"
+    exec 8>"$work/olin"
+    olsock=""
+    for _ in $(seq 1 50); do
+        olsock=$(head -1 "$work/olout" 2>/dev/null | awk '$1=="SOCKET"{print $2}')
+        [ -n "$olsock" ] && break
+        sleep 0.1
+    done
+    if [ -z "$olsock" ]; then
+        bad "no libwayland loaded" "compositor did not start"
     else
-        rm -f "$work/olin" "$work/olout"
-        mkfifo "$work/olin"
-        "$work/mock_wayland" <"$work/olin" >"$work/olout" 2>"$work/ol_mock.log" &
-        PRIVATE_PID=$!
-        PRIVATE_FIFO="$work/olin"
-        exec 8>"$work/olin"
-        olsock=""
-        for _ in $(seq 1 50); do
-            olsock=$(head -1 "$work/olout" 2>/dev/null | awk '$1=="SOCKET"{print $2}')
-            [ -n "$olsock" ] && break
-            sleep 0.1
-        done
-        if [ -z "$olsock" ]; then
-            bad "old libwayland (no set_max_buffer_size)" "compositor did not start"
+        # screen size comes from the compositor, so a working answer proves the whole wire client ran
+        LD_LIBRARY_PATH="$olshimdir" WAYLAND_DISPLAY=$olsock ANYWIN_BACKEND=wayland \
+            timeout 60 "$work/wayland_screen" >"$work/nolib_out.log" 2>"$work/nolib_err.log"
+        rc=$?
+        sz_old=$(head -1 "$work/nolib_out.log" 2>/dev/null)
+        if [ "$sz_old" = "SCREEN 1024 768" ] && [ $rc -eq 0 ]; then
+            pass "no libwayland loaded"
         else
-            # screen size comes from the compositor, so a working answer proves the round trips ran
-            sz_old=$(LD_LIBRARY_PATH="$olshimdir" ANYWIN_REAL_LIBWAYLAND="$reallib" \
-                     WAYLAND_DISPLAY=$olsock ANYWIN_BACKEND=wayland timeout 60 \
-                     "$work/wayland_screen" 2>"$work/oldlib_err.log" || true)
-            if [ "$sz_old" = "SCREEN 1024 768" ]; then
-                pass "old libwayland (no set_max_buffer_size)"
-            else
-                bad "old libwayland (no set_max_buffer_size)" \
-                    "backend did not come up with the optional symbol missing: '${sz_old:-no output}'"
-            fi
+            bad "no libwayland loaded" \
+                "backend did not come up without libwayland: '${sz_old:-no output}' (rc=$rc)"
         fi
-        stop_private_compositor
     fi
+    stop_private_compositor
 fi
 
 # ---- 4e. a paint while every buffer is held must still arrive ----
@@ -885,10 +886,8 @@ fi
 # frame it could not submit.
 if ! cc $CF -o "$work/wayland_pending" "$root/tests/wayland_pending.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/pending_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/pending_build.log"; then
     bad "paint survives a full buffer pool" "build failed: see $work/pending_build.log"
 else
     rm -f "$work/hin" "$work/hout"
@@ -956,10 +955,8 @@ esac
 # capabilities; the client must survive and still be able to paint.
 if ! cc $CF -o "$work/wayland_seat" "$root/tests/wayland_seat.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/seat_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/seat_build.log"; then
     bad "old seat: devices destroyed, not released" "build failed: see $work/seat_build.log"
 else
     rm -f "$work/sin" "$work/sout"
@@ -1066,10 +1063,8 @@ fi
 # lifecycle, and a client that connects after that one disconnects is not served reliably.
 if ! cc $CF -o "$work/wayland_dead" "$root/tests/wayland_dead.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/dead_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/dead_build.log"; then
     bad "dead compositor" "build failed: see $work/dead_build.log"
 else
     dead_log="$work/dead.log"
@@ -1124,10 +1119,8 @@ fi
 # a stray call, while the X11 backend simply ignores a request for a window it does not know.
 if ! cc $CF -o "$work/wayland_insane" "$root/tests/wayland_insane.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
-        "$root/runtime/wl_proto.c" "$root/runtime/xdg_shell_proto.c" \
-        "$root/runtime/cursor_shape_proto.c" "$root/runtime/tablet_proto.c" \
-        "$root/runtime/pointer_constraints_proto.c" "$root/runtime/x11.c" \
-        -no-pie -ldl -lpthread 2>"$work/insane_build.log"; then
+        "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
+        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/insane_build.log"; then
     bad "absurd arguments" "build failed: see $work/insane_build.log"
 else
     insane_log="$work/insane.log"

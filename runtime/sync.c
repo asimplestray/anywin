@@ -1021,7 +1021,14 @@ API(kernel32, HANDLE, OpenEventA, (DWORD access, BOOL inherit, const char *name)
 {
     HANDLE h = find_named(H_EVENT, name);
     if (!h)
-        aw_set_last_error(2);
+        aw_set_last_error(2); /* ERROR_FILE_NOT_FOUND */
+    return h;
+}
+API(kernel32, HANDLE, OpenEventW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = __aw_kernel32_OpenEventA(access, inherit, n);
+    free(n);
     return h;
 }
 
@@ -1091,6 +1098,13 @@ API(kernel32, HANDLE, OpenMutexA, (DWORD access, BOOL inherit, const char *name)
         aw_set_last_error(2);
     return h;
 }
+API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = __aw_kernel32_OpenMutexA(access, inherit, n);
+    free(n);
+    return h;
+}
 API(kernel32, BOOL, ReleaseMutex, (HANDLE h))
 {
     aw_object *o = aw_handle_get(h, H_MUTEX);
@@ -1139,6 +1153,15 @@ API(kernel32, HANDLE, CreateSemaphoreExW,
     (void *sa, LONG initial, LONG max, const WCHAR *name, DWORD flags, DWORD access))
 {
     return __aw_kernel32_CreateSemaphoreW(sa, initial, max, name);
+}
+API(kernel32, HANDLE, OpenSemaphoreW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = find_named(H_SEM, n);
+    free(n);
+    if (!h)
+        aw_set_last_error(2);
+    return h;
 }
 API(kernel32, BOOL, ReleaseSemaphore, (HANDLE h, LONG n, LONG *prev))
 {
