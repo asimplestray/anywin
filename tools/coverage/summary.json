@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T03:17:52Z",
+ "generated": "2026-12-05T03:35:52Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,20 +10,20 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2071,
+  "implemented": 2088,
   "total": 18319,
-  "pct": 11.31
+  "pct": 11.4
  },
  "started_modules": {
-  "implemented": 2071,
-  "total": 8977,
-  "pct": 23.07
+  "implemented": 2088,
+  "total": 8994,
+  "pct": 23.22
  },
  "runtime": {
-  "exports": 3582,
-  "modules": 46,
-  "matched": 2071,
-  "outside_inventory": 1511
+  "exports": 3609,
+  "modules": 48,
+  "matched": 2088,
+  "outside_inventory": 1521
  },
  "sample_imports": {
   "covered": 2038,
@@ -173,6 +173,13 @@
    "started": true
   },
   {
+   "module": "dsound",
+   "apis": 10,
+   "implemented": 10,
+   "pct": 100.0,
+   "started": true
+  },
+  {
    "module": "psapi",
    "apis": 27,
    "implemented": 9,
@@ -205,6 +212,13 @@
    "apis": 21,
    "implemented": 7,
    "pct": 33.33,
+   "started": true
+  },
+  {
+   "module": "ddraw",
+   "apis": 7,
+   "implemented": 7,
+   "pct": 100.0,
    "started": true
   },
   {
@@ -1258,13 +1272,6 @@
    "started": false
   },
   {
-   "module": "dsound",
-   "apis": 10,
-   "implemented": 0,
-   "pct": 0.0,
-   "started": false
-  },
-  {
    "module": "mfsensorgroup",
    "apis": 10,
    "implemented": 0,
@@ -1448,13 +1455,6 @@
   },
   {
    "module": "comsvcs",
-   "apis": 7,
-   "implemented": 0,
-   "pct": 0.0,
-   "started": false
-  },
-  {
-   "module": "ddraw",
    "apis": 7,
    "implemented": 0,
    "pct": 0.0,
@@ -2950,11 +2950,19 @@
    "SymFromAddr.part.0",
    "SymGetSymFromAddr64.part.0"
   ],
+  "ddraw": [
+   "DllCanUnloadNow",
+   "DllGetClassObject"
+  ],
   "dinput8": [
    "DllCanUnloadNow"
   ],
   "dnsapi": [
    "DnsQuery_W.part.0.constprop.0"
+  ],
+  "dsound": [
+   "DllCanUnloadNow",
+   "DllGetClassObject"
   ],
   "gdi32": [
    "AddFontResourceW.part.0",
@@ -3018,6 +3026,12 @@
    "GetTempFileNameA.part.0",
    "GetTempFileNameW.part.0",
    "GetVolumePathNameW.part.0",
+   "InterlockedCompareExchange",
+   "InterlockedCompareExchange64",
+   "InterlockedDecrement",
+   "InterlockedExchange",
+   "InterlockedExchangeAdd",
+   "InterlockedIncrement",
    "K32GetModuleBaseNameA.part.0",
    "K32GetModuleBaseNameW.part.0",
    "__C_specific_handler",

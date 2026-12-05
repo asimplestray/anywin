@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,071 | 18,319 | 11.31% |
-| Windows APIs in started modules | 2,071 | 8,977 | 23.07% |
+| Windows APIs | 2,088 | 18,319 | 11.40% |
+| Windows APIs in started modules | 2,088 | 8,994 | 23.22% |
 | Sample-program imports | 2,038 | 2,038 | 100.00% |
-| Runtime exports (including C runtime) | 3,582 | 3,582 | 100.00% |
+| Runtime exports (including C runtime) | 3,609 | 3,609 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -37,11 +37,13 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `imm32` | 82 | 13 | 15.8% |
 | `dbghelp` | 217 | 10 | 4.6% |
 | `version` | 14 | 10 | 71.4% |
+| `dsound` | 10 | 10 | 100.0% |
 | `psapi` | 27 | 9 | 33.3% |
 | `rpcrt4` | 447 | 8 | 1.8% |
 | `oleaut32` | 405 | 8 | 2.0% |
 | `dwmapi` | 31 | 7 | 22.6% |
 | `comdlg32` | 21 | 7 | 33.3% |
+| `ddraw` | 7 | 7 | 100.0% |
 | `xinput1_4` | 7 | 6 | 85.7% |
 | `comctl32` | 115 | 5 | 4.3% |
 | `winhttp` | 59 | 4 | 6.8% |
@@ -192,7 +194,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `wofutil` | 11 | 0 | 0.0% |
 | `api_ms_win_appmodel_runtime_l1_1_1` | 10 | 0 | 0.0% |
 | `cryptui` | 10 | 0 | 0.0% |
-| `dsound` | 10 | 0 | 0.0% |
 | `mfsensorgroup` | 10 | 0 | 0.0% |
 | `mssign32` | 10 | 0 | 0.0% |
 | `ntlanman` | 10 | 0 | 0.0% |
@@ -220,7 +221,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `api_ms_win_gaming_tcui_l1_1_2` | 7 | 0 | 0.0% |
 | `api_ms_win_wsl_api_l1_1_0` | 7 | 0 | 0.0% |
 | `comsvcs` | 7 | 0 | 0.0% |
-| `ddraw` | 7 | 0 | 0.0% |
 | `dsprop` | 7 | 0 | 0.0% |
 | `evr` | 7 | 0 | 0.0% |
 | `fhsvcctl` | 7 | 0 | 0.0% |
@@ -345,12 +345,14 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `combase` | 1 | `CoTaskMemFree` |
 | `comdlg32` | 1 | `ChooseColorA.part.0` |
 | `dbghelp` | 2 | `SymFromAddr.part.0`, `SymGetSymFromAddr64.part.0` |
+| `ddraw` | 2 | `DllCanUnloadNow`, `DllGetClassObject` |
 | `dinput8` | 1 | `DllCanUnloadNow` |
 | `dnsapi` | 1 | `DnsQuery_W.part.0.constprop.0` |
+| `dsound` | 2 | `DllCanUnloadNow`, `DllGetClassObject` |
 | `gdi32` | 40 | `AddFontResourceW.part.0`, `D3DKMTCheckVidPnExclusiveOwnership`, `D3DKMTCloseAdapter`, `D3DKMTCreateDCFromMemory`, `D3DKMTCreateDevice`, `D3DKMTCreateKeyedMutex`, `D3DKMTCreateKeyedMutex2`, `D3DKMTCreateSynchronizationObject` … (+32) |
 | `gdiplus` | 5 | `GdipCreateBitmapFromGdiDib.part.0`, `GdipCreateBitmapFromResource.part.0`, `GdipGet##Name`, `GdipInitializePalette.cold`, `GdipSet##Name` |
 | `iphlpapi` | 1 | `GetIfTable2Ex.part.0` |
-| `kernel32` | 14 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+6) |
+| `kernel32` | 20 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+12) |
 | `msvcp140` | 204 | `??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z`, `??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0_Lockit@std@@QEAA@H@Z`, `??0_Lockit@std@@QEAA@XZ`, `??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ` … (+196) |
 | `msvcrt` | 894 | `??0exception@@QEAA@AEBQEBDH@Z`, `??0exception@@QEAA@AEBV0@@Z`, `??1exception@@UEAA@XZ`, `??1type_info@@UEAA@XZ`, `??2@YAPEAX_K@Z`, `??3@YAXPEAX@Z`, `??3@YAXPEAX_K@Z`, `??_U@YAPEAX_K@Z` … (+886) |
 | `ntdll` | 22 | `LdrRegisterDllNotification`, `LdrUnregisterDllNotification`, `NtContinue`, `NtWriteFile`, `RtlAddVectoredContinueHandler`, `RtlAddVectoredExceptionHandler`, `RtlCaptureContext`, `RtlDllShutdownInProgress` … (+14) |
