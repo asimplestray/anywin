@@ -329,6 +329,10 @@ API(user32, UINT, MapVirtualKeyA, (UINT code, UINT type))
         return 0;
     }
     if (type == 2) {                       /* vk -> unshifted character, dead bit clear */
+        /* the letter keys give their capital, as on Windows (VK_A -> 'A', not 'a'): programs that
+           compare the result with the VK or with uppercase key bindings depend on it */
+        if (code >= 'A' && code <= 'Z')
+            return code;
         BYTE ks[256];
         WCHAR w[2];
         memset(ks, 0, sizeof ks);
