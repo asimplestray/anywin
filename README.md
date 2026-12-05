@@ -17,7 +17,7 @@ Experimental, and growing one program at a time. It runs real programs, games in
 is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COVERAGE.md)).
 
 - **x86-64 and x86 programs.** A 64-bit program becomes an x86-64 ELF, a 32-bit (PE32) one an i386
-  ELF (see the [FAQ](FAQ.md#does-it-run-32-bit-programs)).
+  ELF with a second build of the runtime (see the [FAQ](FAQ.md#does-it-run-32-bit-programs)).
 - **One relink per program.** The output contains the program's own code, so it is for your own
   use: a relinked commercial program cannot be shared any more than the original can.
 
@@ -86,8 +86,9 @@ folder tree, but it stops at a file it cannot relink (Far Cry 5 ships .NET/WPF a
 
 Games that use Direct3D 11 also need DXVK's `d3d11.dll` and `dxgi.dll` next to the exe **before the
 relink**; they are then bundled and D3D renders on the host GPU through the runtime's Vulkan.
-Without them the game finds no renderer and usually exits quietly. Direct3D 9 and 10 through DXVK are
-not tested yet.
+Without them the game finds no renderer and usually exits quietly. For a 32-bit game, use DXVK's `x32`
+DLLs (Direct3D 9 is what most 32-bit games use). Direct3D 11 and 9 through DXVK are tested, on 64-bit and
+32-bit; Direct3D 10 and 8 are not tested yet.
 
 ## How it works
 
@@ -117,8 +118,15 @@ not tested yet.
    Audio/WASAPI) goes through that `libpulse-simple` and so exists only in a dynamically linked
    program; a static one sees no audio device.
 5. Vulkan is the same kind of exception. The runtime's `vulkan-1.dll` hands every Vulkan command
-   to the host's `libvulkan.so.1` through generated ms_abi → SysV thunks (`tools/gen_vk_thunks.py`
-   from the Khronos registry; Vulkan structures have the same layout on both sides).
+   to the host's `libvulkan.so.1` through generated thunks (`tools/gen_vk_thunks.py` from the Khronos
+   registry). For a 64-bit program Vulkan structures have the same layout on both sides and a thunk
+   only converts ms_abi → SysV. A 32-bit program is different: Win32 x86 aligns 64-bit members
+   (`VkDeviceSize`, non-dispatchable handles) to 8 and the host's i386 libvulkan to 4, and Win32
+   calls are stdcall. The generator computes both layouts from the registry and emits, for each command, either a
+   stdcall → cdecl pass-through (the structures it takes are the same) or a thunk that converts the structures
+   (`runtime/vulkan_conv32.c` interprets generated descriptors: `pNext` chains, nested arrays, results copied
+   back; a structure whose layout is the same is not copied), the program's allocation and debug callbacks
+   are wrapped (`runtime/vulkan_x86.c`).
    `VK_KHR_win32_surface` is offered to the program and backed by the host's xcb surface: the
    HWND gets an X child window over its client area that follows moves, resizes and show/hide.
    So Direct3D 11 programs run with DXVK's unmodified `d3d11.dll` / `dxgi.dll` next
@@ -135,8 +143,8 @@ single-player), Geometry Dash 2.2 (OpenGL, FMOD), SuperTuxKart 1.5 (OpenGL), Fog
 this repository. Per-program status, setup notes, known blockers and the commit each was last
 verified at are in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-Not there yet: anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10 through DXVK (only D3D11
-is tested).
+Not there yet: anti-cheat, game controllers, XAudio2, IME, Direct3D 10 and 8 through DXVK (D3D11 and
+D3D9 are tested).
 
 Steam is opt-in at relink time: `build/anywin --steam game.exe`. The game keeps its own
 `steam_api64.dll`, and the runtime provides the `steamclient64.dll` that DLL loads, which forwards

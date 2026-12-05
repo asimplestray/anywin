@@ -7,6 +7,5 @@ runtime/cxx_frame_x64.c
 runtime/msvcrt_jmp.c
 # (The MSVC C++ standard library, msvcp_exc.c, msvcp_ios.c, msvcp_thread.c, and msvcrt_cxx.c are built for
 # x86 too: each export has an x86 decorated name and calling convention, see msvcp.h.)
-# Vulkan: Win32 x86 aligns 64-bit members to 8, Linux i386 to 4; structures need converting (not done yet)
-runtime/vulkan_thunks.c
-runtime/vulkan_1.c
+# (Vulkan, vulkan_thunks.c and vulkan_1.c, is built for x86 too: the structures are converted by
+# vulkan_conv32.c and vulkan_x86.c, see SCOPED_SRCS32.)

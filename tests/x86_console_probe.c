@@ -45,6 +45,28 @@ static DWORD WINAPI worker(LPVOID arg)
 }
 
 /* stdcall callback with several arguments (wrong callee pop would corrupt the stack) */
+/* SRW locks and condition variables are pointer-sized (4 bytes on x86): neighbours in a structure must
+ * not be disturbed by an object's implementation */
+static struct {
+    SRWLOCK a;
+    CONDITION_VARIABLE cv;
+    SRWLOCK b;
+    volatile LONG tail;
+} sy = {SRWLOCK_INIT, CONDITION_VARIABLE_INIT, SRWLOCK_INIT, 0x5a5a5a5a};
+static volatile int sy_ready, sy_items;
+static DWORD WINAPI sy_worker(LPVOID arg)
+{
+    (void)arg;
+    AcquireSRWLockExclusive(&sy.a);
+    while (!sy_ready)
+        SleepConditionVariableSRW(&sy.cv, &sy.a, INFINITE, 0);
+    sy_items++;
+    ReleaseSRWLockExclusive(&sy.a);
+    AcquireSRWLockShared(&sy.b);
+    ReleaseSRWLockShared(&sy.b);
+    return 0;
+}
+
 static int enum_calls;
 static BOOL CALLBACK enum_res_lang(HMODULE m, LPCSTR type, LPCSTR name, WORD lang, LONG_PTR param)
 {
@@ -157,8 +179,14 @@ int main(int argc, char **argv)
     CHECK("environment", GetEnvironmentVariableA("X86_PROBE_VAR", buf, sizeof buf) == 7 && !strcmp(buf, "value42"));
     _putenv("X86_PROBE_CRT=crt7");
     CHECK("putenv_getenv", getenv("X86_PROBE_CRT") && !strcmp(getenv("X86_PROBE_CRT"), "crt7"));
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
+    struct { SYSTEM_INFO si; unsigned char guard[32]; } gi;
+    memset(&gi, 0xa5, sizeof gi);
+    GetSystemInfo(&gi.si);
+    int guard_ok = 1;
+    for (size_t i = 0; i < sizeof gi.guard; i++)
+        guard_ok &= gi.guard[i] == 0xa5;
+    CHECK("systeminfo_size", sizeof(SYSTEM_INFO) == 36 && guard_ok);
+    SYSTEM_INFO si = gi.si;
     CHECK("systeminfo", si.dwPageSize == 4096 && si.dwNumberOfProcessors >= 1 &&
                             si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL);
     MEMORYSTATUSEX ms_ex = {sizeof ms_ex};
@@ -196,6 +224,25 @@ int main(int argc, char **argv)
     CHECK("threads", codes_ok && counter == 40000 && shared_total == 80000 && (INT_PTR)TlsGetValue(tls_index) == 999);
     DeleteCriticalSection(&cs);
     TlsFree(tls_index);
+
+    /* SRW lock + condition variable + SRW lock side by side, with waiters on all of them */
+    HANDLE sth[4];
+    AcquireSRWLockExclusive(&sy.b); /* the workers' shared acquire of b waits for this */
+    for (int i = 0; i < 4; i++)
+        sth[i] = CreateThread(NULL, 0, sy_worker, NULL, 0, NULL);
+    Sleep(100);
+    AcquireSRWLockExclusive(&sy.a);
+    sy_ready = 1;
+    WakeAllConditionVariable(&sy.cv);
+    ReleaseSRWLockExclusive(&sy.a);
+    Sleep(100);
+    ReleaseSRWLockExclusive(&sy.b);
+    int sy_ok = WaitForMultipleObjects(4, sth, TRUE, 10000) <= WAIT_OBJECT_0 + 3;
+    for (int i = 0; i < 4; i++)
+        CloseHandle(sth[i]);
+    CHECK("srw_condvar_pointer_sized", sizeof(SRWLOCK) == 4 && sizeof(CONDITION_VARIABLE) == 4 && sy_ok &&
+                                           sy_items == 4 && sy.tail == 0x5a5a5a5a &&
+                                           TryAcquireSRWLockExclusive(&sy.b) && TryAcquireSRWLockExclusive(&sy.a));
 
     /* stdcall callback with five arguments, called by the runtime */
     EnumResourceLanguagesA(NULL, (LPCSTR)RT_MANIFEST, MAKEINTRESOURCEA(1), enum_res_lang, 0);
