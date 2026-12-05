@@ -98,9 +98,12 @@ struct aw_export {
                                                                          aligned(sizeof(void *)))) = {#mod, nm, (void *)&sym};
 
 /* The calling convention of a module's exports: AW_MODCC(mod) is cdecl for the C runtime
- * ("msvcrt": every CRT DLL maps there) and WINAPI for every other module. On x86-64 both are ms_abi. */
+ * ("msvcrt": every CRT DLL maps there) and for msvcp140 (MSVC C++ free functions default to __cdecl; its
+ * member functions are AW_THISCALL, see msvcp.h) and WINAPI for every other module. On x86-64 both are
+ * ms_abi. */
 #define AW_PROBE_ ~, 1
 #define AW_CDECL_MOD_msvcrt AW_PROBE_
+#define AW_CDECL_MOD_msvcp140 AW_PROBE_ /* the C++ library's C functions (_Mtx_lock...) and free functions are __cdecl */
 #define AW_SECOND_(a, b, ...) b
 #define AW_SECOND(...) AW_SECOND_(__VA_ARGS__, 0, )
 #define AW_IS_CDECL_MOD(mod) AW_SECOND(AW_CDECL_MOD_##mod)

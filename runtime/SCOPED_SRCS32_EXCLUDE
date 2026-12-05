@@ -4,12 +4,9 @@
 runtime/seh.c
 runtime/cxx_frame_x64.c
 runtime/cxx_eh.c
-runtime/msvcrt_cxx.c
 runtime/msvcrt_jmp.c
-# MSVC C++ standard library: x86 uses thiscall and other decorated names; not ported yet
-runtime/msvcp_exc.c
-runtime/msvcp_ios.c
-runtime/msvcp_thread.c
+# (The MSVC C++ standard library, msvcp_exc.c, msvcp_ios.c, msvcp_thread.c, and msvcrt_cxx.c are built for
+# x86 too: each export has an x86 decorated name and calling convention, see msvcp.h.)
 # Vulkan: Win32 x86 aligns 64-bit members to 8, Linux i386 to 4; structures need converting (not done yet)
 runtime/vulkan_thunks.c
 runtime/vulkan_1.c

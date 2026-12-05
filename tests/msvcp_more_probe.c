@@ -343,7 +343,7 @@ static void test_ios(void)
 
     /* getloc returns the locale value of the buffer */
     void *ret[1] = {NULL};
-    check("sb_getloc", sb_getloc(ret, sbmem) == ret && ret[0] != NULL);
+    check("sb_getloc", sb_getloc(sbmem, ret) == ret && ret[0] != NULL);
     check("getgloballocale", Getgloballocale() != NULL && ret[0] == Getgloballocale());
 }
 
@@ -391,14 +391,14 @@ static void test_seek(void)
     cur_pos = 0;
     fpos_t_ fp;
     memset(&fp, 0, sizeof fp);
-    check("tellg_zero", is_tellg(&fp, is) == &fp && fp.off == 0);
+    check("tellg_zero", is_tellg(is, &fp) == &fp && fp.off == 0);
     check("seekg_off", is_seekg_off(is, 123, 0) == is && cur_pos == 123);
     memset(&fp, 0, sizeof fp);
-    check("tellg_123", is_tellg(&fp, is) == &fp && fp.off == 123);
+    check("tellg_123", is_tellg(is, &fp) == &fp && fp.off == 123);
     fpos_t_ want = {456, 0, 0, 0};
     check("seekg_pos", is_seekg_pos(is, &want) == is && cur_pos == 456);
     memset(&fp, 0, sizeof fp);
-    check("tellg_456", is_tellg(&fp, is) == &fp && fp.off == 456);
+    check("tellg_456", is_tellg(is, &fp) == &fp && fp.off == 456);
 
     /* the wide spellings use the same object layout and the same streambuf virtuals */
     char wis[128];
@@ -406,12 +406,12 @@ static void test_seek(void)
     is_ctor(wis, sbmem, 0, 1);
     cur_pos = 7;
     memset(&fp, 0, sizeof fp);
-    check("tellg_W", is_W_tellg(&fp, wis) == &fp && fp.off == 7);
+    check("tellg_W", is_W_tellg(wis, &fp) == &fp && fp.off == 7);
     check("seekg_W_off", is_W_seekg_off(wis, 99, 0) == wis && cur_pos == 99);
     want.off = 33;
     check("seekg_W_pos", is_W_seekg_pos(wis, &want) == wis && cur_pos == 33);
     memset(&fp, 0, sizeof fp);
-    check("tellg_W_33", is_W_tellg(&fp, wis) == &fp && fp.off == 33);
+    check("tellg_W_33", is_W_tellg(wis, &fp) == &fp && fp.off == 33);
 
     /* a null buffer fails the seek instead of crashing */
     *(int *)(IOS_OF(is) + 16) = 0;

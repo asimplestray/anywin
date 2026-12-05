@@ -99,8 +99,9 @@ not tested yet.
    `GetModuleFileName` see the same files as on Windows.
 2. The runtime (`runtime/`) implements Win32 in C, using the Windows calling convention
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a
-   file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1
-   and Windows x64 SEH, including C++ exception unwinding.
+   file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1,
+   the MSVC C++ standard library (`msvcp140`: iostreams, library exceptions, threads; x86-64 and
+   x86) and Windows x64 SEH, including C++ exception unwinding.
 3. Windows, input, clipboard and the system tray go through a hand-written X11 wire-protocol
    client, and text through a small TrueType rasterizer, so ordinary programs need no X11 or
    font libraries and the output is a static ELF. Input reaches programs as window messages, raw
