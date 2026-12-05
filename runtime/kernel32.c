@@ -363,14 +363,24 @@ API(kernel32, void, FatalAppExitW, (UINT action, LPCWSTR msg))
     free(u);
 }
 
+int aw_process_pid(HANDLE h); /* k32_proc.c */
+/* The current process, by its pseudo handle or by a handle OpenProcess gave for its pid (as .NET's
+ * Process.Kill does), ends through ExitProcess. Another process is killed (SIGKILL); its exit code
+ * is then the one a signal gives, not `code`. */
 API(kernel32, BOOL, TerminateProcess, (HANDLE h, UINT code))
 {
-    /* Only the current process can be named: CreateProcess is not in Stage 1, so there are no
-     * child processes and no real process handles to terminate. */
-    if ((intptr_t)h == -1)
+    int pid = aw_process_pid(h);
+    if (pid == (int)getpid())
         __aw_kernel32_ExitProcess(code);
-    aw_set_last_error(6);
-    return FALSE;
+    if (pid <= 0) {
+        aw_set_last_error(6);
+        return FALSE;
+    }
+    if (kill((pid_t)pid, SIGKILL) != 0) {
+        aw_set_last_error(errno == ESRCH ? 5 : aw_errno_to_win(errno)); /* a finished process: access denied */
+        return FALSE;
+    }
+    return TRUE;
 }
 
 API(kernel32, LPSTR, GetCommandLineA, (void)) { return cmdline_a; }
@@ -1021,6 +1031,28 @@ static uint64_t mono_ms(void)
 uint32_t aw_tick_ms(void) { return (uint32_t)mono_ms(); }
 API(kernel32, DWORD, GetTickCount, (void)) { return aw_tick_ms(); }
 API(kernel32, ULONGLONG, GetTickCount64, (void)) { return mono_ms(); }
+
+/* The interrupt time in 100-ns units since boot. Unbiased: without the time spent suspended
+ * (CLOCK_MONOTONIC); biased: with it (CLOCK_BOOTTIME). .NET's timer queue keeps its clock with
+ * QueryUnbiasedInterruptTime. */
+static uint64_t clock_100ns(clockid_t id)
+{
+    struct timespec ts;
+    clock_gettime(id, &ts);
+    return (uint64_t)ts.tv_sec * 10000000ull + (uint64_t)ts.tv_nsec / 100u;
+}
+API(kernel32, BOOL, QueryUnbiasedInterruptTime, (ULONGLONG *t))
+{
+    if (!t) {
+        aw_set_last_error(87);
+        return FALSE;
+    }
+    *t = clock_100ns(CLOCK_MONOTONIC);
+    return TRUE;
+}
+API(kernel32, void, QueryInterruptTime, (ULONGLONG *t)) { *t = clock_100ns(CLOCK_BOOTTIME); }
+API(kernel32, void, QueryInterruptTimePrecise, (ULONGLONG *t)) { *t = clock_100ns(CLOCK_BOOTTIME); }
+API(kernel32, void, QueryUnbiasedInterruptTimePrecise, (ULONGLONG *t)) { *t = clock_100ns(CLOCK_MONOTONIC); }
 
 /* 100-ns intervals since 1601-01-01 UTC */
 uint64_t aw_now_filetime(void)

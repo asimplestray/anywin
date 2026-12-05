@@ -1017,6 +1017,369 @@ static void scan_managed_assemblies(void)
     }
 }
 
+/* ---------- managed P/Invokes (--list) ----------
+ * A method of a managed assembly that calls a native function (P/Invoke) names its library in the
+ * ImplMap table (ECMA-335 II.22.22), and the library in the ModuleRef table (II.22.31) of the same
+ * metadata. The CLR resolves each one at run time by GetProcAddress on the library's exports, under
+ * the name or, unless the method is ExactSpelling, under the name with the "W" or "A" suffix of its
+ * charset. --list reports those whose library the runtime emulates (as it does for native imports),
+ * from every managed assembly in the exe's folder tree. Layout: II.24.2 (metadata root, streams,
+ * #~ header) and II.22 (row sizes, which depend on heap and table row counts). Every read is
+ * bounds-checked: a damaged assembly is noted and contributes nothing. */
+typedef struct {
+    char *assembly, *dll, *func;
+    int flags;  /* ImplMap MappingFlags: ExactSpelling (0x1) and the charset (0x6) */
+    int ok;     /* the runtime implements it under a name the CLR would try */
+} Pinvoke;
+static Pinvoke *pinvs;
+static int npinvs, cpinvs;
+static int npinv_asm;   /* managed assemblies read */
+
+/* A coded index (II.24.2.6): tag bits, then the tables it can point into. */
+typedef struct {
+    int bits, n;
+    uint8_t tab[22];
+} Coded;
+
+static const Coded CI_RESSCOPE = {2, 4, {0x00, 0x1a, 0x23, 0x01}};
+static const Coded CI_TYPEDEFORREF = {2, 3, {0x02, 0x01, 0x1b}};
+static const Coded CI_HASCONST = {2, 3, {0x04, 0x08, 0x17}};
+static const Coded CI_HASCUSTATTR = {5, 22, {0x06, 0x04, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x00, 0x0e, 0x17, 0x14, 0x11,
+                                             0x1a, 0x1b, 0x20, 0x23, 0x26, 0x27, 0x28, 0x2a, 0x2c, 0x2b}};
+static const Coded CI_HASFIELDMARSHAL = {1, 2, {0x04, 0x08}};
+static const Coded CI_HASDECLSEC = {2, 3, {0x02, 0x06, 0x20}};
+static const Coded CI_MEMBERREFPARENT = {3, 5, {0x02, 0x01, 0x1a, 0x06, 0x1b}};
+static const Coded CI_HASSEMANTICS = {1, 2, {0x14, 0x17}};
+static const Coded CI_METHODDEFORREF = {1, 2, {0x06, 0x0a}};
+static const Coded CI_MEMBERFORWARDED = {1, 2, {0x04, 0x06}};
+static const Coded CI_CUSTATTRTYPE = {3, 2, {0x06, 0x0a}};
+
+/* The #~ stream: row counts and heap index widths decide every row's size. */
+typedef struct {
+    const uint8_t *t, *s; /* #~ and #Strings */
+    size_t tn, sn;
+    uint32_t rows[64];
+    int wstr, wguid, wblob; /* 2 or 4 bytes */
+    uint64_t data;          /* offset of the first table inside the #~ stream */
+} Meta;
+
+/* little-endian value of w bytes at off in a buffer of n bytes; 0 when that is out of range */
+static int mrd(const uint8_t *b, size_t n, uint64_t off, int w, uint32_t *v)
+{
+    if (off > n || (uint64_t)w > n - off)
+        return 0;
+    uint32_t x = 0;
+    for (int i = w - 1; i >= 0; i--)
+        x = x << 8 | b[off + i];
+    *v = x;
+    return 1;
+}
+
+static int simple_w(const Meta *m, int table)
+{
+    return m->rows[table] < 1u << 16 ? 2 : 4;
+}
+
+static int coded_w(const Meta *m, const Coded *c)
+{
+    uint64_t max = 0;
+    for (int i = 0; i < c->n; i++)
+        if (m->rows[c->tab[i]] > max)
+            max = m->rows[c->tab[i]];
+    return max < 1ull << (16 - c->bits) ? 2 : 4;
+}
+
+/* bytes per row of a table (II.22), -1 for a table this reader has no layout for */
+static int row_bytes(const Meta *m, int t)
+{
+    int s = m->wstr, g = m->wguid, b = m->wblob;
+    switch (t) {
+    case 0x00: return 2 + s + 3 * g;                                             /* Module */
+    case 0x01: return coded_w(m, &CI_RESSCOPE) + 2 * s;                         /* TypeRef */
+    case 0x02: return 4 + 2 * s + coded_w(m, &CI_TYPEDEFORREF) + simple_w(m, 0x04) + simple_w(m, 0x06); /* TypeDef */
+    case 0x03: return simple_w(m, 0x04);                                         /* FieldPtr */
+    case 0x04: return 2 + s + b;                                                 /* Field */
+    case 0x05: return simple_w(m, 0x06);                                         /* MethodPtr */
+    case 0x06: return 4 + 2 + 2 + s + b + simple_w(m, 0x08);                     /* MethodDef */
+    case 0x07: return simple_w(m, 0x08);                                         /* ParamPtr */
+    case 0x08: return 2 + 2 + s;                                                 /* Param */
+    case 0x09: return simple_w(m, 0x02) + coded_w(m, &CI_TYPEDEFORREF);          /* InterfaceImpl */
+    case 0x0a: return coded_w(m, &CI_MEMBERREFPARENT) + s + b;                  /* MemberRef */
+    case 0x0b: return 1 + 1 + coded_w(m, &CI_HASCONST) + b;                      /* Constant */
+    case 0x0c: return coded_w(m, &CI_HASCUSTATTR) + coded_w(m, &CI_CUSTATTRTYPE) + b; /* CustomAttribute */
+    case 0x0d: return coded_w(m, &CI_HASFIELDMARSHAL) + b;                       /* FieldMarshal */
+    case 0x0e: return 2 + coded_w(m, &CI_HASDECLSEC) + b;                        /* DeclSecurity */
+    case 0x0f: return 2 + 4 + simple_w(m, 0x02);                                 /* ClassLayout */
+    case 0x10: return 4 + simple_w(m, 0x04);                                     /* FieldLayout */
+    case 0x11: return b;                                                         /* StandAloneSig */
+    case 0x12: return simple_w(m, 0x02) + simple_w(m, 0x14);                    /* EventMap */
+    case 0x13: return simple_w(m, 0x14);                                         /* EventPtr */
+    case 0x14: return 2 + s + coded_w(m, &CI_TYPEDEFORREF);                      /* Event */
+    case 0x15: return simple_w(m, 0x02) + simple_w(m, 0x17);                    /* PropertyMap */
+    case 0x16: return simple_w(m, 0x17);                                         /* PropertyPtr */
+    case 0x17: return 2 + s + b;                                                 /* Property */
+    case 0x18: return 2 + simple_w(m, 0x06) + coded_w(m, &CI_HASSEMANTICS);      /* MethodSemantics */
+    case 0x19: return simple_w(m, 0x02) + 2 * coded_w(m, &CI_METHODDEFORREF);    /* MethodImpl */
+    case 0x1a: return s;                                                         /* ModuleRef */
+    case 0x1b: return b;                                                         /* TypeSpec */
+    case 0x1c: return 2 + coded_w(m, &CI_MEMBERFORWARDED) + s + simple_w(m, 0x1a); /* ImplMap */
+    }
+    return -1;
+}
+
+/* offset (inside the #~ stream) of the first row of table `target` */
+static int table_at(const Meta *m, int target, uint64_t *off)
+{
+    uint64_t o = m->data;
+    for (int t = 0; t < target; t++) {
+        int rb = row_bytes(m, t);
+        if (rb < 0)
+            return 0;
+        o += (uint64_t)m->rows[t] * (uint64_t)rb;
+    }
+    *off = o;
+    return 1;
+}
+
+/* the #Strings entry at idx (a NUL-terminated copy; index 0 is ""), NULL when damaged */
+static char *heap_str(const uint8_t *h, size_t hn, uint32_t idx)
+{
+    if (idx == 0)
+        return strdup("");
+    if (idx >= hn)
+        return NULL;
+    const uint8_t *e = memchr(h + idx, 0, hn - idx);
+    if (!e)
+        return NULL;
+    return strndup((const char *)h + idx, (size_t)(e - (h + idx)));
+}
+
+/* the file offset of `len` bytes at RVA rva, which must lie in the raw data of one section;
+ * the section table starts at sh */
+static int pe_off(const uint8_t *f, size_t n, uint64_t sh, uint32_t nsec, uint32_t rva, uint32_t len, uint64_t *off)
+{
+    for (uint32_t i = 0; i < nsec; i++, sh += 40) {
+        uint32_t vs, va, rs, raw;
+        if (!mrd(f, n, sh + 8, 4, &vs) || !mrd(f, n, sh + 12, 4, &va) || !mrd(f, n, sh + 16, 4, &rs) ||
+            !mrd(f, n, sh + 20, 4, &raw))
+            return 0;
+        if (!vs)
+            vs = rs;
+        uint32_t lim = vs < rs ? vs : rs;
+        if (rva < va || (uint64_t)(rva - va) + len > lim)
+            continue;
+        *off = (uint64_t)raw + (rva - va);
+        return *off + len <= n;
+    }
+    return 0;
+}
+
+/* does the runtime implement namespace ns's function func under name func + suffix? */
+static int runtime_has_fn(const char *ns, const char *func, const char *suffix)
+{
+    char *raw = fmtstr("__aw_%s_%s%s", ns, func, suffix);
+    char *sym = sanitize_sym(raw);
+    int r = runtime_has(sym);
+    free(sym);
+    free(raw);
+    return r;
+}
+
+/* Appends the P/Invokes of one managed image (the whole file, f/n) whose library the runtime
+ * emulates. Returns 0 when the metadata is damaged; then none of the image's rows are kept. */
+static int read_pinvokes(const uint8_t *f, size_t n, const char *asmname)
+{
+    int start = npinvs;
+    char **refs = NULL;
+    uint32_t nrefs = 0;
+    uint32_t pe, v, nsec, optsize, magic, ndirs, cli, cli_size, mdrva, mdsize, nstreams;
+    uint64_t opt, dirs, sh, cor, md, after, hdr, maps_at, refs_at;
+    const uint8_t *tp = NULL, *sp = NULL;
+    size_t tn = 0, sn = 0;
+    Meta M;
+    memset(&M, 0, sizeof M);
+
+    if (!mrd(f, n, 0x3c, 4, &pe) || !mrd(f, n, pe, 4, &v) || v != 0x4550)
+        return 0;
+    if (!mrd(f, n, pe + 6, 2, &nsec) || !mrd(f, n, pe + 20, 2, &optsize))
+        return 0;
+    opt = pe + 24;
+    if (!mrd(f, n, opt, 2, &magic) || (magic != 0x10b && magic != 0x20b))
+        return 0;
+    int is32 = magic == 0x10b;
+    if (!mrd(f, n, opt + (is32 ? 92 : 108), 4, &ndirs) || ndirs <= 14)
+        return 0;
+    dirs = opt + (is32 ? 96 : 112);
+    if (!mrd(f, n, dirs + 14 * 8, 4, &cli) || !mrd(f, n, dirs + 14 * 8 + 4, 4, &cli_size) || !cli)
+        return 0;
+    sh = opt + optsize;
+    /* CLI header (II.25.3.3): MetaData directory at offset 8 */
+    if (!pe_off(f, n, sh, nsec, cli, 72, &cor) || !mrd(f, n, cor + 8, 4, &mdrva) || !mrd(f, n, cor + 12, 4, &mdsize) ||
+        !mdrva || !pe_off(f, n, sh, nsec, mdrva, mdsize, &md))
+        return 0;
+
+    /* metadata root (II.24.2.1): BSJB, version string (padded), Flags, Streams, then the headers */
+    const uint8_t *mb = f + md;
+    size_t mn = mdsize;
+    if (!mrd(mb, mn, 0, 4, &v) || v != 0x424A5342 || !mrd(mb, mn, 12, 4, &v) || v > mn)
+        return 0;
+    after = 16 + (((uint64_t)v + 3) & ~3ull);
+    if (!mrd(mb, mn, after + 2, 2, &nstreams))
+        return 0;
+    hdr = after + 4;
+    for (uint32_t i = 0; i < nstreams; i++) {
+        uint32_t off, size;
+        if (!mrd(mb, mn, hdr, 4, &off) || !mrd(mb, mn, hdr + 4, 4, &size))
+            return 0;
+        uint64_t name = hdr + 8, k = 0;
+        while (name + k < mn && mb[name + k])
+            k++;
+        if (name + k >= mn)
+            return 0;
+        const char *nm = (const char *)mb + name;
+        int is_tables = !strcmp(nm, "#~") || !strcmp(nm, "#-"), is_strings = !strcmp(nm, "#Strings");
+        hdr = name + ((k + 1 + 3) & ~3ull);
+        if (off > mn || size > mn - off)
+            continue; /* a stream outside the image is skipped */
+        if (is_tables) {
+            tp = mb + off;
+            tn = size;
+        } else if (is_strings) {
+            sp = mb + off;
+            sn = size;
+        }
+    }
+    if (!tp)
+        return 0;
+
+    /* #~ header (II.24.2.6): Reserved, versions, HeapSizes, Reserved, Valid, Sorted, row counts */
+    uint32_t heap, lo, hi;
+    if (!mrd(tp, tn, 6, 1, &heap) || !mrd(tp, tn, 8, 4, &lo) || !mrd(tp, tn, 12, 4, &hi))
+        return 0;
+    uint64_t valid = (uint64_t)hi << 32 | lo, p = 24;
+    for (int i = 0; i < 64; i++)
+        if (valid >> i & 1) {
+            if (!mrd(tp, tn, p, 4, &M.rows[i]))
+                return 0;
+            p += 4;
+        }
+    if (heap & 0x40)
+        p += 4; /* EXTRA_DATA: one more 4-byte field */
+    M.t = tp;
+    M.tn = tn;
+    M.s = sp;
+    M.sn = sn;
+    M.wstr = heap & 1 ? 4 : 2;
+    M.wguid = heap & 2 ? 4 : 2;
+    M.wblob = heap & 4 ? 4 : 2;
+    M.data = p;
+
+    /* ModuleRef (0x1A): one #Strings index per row */
+    if (!table_at(&M, 0x1a, &refs_at) || refs_at > tn)
+        return 0;
+    nrefs = M.rows[0x1a];
+    if (refs_at + (uint64_t)nrefs * M.wstr > tn)
+        goto bad;
+    refs = calloc(nrefs ? nrefs : 1, sizeof *refs);
+    if (!refs)
+        die("out of memory");
+    for (uint32_t r = 0; r < nrefs; r++) {
+        uint32_t idx;
+        if (!mrd(tp, tn, refs_at + (uint64_t)r * M.wstr, M.wstr, &idx) || !(refs[r] = heap_str(sp, sn, idx)))
+            goto bad;
+    }
+
+    /* ImplMap (0x1C): MappingFlags, MemberForwarded, ImportName, ImportScope (a ModuleRef row, 1-based) */
+    if (!table_at(&M, 0x1c, &maps_at))
+        goto bad;
+    uint32_t nmaps = M.rows[0x1c];
+    int rb = row_bytes(&M, 0x1c), cw = coded_w(&M, &CI_MEMBERFORWARDED), sw = simple_w(&M, 0x1a);
+    if (rb < 0 || maps_at > tn || maps_at + (uint64_t)nmaps * rb > tn)
+        goto bad;
+    for (uint32_t r = 0; r < nmaps; r++) {
+        uint64_t b = maps_at + (uint64_t)r * rb;
+        uint32_t flags, name, scope;
+        if (!mrd(tp, tn, b, 2, &flags) || !mrd(tp, tn, b + 2 + cw, M.wstr, &name) ||
+            !mrd(tp, tn, b + 2 + cw + M.wstr, sw, &scope))
+            goto bad;
+        if (scope == 0)
+            continue;
+        if (scope > nrefs)
+            goto bad;
+        char *func = heap_str(sp, sn, name);
+        if (!func)
+            goto bad;
+        const char *dll = refs[scope - 1];
+        /* only libraries the runtime emulates: the rest are the program's own or not Windows */
+        char ns[256];
+        snprintf(ns, sizeof ns, "%s", aw_normalize_module(dll));
+        int dup = 0;
+        for (int k = start; k < npinvs && !dup; k++)
+            dup = pinvs[k].flags == (int)flags && !strcmp(pinvs[k].dll, dll) && !strcmp(pinvs[k].func, func);
+        if (!*func || !ns_has_symbols(ns) || dup) {
+            free(func);
+            continue;
+        }
+        /* the CLR tries the exact name, then (unless ExactSpelling) the name with the charset's suffix:
+         * Unicode and Auto take "W", Ansi and not-specified take "A" */
+        int charset = flags & 6;
+        int ok = runtime_has_fn(ns, func, "");
+        if (!ok && !(flags & 1))
+            ok = runtime_has_fn(ns, func, charset == 4 || charset == 6 ? "W" : "A");
+        if (npinvs == cpinvs) {
+            cpinvs = cpinvs ? cpinvs * 2 : 64;
+            pinvs = realloc(pinvs, cpinvs * sizeof *pinvs);
+            if (!pinvs)
+                die("out of memory");
+        }
+        Pinvoke *pi = &pinvs[npinvs++];
+        pi->assembly = strdup(asmname);
+        pi->dll = strdup(dll);
+        pi->func = func;
+        pi->flags = (int)flags;
+        pi->ok = ok;
+    }
+    for (uint32_t r = 0; r < nrefs; r++)
+        free(refs[r]);
+    free(refs);
+    return 1;
+
+bad:
+    for (uint32_t r = 0; refs && r < nrefs; r++)
+        free(refs[r]);
+    free(refs);
+    for (int k = start; k < npinvs; k++) {
+        free(pinvs[k].assembly);
+        free(pinvs[k].dll);
+        free(pinvs[k].func);
+    }
+    npinvs = start;
+    return 0;
+}
+
+/* every managed assembly of the exe's folder tree (a program that runs managed code) */
+static void scan_managed_pinvokes(void)
+{
+    for (int j = 0; j < ndllfiles; j++) {
+        if (dllfiles[j].dirno != 0 || !dllfiles[j].managed)
+            continue;
+        FILE *f = fopen(dllfiles[j].path, "rb");
+        if (!f)
+            continue;
+        fseek(f, 0, SEEK_END);
+        long sz = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        uint8_t *buf = sz > 0 ? malloc((size_t)sz) : NULL;
+        int ok = buf && fread(buf, 1, (size_t)sz, f) == (size_t)sz && read_pinvokes(buf, (size_t)sz, dllfiles[j].name);
+        if (ok)
+            npinv_asm++;
+        else
+            fprintf(stderr, "anywin: note: %s: damaged .NET metadata; its P/Invokes are not listed\n", dllfiles[j].path);
+        free(buf);
+        fclose(f);
+    }
+}
+
 static void process_module(int i)
 {
     mods[i].processed = 1;
@@ -1645,6 +2008,18 @@ static void print_list(void)
                 printf("%-4s %-28s %s\n", runtime_has(im->sym) ? "ok" : "MISS", im->dll, im->func);
         }
     }
+    /* managed P/Invokes: "pinv STATUS ASSEMBLY DLL FUNC" (the assembly may contain spaces; DLL and FUNC
+     * are the last two words), then a summary comment line */
+    if (npinv_asm) {
+        int nmiss = 0;
+        for (int k = 0; k < npinvs; k++) {
+            const Pinvoke *p = &pinvs[k];
+            nmiss += !p->ok;
+            printf("pinv %-4s %-28s %-28s %s\n", p->ok ? "ok" : "MISS", p->assembly, p->dll, p->func);
+        }
+        printf("# managed P/Invokes: %d (%d not implemented), from %d managed assembl%s\n", npinvs, nmiss, npinv_asm,
+               npinv_asm == 1 ? "y" : "ies");
+    }
 }
 
 static int run(char *const argv[])
@@ -1695,7 +2070,8 @@ static void usage(void)
             "  --keep          keep intermediate files\n"
             "  --count-calls   count calls into each runtime function (profiling); the counts are\n"
             "                  written at exit to $ANYWIN_CALLS_OUT (default /tmp/anywin-calls.<pid>.txt)\n"
-            "  --list          list modules (why included) and imports, and whether the runtime implements them\n"
+            "  --list          list modules (why included), imports and the P/Invokes of managed assemblies, and\n"
+            "                  whether the runtime implements them\n"
             "  --no-dlls       relink only the exe (no DLL discovery, no string scan)\n"
             "  --dll-path DIR  also search DIR for DLLs (repeatable)\n"
             "  --bundle FILE   embed FILE (a path, or a DLL name searched like imports) (repeatable)\n"
@@ -1898,6 +2274,8 @@ int main(int argc, char **argv)
     plan_bases();
 
     if (list) {
+        if (saw_managed)
+            scan_managed_pinvokes();
         print_list();
         return 0;
     }

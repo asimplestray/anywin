@@ -257,35 +257,34 @@ API(psapi, BOOL, GetProcessMemoryInfo, (HANDLE h, void *counters, DWORD cb))
 }
 ALIAS(psapi, GetPerformanceInfo, __aw_kernel32_K32GetPerformanceInfo)
 
-/* The pids in /proc, up to cb/4 of them; the return value is the total count (Windows: the array
- * holds as many as fit, the caller compares). */
+/* The host pids in /proc (GetCurrentProcessId is the host pid), as many as fit. Like Windows,
+ * *needed is the number of bytes stored in the array, not the size of the whole list: a caller that
+ * gets needed == cb retries with a larger array. */
 API(kernel32, BOOL, K32EnumProcesses, (DWORD *pids, DWORD cb, DWORD *needed))
 {
-    if (needed)
-        *needed = 0;
-    if (!pids || cb < sizeof(DWORD)) {
+    if (!pids || !needed) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return FALSE;
     }
-    DWORD max = cb / sizeof(DWORD), n = 0, total = 0;
+    *needed = 0;
+    DWORD max = cb / sizeof(DWORD), n = 0;
     DIR *d = opendir("/proc");
     if (!d) {
         aw_set_last_error(aw_errno_to_win(errno));
         return FALSE;
     }
     struct dirent *e;
-    while ((e = readdir(d))) {
+    while (n < max && (e = readdir(d))) {
         if (e->d_name[0] < '1' || e->d_name[0] > '9')
             continue;
-        DWORD pid = (DWORD)strtoul(e->d_name, NULL, 10);
-        if (!pid)
+        char *end;
+        unsigned long pid = strtoul(e->d_name, &end, 10);
+        if (*end || !pid || pid > 0xffffffffu)
             continue;
-        total++;
-        if (n < max)
-            pids[n++] = pid;
+        pids[n++] = (DWORD)pid;
     }
     closedir(d);
-    if (needed)
-        *needed = total * sizeof(DWORD);
+    *needed = n * (DWORD)sizeof(DWORD);
     return TRUE;
 }
+ALIAS(psapi, EnumProcesses, __aw_kernel32_K32EnumProcesses)

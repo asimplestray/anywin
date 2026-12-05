@@ -77,37 +77,46 @@ API(kernel32, BOOL, GetCPInfo, (UINT cp, CPINFO_L *info))
     return TRUE;
 }
 
-/* CPINFOEXW: the CPINFO fields, the wide default char, the code page and its name */
-API(kernel32, BOOL, GetCPInfoExW, (UINT cp, DWORD flags, void *info))
+/* CPINFOEXW: CPINFO, then the default character as UTF-16, the code page and its display name
+ * ("1252  (ANSI - Latin I)" as Windows writes it; a page without a known name gets its number) */
+typedef struct {
+    UINT MaxCharSize;
+    BYTE DefaultChar[2];
+    BYTE LeadByte[12];
+    WCHAR UnicodeDefaultChar;
+    UINT CodePage;
+    WCHAR CodePageName[260];
+} CPINFOEXW_L;
+_Static_assert(sizeof(CPINFOEXW_L) == 544, "CPINFOEXW");
+
+API(kernel32, BOOL, GetCPInfoExW, (UINT cp, DWORD flags, CPINFOEXW_L *info))
 {
     (void)flags;
-    if (!info || !code_page_known(cp))
+    if (cp == 0 || cp == 3) /* CP_ACP, CP_THREAD_ACP */
+        cp = __aw_kernel32_GetACP();
+    else if (cp == 1) /* CP_OEMCP */
+        cp = __aw_kernel32_GetOEMCP();
+    if (!info || !__aw_kernel32_GetCPInfo(cp, (CPINFO_L *)info))
         return fail(ERR_INVALID_PARAMETER), FALSE;
-    CPINFO_L ci;
-    if (!__aw_kernel32_GetCPInfo(cp, &ci))
-        return FALSE;
-    uint8_t *p = info;
-    memset(p, 0, 24 + MAX_PATH * sizeof(WCHAR));
-    memcpy(p, &ci, sizeof ci); /* CPINFO: 18 bytes (MaxCharSize, DefaultChar[2], LeadByte[12]) */
-    *(WCHAR *)(p + 18) = '?';  /* UnicodeDefaultChar */
-    *(UINT *)(p + 20) = cp;    /* CodePage */
     static const struct { UINT cp; const char *name; } names[] = {
-        {437, "OEM United States"},     {850, "OEM Multilingual Latin I"}, {1252, "Windows-1252"},
-        {932, "ANSI/OEM Japanese (Shift-JIS)"}, {936, "ANSI/OEM Simplified Chinese (GBK)"},
-        {949, "ANSI/OEM Korean"},      {950, "ANSI/OEM Traditional Chinese (Big5)"},
-        {1251, "Windows-1251 (Cyrillic)"}, {1250, "Windows-1250 (Central European)"},
-        {1253, "Windows-1253 (Greek)"}, {1254, "Windows-1254 (Turkish)"}, {1255, "Windows-1255 (Hebrew)"},
-        {1256, "Windows-1256 (Arabic)"}, {1257, "Windows-1257 (Baltic)"}, {1258, "Windows-1258 (Vietnamese)"},
-        {28591, "ISO-8859-1 (Latin-1)"}, {65000, "Unicode (UTF-7)"},     {65001, "Unicode (UTF-8)"},
-    };
-    const char *n = "ANSI/OEM";
-    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
-        if (names[i].cp == cp) {
-            n = names[i].name;
-            break;
-        }
-    if (aw_u2w_buf(n, -1, (WCHAR *)(p + 24), MAX_PATH - 1) < 0)
-        return fail(ERR_INVALID_PARAMETER), FALSE;
+        {437, "OEM - United States"}, {850, "OEM - Multilingual Latin I"}, {932, "ANSI/OEM - Japanese Shift-JIS"},
+        {936, "ANSI/OEM - Simplified Chinese GBK"}, {949, "ANSI/OEM - Korean"},
+        {950, "ANSI/OEM - Traditional Chinese Big5"}, {1200, "Unicode UTF-16 LE"}, {1201, "Unicode UTF-16 BE"},
+        {1250, "ANSI - Central Europe"}, {1251, "ANSI - Cyrillic"}, {1252, "ANSI - Latin I"},
+        {1253, "ANSI - Greek"}, {1254, "ANSI - Turkish"}, {1255, "ANSI - Hebrew"}, {1256, "ANSI - Arabic"},
+        {1257, "ANSI - Baltic"}, {1258, "ANSI/OEM - Viet Nam"}, {20127, "US-ASCII"},
+        {28591, "ISO 8859-1 Latin I"}, {65000, "UTF-7"}, {65001, "UTF-8"}};
+    char text[96];
+    snprintf(text, sizeof text, "%u", cp);
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+        if (names[i].cp == cp)
+            snprintf(text, sizeof text, "%u  (%s)", cp, names[i].name);
+    info->UnicodeDefaultChar = '?';
+    info->CodePage = cp;
+    size_t k = 0;
+    for (; text[k] && k < 259; k++)
+        info->CodePageName[k] = (WCHAR)(unsigned char)text[k];
+    info->CodePageName[k] = 0;
     return TRUE;
 }
 

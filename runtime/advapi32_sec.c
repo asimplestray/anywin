@@ -435,98 +435,107 @@ API(advapi32, void, BuildTrusteeWithSidA, (TRUSTEE_L *t, void *sid))
     __aw_advapi32_BuildTrusteeWithSidW(t, sid);
 }
 
-/* The one SID this runtime hands out is the effective user's: it maps to the Unix account. Every
- * other SID is not mapped, as Windows reports for a SID with no account. */
+/* The one SID this runtime hands out is the effective user's: it maps to the Unix account, in the
+ * computer's domain (the NetBIOS computer name, as for a local Windows account). Every other SID is
+ * not mapped, as Windows reports for a SID with no account. */
+BOOL WINAPI __aw_kernel32_GetComputerNameW(WCHAR *buf, DWORD *size);
+
+static int sid_is_user(const void *sid)
+{
+    const SID_L *u = effective_user_sid();
+    return sid && sid_length(sid) == sid_length(u) && memcmp(sid, u, sid_length(u)) == 0;
+}
+
+/* the account and domain names, as malloc'd UTF-16 strings */
+static int account_names(WCHAR **acct, WCHAR **domain)
+{
+    aw_passwd pw;
+    const char *name = aw_getpwuid(getuid(), &pw) == 0 ? pw.name : getenv("USER");
+    if (!name)
+        name = getenv("LOGNAME");
+    *acct = aw_u2w(name ? name : "", -1);
+    WCHAR host[64];
+    DWORD n = 64;
+    if (!__aw_kernel32_GetComputerNameW(host, &n))
+        aw_u2w_buf("WORKGROUP", -1, host, 63);
+    size_t hl = (aw_wcslen(host) + 1) * sizeof(WCHAR);
+    *domain = malloc(hl);
+    if (*domain)
+        memcpy(*domain, host, hl);
+    if (!*acct || !*domain) {
+        free(*acct);
+        free(*domain);
+        return 0;
+    }
+    return 1;
+}
+
+/* one string result: on success *cch is the length without the terminator; when the buffer is
+ * missing or too small, *cch is the size needed with it and the caller fails */
+static int put_name_w(const WCHAR *s, WCHAR *buf, DWORD *cch)
+{
+    DWORD n = (DWORD)aw_wcslen(s);
+    if (!buf || *cch <= n) {
+        *cch = n + 1;
+        return 0;
+    }
+    memcpy(buf, s, (n + 1) * sizeof(WCHAR));
+    *cch = n;
+    return 1;
+}
+
+static int put_name_a(const WCHAR *s, char *buf, DWORD *cch)
+{
+    char *u = aw_w2u(s, -1);
+    if (!u)
+        return 0;
+    DWORD n = (DWORD)strlen(u);
+    int ok = buf && *cch > n;
+    if (ok) {
+        memcpy(buf, u, n + 1);
+        *cch = n;
+    } else {
+        *cch = n + 1;
+    }
+    free(u);
+    return ok;
+}
+
+static BOOL lookup_account_sid(const void *sid, void *name, DWORD *cch_name, void *domain, DWORD *cch_domain,
+                               DWORD *use, int wide)
+{
+    if (!sid_is_user(sid)) {
+        aw_set_last_error(1332); /* ERROR_NONE_MAPPED */
+        return FALSE;
+    }
+    if (!cch_name || !cch_domain)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    WCHAR *acct, *dom;
+    if (!account_names(&acct, &dom))
+        return fail(8), FALSE; /* ERROR_NOT_ENOUGH_MEMORY */
+    int ok_n = wide ? put_name_w(acct, name, cch_name) : put_name_a(acct, name, cch_name);
+    int ok_d = wide ? put_name_w(dom, domain, cch_domain) : put_name_a(dom, domain, cch_domain);
+    free(acct);
+    free(dom);
+    if (use)
+        *use = 1; /* SidTypeUser */
+    if (!ok_n || !ok_d)
+        return fail(ERR_INSUFFICIENT_BUFFER), FALSE;
+    return TRUE;
+}
+
 API(advapi32, BOOL, LookupAccountSidW, (const WCHAR *system, const void *sid, WCHAR *name, DWORD *cch_name,
                                         WCHAR *domain, DWORD *cch_domain, DWORD *use))
 {
     (void)system;
-    const SID_L *u = effective_user_sid();
-    if (!sid || sid_length(sid) != sid_length(u) || memcmp(sid, u, sid_length(u)) != 0) {
-        aw_set_last_error(1332); /* ERROR_NONE_MAPPED */
-        return FALSE;
-    }
-    aw_passwd pw;
-    const char *acct = aw_getpwuid(getuid(), &pw) == 0 ? pw.name : getenv("USER");
-    if (!acct)
-        acct = "";
-    char host[64];
-    host[0] = 0;
-    gethostname(host, sizeof host - 1);
-    if (!host[0])
-        snprintf(host, sizeof host, "WORKGROUP");
-    /* each string result: *cch set to the length without the terminator, 0 stored when the buffer
-     * is missing, ERROR_INSUFFICIENT_BUFFER when it is too small */
-    DWORD nl = (DWORD)strlen(acct), dl = (DWORD)strlen(host);
-    BOOL ok = TRUE;
-    if (cch_name) {
-        if (name && *cch_name > nl) {
-            aw_u2w_buf(acct, -1, name, (int)*cch_name - 1);
-            *cch_name = nl;
-        } else {
-            *cch_name = nl + 1;
-            ok = FALSE;
-        }
-    }
-    if (cch_domain) {
-        if (domain && *cch_domain > dl) {
-            aw_u2w_buf(host, -1, domain, (int)*cch_domain - 1);
-            *cch_domain = dl;
-        } else {
-            *cch_domain = dl + 1;
-            ok = FALSE;
-        }
-    }
-    if (use)
-        *use = 1; /* SidTypeUser */
-    if (!ok)
-        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
-    return ok;
+    return lookup_account_sid(sid, name, cch_name, domain, cch_domain, use, 1);
 }
 
 API(advapi32, BOOL, LookupAccountSidA, (const char *system, const void *sid, char *name, DWORD *cch_name,
                                         char *domain, DWORD *cch_domain, DWORD *use))
 {
     (void)system;
-    const SID_L *u = effective_user_sid();
-    if (!sid || sid_length(sid) != sid_length(u) || memcmp(sid, u, sid_length(u)) != 0) {
-        aw_set_last_error(1332);
-        return FALSE;
-    }
-    aw_passwd pw;
-    const char *acct = aw_getpwuid(getuid(), &pw) == 0 ? pw.name : getenv("USER");
-    if (!acct)
-        acct = "";
-    char host[64];
-    host[0] = 0;
-    gethostname(host, sizeof host - 1);
-    if (!host[0])
-        snprintf(host, sizeof host, "WORKGROUP");
-    DWORD nl = (DWORD)strlen(acct), dl = (DWORD)strlen(host);
-    BOOL ok = TRUE;
-    if (cch_name) {
-        if (name && *cch_name > nl) {
-            memcpy(name, acct, nl + 1);
-            *cch_name = nl;
-        } else {
-            *cch_name = nl + 1;
-            ok = FALSE;
-        }
-    }
-    if (cch_domain) {
-        if (domain && *cch_domain > dl) {
-            memcpy(domain, host, dl + 1);
-            *cch_domain = dl;
-        } else {
-            *cch_domain = dl + 1;
-            ok = FALSE;
-        }
-    }
-    if (use)
-        *use = 1;
-    if (!ok)
-        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
-    return ok;
+    return lookup_account_sid(sid, name, cch_name, domain, cch_domain, use, 0);
 }
 
 /* Tokens are pseudo handles (OpenProcessToken); duplicating one makes another like it. There is no
@@ -535,12 +544,12 @@ API(advapi32, BOOL, LookupAccountSidA, (const char *system, const void *sid, cha
 API(advapi32, BOOL, DuplicateToken, (HANDLE token, int level, HANDLE *out))
 {
     (void)level;
-    if (!aw_handle_object(token) || !out) {
-        aw_set_last_error(token ? ERR_INVALID_PARAMETER : ERR_INVALID_HANDLE);
-        return FALSE;
-    }
+    if (!aw_handle_object(token))
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (!out)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
     aw_object *o = aw_object_new(H_FILE);
-    HANDLE h = aw_handle_alloc(H_FILE, o);
+    HANDLE h = o ? aw_handle_alloc(H_FILE, o) : NULL;
     if (!h) {
         free(o);
         aw_set_last_error(8);
@@ -579,15 +588,48 @@ API(advapi32, DWORD, SetNamedSecurityInfoW, (const WCHAR *name, int object_type,
     return __aw_advapi32_SetSecurityInfo((HANDLE)(intptr_t)-1, object_type, info, owner, group, dacl, sacl);
 }
 
-/* The rights of the effective user on the ACL's own object: full access, which is what the DACL
- * GetSecurityInfo builds grants. */
+/* The rights an ACL gives a trustee: the ACEs for its SID or for Everyone, in order, an access-denied
+ * ACE taking away what no earlier ACE granted (inherit-only ACEs do not apply to the object). A
+ * trustee given by name is the effective user, the only account there is. A NULL ACL grants all. */
+#define INHERIT_ONLY_ACE 0x08
+static const BYTE world_sid[12] = {SID_REVISION, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0}; /* S-1-1-0 */
+
 API(advapi32, DWORD, GetEffectiveRightsFromAclW, (const void *acl, const TRUSTEE_L *trustee, DWORD *mask))
 {
-    (void)acl;
-    (void)trustee;
-    if (!mask)
+    if (!trustee || !mask || trustee->multiple)
         return ERR_INVALID_PARAMETER;
-    *mask = GENERIC_ALL | FILE_ALL_ACCESS;
+    if (!acl) {
+        *mask = 0x001FFFFFu; /* STANDARD_RIGHTS_ALL | SPECIFIC_RIGHTS_ALL */
+        return ERROR_SUCCESS;
+    }
+    const void *who = trustee->form == TRUSTEE_IS_SID ? trustee->name : effective_user_sid();
+    if (!who)
+        return ERR_INVALID_PARAMETER;
+    const BYTE *a = acl;
+    WORD size = *(const WORD *)(a + 2), count = *(const WORD *)(a + 4);
+    DWORD allowed = 0, denied = 0, off = 8;
+    for (WORD i = 0; i < count && off + 8 <= size; i++) {
+        BYTE type = a[off], flags = a[off + 1];
+        WORD len = *(const WORD *)(a + off + 2);
+        if (len < 8 || off + len > size)
+            return 1336; /* ERROR_INVALID_ACL */
+        DWORD m = *(const DWORD *)(a + off + 4);
+        const SID_L *sid = (const SID_L *)(a + off + 8);
+        if ((type == ACCESS_ALLOWED_ACE_TYPE || type == ACCESS_DENIED_ACE_TYPE) && !(flags & INHERIT_ONLY_ACE) &&
+            len >= 8 + 8 && len >= 8 + sid_length(sid)) {
+            DWORD sl = sid_length(sid);
+            int match = (sl == sid_length(who) && !memcmp(sid, who, sl)) ||
+                        (sl == sizeof world_sid && !memcmp(sid, world_sid, sl));
+            if (match) {
+                if (type == ACCESS_ALLOWED_ACE_TYPE)
+                    allowed |= m & ~denied;
+                else
+                    denied |= m & ~allowed;
+            }
+        }
+        off += len;
+    }
+    *mask = allowed;
     return ERROR_SUCCESS;
 }
 

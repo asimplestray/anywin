@@ -80,6 +80,36 @@ static pthread_mutex_t handle_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t wait_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wait_cond = PTHREAD_COND_INITIALIZER;
 
+/* A thread is not suspended while it holds one of the runtime's locks. On Windows a thread that
+ * SuspendThread stops inside a wait is in the kernel and holds nothing the suspender needs; here
+ * waits, events and handles share user-space locks, so a thread parked with one held would stop
+ * every thread that waits or signals, the suspender (a garbage collector) and its ResumeThread
+ * included. rt_lock counts the locks the thread holds or is acquiring (counted before the acquire,
+ * so a signal that lands between the acquire and the count cannot slip through); the suspend
+ * handler, finding the count above 0, only records the request, and rt_unlock re-raises it once the
+ * last lock is released. SuspendThread waits for the thread to acknowledge, so it returns once the
+ * thread is stopped outside the locks. */
+static __thread int rt_locks;
+static __thread volatile sig_atomic_t rt_suspend_deferred;
+static void susp_reraise(void);
+
+static void rt_lock(pthread_mutex_t *m)
+{
+    rt_locks++;
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    pthread_mutex_lock(m);
+}
+
+static void rt_unlock(pthread_mutex_t *m)
+{
+    pthread_mutex_unlock(m);
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    if (--rt_locks == 0 && rt_suspend_deferred) {
+        rt_suspend_deferred = 0;
+        susp_reraise();
+    }
+}
+
 HANDLE aw_handle_alloc(int type, void *obj)
 {
     aw_object *o = obj;
@@ -89,14 +119,14 @@ HANDLE aw_handle_alloc(int type, void *obj)
     }
     o->type = type;
     o->refs = 1;
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     for (int i = 1; i < MAX_HANDLES; i++)
         if (!handles[i]) {
             handles[i] = o;
-            pthread_mutex_unlock(&handle_lock);
+            rt_unlock(&handle_lock);
             return (HANDLE)(uintptr_t)(i * 4);
         }
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     return NULL;
 }
 
@@ -145,10 +175,10 @@ int *aw_obj_inherit(aw_object *o) { return &o->inherit; }
 
 void aw_obj_signal(aw_object *o)
 {
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->signaled = 1;
     wake_obj(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
 }
 int aw_obj_is_signaled(aw_object *o)
 {
@@ -156,9 +186,9 @@ int aw_obj_is_signaled(aw_object *o)
 }
 void aw_obj_reset(aw_object *o) /* k32_timer.c: back to the non-signaled state */
 {
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->signaled = 0;
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
 }
 void aw_obj_set_manual_reset(aw_object *o, int manual) { o->manual_reset = manual; }
 
@@ -171,16 +201,16 @@ API(kernel32, BOOL, CloseHandle, (HANDLE h))
     uintptr_t v = (uintptr_t)h;
     if ((intptr_t)h == -1 || (intptr_t)h == -2)
         return TRUE;
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     aw_object *o = (v & 3 || v / 4 >= MAX_HANDLES) ? NULL : handles[v / 4];
     if (!o) {
-        pthread_mutex_unlock(&handle_lock);
+        rt_unlock(&handle_lock);
         aw_set_last_error(6);
         return FALSE;
     }
     handles[v / 4] = NULL;
     int last = --o->refs == 0;
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     if (last) {
         if (o->type == H_FILE || o->type == H_FIND || o->type == H_MAPPING)
             aw_file_close(o);
@@ -224,18 +254,18 @@ API(kernel32, BOOL, DuplicateHandle,
         aw_set_last_error(6);
         return FALSE;
     }
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     o->refs++;
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     HANDLE h = NULL;
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     for (int i = 1; i < MAX_HANDLES; i++)
         if (!handles[i]) {
             handles[i] = o;
             h = (HANDLE)(uintptr_t)(i * 4);
             break;
         }
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     if (dst)
         *dst = h;
     if (options & 1) /* DUPLICATE_CLOSE_SOURCE */
@@ -536,9 +566,9 @@ static void prio_apply_all_locked(void)
 DWORD aw_priority_class(void)
 {
     pthread_once(&prio_once, prio_init);
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     DWORD c = prio_class;
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return c;
 }
 
@@ -549,16 +579,16 @@ DWORD aw_set_priority_class(DWORD cls)
     pthread_once(&prio_once, prio_init);
     if (cls == AW_PROCESS_MODE_BACKGROUND_BEGIN || cls == AW_PROCESS_MODE_BACKGROUND_END) {
         int begin = cls == AW_PROCESS_MODE_BACKGROUND_BEGIN;
-        pthread_mutex_lock(&wait_lock);
+        rt_lock(&wait_lock);
         if (prio_bg == begin) {
-            pthread_mutex_unlock(&wait_lock);
+            rt_unlock(&wait_lock);
             return begin ? 402 /* ERROR_PROCESS_MODE_ALREADY_BACKGROUND */
                          : 403 /* ERROR_PROCESS_MODE_NOT_BACKGROUND */;
         }
         prio_bg = begin;
         prio_active = 1;
         prio_apply_all_locked();
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         return 0;
     }
     int nice = aw_priority_class_nice(cls);
@@ -568,13 +598,13 @@ DWORD aw_set_priority_class(DWORD cls)
         cls = AW_HIGH_PRIORITY_CLASS;
         nice = aw_priority_class_nice(cls);
     }
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     prio_class = cls;
     prio_class_set = 1;
     prio_class_nice = nice;
     prio_active = 1;
     prio_apply_all_locked();
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return 0;
 }
 
@@ -600,11 +630,11 @@ int aw_child_nice(DWORD flags, DWORD *cls)
             c = AW_HIGH_PRIORITY_CLASS;
         nice = aw_priority_class_nice(c);
     } else {
-        pthread_mutex_lock(&wait_lock);
+        rt_lock(&wait_lock);
         int active = prio_active, set = prio_class_set;
         DWORD pc = prio_class;
         int cn = prio_class_nice;
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         if (!active)
             return INT_MIN; /* no thread moved from where the process started */
         if (set && pc != AW_IDLE_PRIORITY_CLASS && pc != AW_BELOW_NORMAL_PRIORITY_CLASS) {
@@ -650,7 +680,7 @@ static void *thread_start(void *p)
     aw_teb_create((uint8_t *)stackaddr + stacksize, stacksize);
     aw_stack_enter(o->wstack, 1);
     self_thread = o;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->tid = aw_current_tid();
     thread_register(o);
     if (prio_active)
@@ -658,7 +688,7 @@ static void *thread_start(void *p)
     while (o->suspended)
         pthread_cond_wait(&wait_cond, &wait_lock);
     o->running = 1;
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     aw_stack_run(o->wstack, thread_run, o);
     return NULL;
 }
@@ -693,9 +723,9 @@ HANDLE aw_create_thread(THREADPROC proc, void *arg, size_t stack, DWORD flags, D
     /* wait for tid */
     if (tid) {
         for (int i = 0; i < 100000; i++) {
-            pthread_mutex_lock(&wait_lock);
+            rt_lock(&wait_lock);
             DWORD t = o->tid;
-            pthread_mutex_unlock(&wait_lock);
+            rt_unlock(&wait_lock);
             if (t) {
                 *tid = t;
                 break;
@@ -718,12 +748,12 @@ API(kernel32, void, ExitThread, (DWORD code))
     aw_thread_detach();
     aw_object *o = self_thread;
     if (o) {
-        pthread_mutex_lock(&wait_lock);
+        rt_lock(&wait_lock);
         o->exit_code = code;
         o->finished = 1;
         thread_unregister(o);
         wake_obj(o);
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
     }
     aw_stack_exit_thread(); /* k32_stack.c: never unwinds the program's frames */
 }
@@ -763,6 +793,11 @@ static void suspend_handler(int sig, siginfo_t *si, void *uc)
     (void)si;
     int saved_errno = errno;
     aw_object *o = self_thread;
+    if (rt_locks > 0) { /* inside a runtime lock: parks when the lock is released (rt_unlock) */
+        rt_suspend_deferred = 1;
+        errno = saved_errno;
+        return;
+    }
     if (o && o->susp_ctx && __atomic_load_n(&o->suspended, __ATOMIC_ACQUIRE) > 0) {
         o->susp_live = aw_ctx_capture(uc, o->susp_ctx);
         o->susp_dirty = 0;
@@ -785,12 +820,18 @@ static void suspend_handler(int sig, siginfo_t *si, void *uc)
     errno = saved_errno;
 }
 
+/* a suspend request deferred by rt_lock: delivered to the thread itself now that it holds no lock */
+static void susp_reraise(void) { syscall(SYS_tgkill, (pid_t)getpid(), (pid_t)aw_current_tid(), SUSPEND_SIG); }
+
 static void susp_init(void)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = suspend_handler;
-    sa.sa_flags = SA_SIGINFO | SA_RESTART;
+    /* on the signal stack: a Windows-style thread stack is committed as it grows (a guard page the
+     * fault handler moves), and the kernel cannot push a signal frame into the reserved pages below
+     * it; a suspend request that lands near the committed end would be a forced SIGSEGV instead */
+    sa.sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
     sigaction(SUSPEND_SIG, &sa, NULL);
 }
@@ -802,7 +843,7 @@ API(kernel32, DWORD, ResumeThread, (HANDLE h))
         aw_set_last_error(6); /* ERROR_INVALID_HANDLE */
         return (DWORD)-1;
     }
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     int prev = o->suspended;
     if (prev > 0) {
         __atomic_store_n(&o->suspended, prev - 1, __ATOMIC_RELEASE);
@@ -810,7 +851,7 @@ API(kernel32, DWORD, ResumeThread, (HANDLE h))
         if (prev == 1)
             signal_all(); /* a thread created suspended starts */
     }
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return (DWORD)prev;
 }
 
@@ -826,10 +867,10 @@ API(kernel32, DWORD, SuspendThread, (HANDLE h))
     pthread_mutex_lock(&susp_lock);
     if (!o->susp_ctx)
         o->susp_ctx = calloc(1, aw_ctx_size());
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     int prev = o->suspended;
     if (prev >= MAXIMUM_SUSPEND_COUNT || !o->susp_ctx) {
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         pthread_mutex_unlock(&susp_lock);
         aw_set_last_error(prev >= MAXIMUM_SUSPEND_COUNT ? 156 /* ERROR_SIGNAL_REFUSED */ : 8);
         return (DWORD)-1;
@@ -838,7 +879,7 @@ API(kernel32, DWORD, SuspendThread, (HANDLE h))
     int req = park ? __atomic_add_fetch(&o->susp_req, 1, __ATOMIC_ACQ_REL) : 0;
     __atomic_store_n(&o->suspended, prev + 1, __ATOMIC_RELEASE);
     susp_changed(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     if (park && self) {
         pthread_mutex_unlock(&susp_lock); /* parks in the handler until another thread resumes it */
         syscall(SYS_tgkill, (pid_t)getpid(), (pid_t)o->tid, SUSPEND_SIG);
@@ -846,10 +887,10 @@ API(kernel32, DWORD, SuspendThread, (HANDLE h))
     }
     if (park) {
         if (syscall(SYS_tgkill, (pid_t)getpid(), (pid_t)o->tid, SUSPEND_SIG) != 0) {
-            pthread_mutex_lock(&wait_lock); /* the thread is gone */
+            rt_lock(&wait_lock); /* the thread is gone */
             __atomic_store_n(&o->suspended, o->suspended - 1, __ATOMIC_RELEASE);
             susp_changed(o);
-            pthread_mutex_unlock(&wait_lock);
+            rt_unlock(&wait_lock);
             pthread_mutex_unlock(&susp_lock);
             aw_set_last_error(5); /* ERROR_ACCESS_DENIED: terminated thread */
             return (DWORD)-1;
@@ -881,11 +922,11 @@ API(kernel32, BOOL, GetThreadContext, (HANDLE h, void *ctx))
         aw_ctx_self(ctx);
         return TRUE;
     }
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     int ok = o->suspended > 0 && __atomic_load_n(&o->susp_parked, __ATOMIC_ACQUIRE) && o->susp_ctx;
     if (ok)
         aw_ctx_get(ctx, o->susp_ctx);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     if (!ok)
         aw_set_last_error(31); /* ERROR_GEN_FAILURE */
     return ok;
@@ -899,14 +940,14 @@ API(kernel32, BOOL, SetThreadContext, (HANDLE h, const void *ctx))
         aw_set_last_error(o ? 998 : 6);
         return FALSE;
     }
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     int ok = o->tid != aw_current_tid() && o->suspended > 0 &&
              __atomic_load_n(&o->susp_parked, __ATOMIC_ACQUIRE) && o->susp_ctx && o->susp_live;
     if (ok) {
         aw_ctx_set(o->susp_ctx, ctx);
         o->susp_dirty = 1;
     }
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     if (!ok)
         aw_set_last_error(31);
     return ok;
@@ -920,9 +961,9 @@ API(kernel32, BOOL, GetExitCodeThread, (HANDLE h, DWORD *code))
             *code = 259;
         return h == (HANDLE)-2;
     }
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     *code = o->finished ? o->exit_code : 259; /* STILL_ACTIVE */
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 
@@ -932,11 +973,11 @@ API(kernel32, BOOL, TerminateThread, (HANDLE h, DWORD code))
     if (!o)
         return FALSE;
     pthread_cancel(o->thread);
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->exit_code = code;
     o->finished = 1;
     wake_obj(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 
@@ -995,9 +1036,9 @@ API(kernel32, BOOL, SetThreadPriority, (HANDLE h, int p))
             return FALSE;
         }
         pthread_once(&prio_once, prio_init);
-        pthread_mutex_lock(&wait_lock);
+        rt_lock(&wait_lock);
         if (o->bg == begin) {
-            pthread_mutex_unlock(&wait_lock);
+            rt_unlock(&wait_lock);
             aw_set_last_error(begin ? 400 /* ERROR_THREAD_MODE_ALREADY_BACKGROUND */
                                     : 401 /* ERROR_THREAD_MODE_NOT_BACKGROUND */);
             return FALSE;
@@ -1006,7 +1047,7 @@ API(kernel32, BOOL, SetThreadPriority, (HANDLE h, int p))
         prio_active = 1;
         prio_track_locked(o);
         prio_apply_locked(o);
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         return TRUE;
     }
     if (p < -15 || p > 15) {
@@ -1016,12 +1057,12 @@ API(kernel32, BOOL, SetThreadPriority, (HANDLE h, int p))
     if (!o)
         return aw_process_set_thread_priority(h, p);
     pthread_once(&prio_once, prio_init);
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     __atomic_store_n(&o->priority, p, __ATOMIC_RELAXED);
     prio_active = 1;
     prio_track_locked(o);
     prio_apply_locked(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 
@@ -1066,6 +1107,24 @@ API(kernel32, BOOL, GetThreadPriorityBoost, (HANDLE h, BOOL *disabled))
     return TRUE;
 }
 
+/* Whether the thread has I/O requests outstanding. Every request here either completes before its
+ * call returns or is serviced by the runtime independently of the thread that issued it (its
+ * completion goes to an event, a port or the thread's APC queue), so a thread never holds I/O that
+ * its exit would cancel: FALSE. .NET's thread pool asks before a worker thread retires. */
+API(kernel32, BOOL, GetThreadIOPendingFlag, (HANDLE h, BOOL *pending))
+{
+    if (!thread_of(h)) {
+        aw_set_last_error(6);
+        return FALSE;
+    }
+    if (!pending) {
+        aw_set_last_error(998); /* ERROR_NOACCESS */
+        return FALSE;
+    }
+    *pending = FALSE;
+    return TRUE;
+}
+
 /* The ideal processor is a scheduling hint that Windows may ignore, so it is remembered and not
  * enforced with an affinity mask (that would pin the thread, which Windows does not do).
  * MAXIMUM_PROCESSOR (0xFF) queries without changing. Returns the previous value or -1. */
@@ -1094,19 +1153,19 @@ API(kernel32, HANDLE, OpenThread, (DWORD access, BOOL inherit, DWORD tid))
 {
     (void)access;
     aw_object *found = NULL;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     for (aw_object *o = thread_registry; o; o = o->next_thread)
         if (o->tid == tid && !o->finished) {
             found = o;
             break;
         }
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     if (!found || !tid) {
         aw_set_last_error(87);
         return NULL;
     }
     HANDLE h = NULL;
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     for (int i = 1; i < MAX_HANDLES; i++)
         if (!handles[i]) {
             handles[i] = found;
@@ -1114,7 +1173,7 @@ API(kernel32, HANDLE, OpenThread, (DWORD access, BOOL inherit, DWORD tid))
             h = (HANDLE)(uintptr_t)(i * 4);
             break;
         }
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     if (!h) {
         aw_set_last_error(8);
         return NULL;
@@ -1172,24 +1231,24 @@ static HANDLE find_named(int type, const char *name)
 {
     if (!name)
         return NULL;
-    pthread_mutex_lock(&handle_lock);
+    rt_lock(&handle_lock);
     for (int i = 1; i < MAX_HANDLES; i++)
         if (handles[i] && handles[i]->type == type && handles[i]->name && !strcmp(handles[i]->name, name)) {
             handles[i]->refs++;
             aw_object *o = handles[i];
-            pthread_mutex_unlock(&handle_lock);
+            rt_unlock(&handle_lock);
             HANDLE h = NULL;
-            pthread_mutex_lock(&handle_lock);
+            rt_lock(&handle_lock);
             for (int j = 1; j < MAX_HANDLES; j++)
                 if (!handles[j]) {
                     handles[j] = o;
                     h = (HANDLE)(uintptr_t)(j * 4);
                     break;
                 }
-            pthread_mutex_unlock(&handle_lock);
+            rt_unlock(&handle_lock);
             return h;
         }
-    pthread_mutex_unlock(&handle_lock);
+    rt_unlock(&handle_lock);
     return NULL;
 }
 
@@ -1262,10 +1321,10 @@ API(kernel32, BOOL, SetEvent, (HANDLE h))
     aw_object *o = aw_handle_get(h, H_EVENT);
     if (!o)
         return FALSE;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->signaled = 1;
     wake_obj(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 API(kernel32, BOOL, ResetEvent, (HANDLE h))
@@ -1273,9 +1332,9 @@ API(kernel32, BOOL, ResetEvent, (HANDLE h))
     aw_object *o = aw_handle_get(h, H_EVENT);
     if (!o)
         return FALSE;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     o->signaled = 0;
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 API(kernel32, BOOL, PulseEvent, (HANDLE h))
@@ -1336,9 +1395,9 @@ API(kernel32, BOOL, ReleaseMutex, (HANDLE h))
     aw_object *o = aw_handle_get(h, H_MUTEX);
     if (!o)
         return FALSE;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     if (o->owner != aw_current_tid()) {
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         aw_set_last_error(288);
         return FALSE;
     }
@@ -1346,7 +1405,7 @@ API(kernel32, BOOL, ReleaseMutex, (HANDLE h))
         o->owner = 0;
         wake_obj(o);
     }
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 
@@ -1380,13 +1439,22 @@ API(kernel32, HANDLE, CreateSemaphoreExW,
 {
     return __aw_kernel32_CreateSemaphoreW(sa, initial, max, name);
 }
+static HANDLE open_sem(const char *name)
+{
+    if (!name) {
+        aw_set_last_error(87);
+        return NULL;
+    }
+    HANDLE h = find_named(H_SEM, name);
+    aw_set_last_error(h ? 0 : 2); /* ERROR_FILE_NOT_FOUND for a missing named semaphore */
+    return h;
+}
+API(kernel32, HANDLE, OpenSemaphoreA, (DWORD access, BOOL inherit, const char *name)) { return open_sem(name); }
 API(kernel32, HANDLE, OpenSemaphoreW, (DWORD access, BOOL inherit, const WCHAR *name))
 {
-    char *n = aw_w2u(name, -1);
-    HANDLE h = find_named(H_SEM, n);
+    char *n = name ? aw_w2u(name, -1) : NULL;
+    HANDLE h = open_sem(n);
     free(n);
-    if (!h)
-        aw_set_last_error(2);
     return h;
 }
 API(kernel32, BOOL, ReleaseSemaphore, (HANDLE h, LONG n, LONG *prev))
@@ -1394,17 +1462,17 @@ API(kernel32, BOOL, ReleaseSemaphore, (HANDLE h, LONG n, LONG *prev))
     aw_object *o = aw_handle_get(h, H_SEM);
     if (!o)
         return FALSE;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     if (prev)
         *prev = o->count;
     if (o->count + n > o->maxcount) {
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         aw_set_last_error(298);
         return FALSE;
     }
     o->count += n;
     wake_obj(o);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return TRUE;
 }
 
@@ -1482,20 +1550,20 @@ int aw_apc_queue(DWORD tid, void(WINAPI *fn)(ULONG_PTR), ULONG_PTR arg)
     a->tid = tid;
     a->fn = fn;
     a->arg = arg;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     *apc_tail = a;
     apc_tail = &a->next;
     signal_all(); /* an alertable waiter re-checks its queue */
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return 1;
 }
 
 /* non-zero when an APC is queued for thread `tid` */
 int aw_apc_pending(DWORD tid)
 {
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     int r = apc_pending_locked(tid);
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return r;
 }
 
@@ -1503,7 +1571,7 @@ int aw_apc_pending(DWORD tid)
 int aw_apc_run(DWORD tid)
 {
     struct apc *mine = NULL, **mt = &mine;
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     for (struct apc **pp = &apc_head; *pp;) {
         struct apc *a = *pp;
         if (a->tid == tid) {
@@ -1517,7 +1585,7 @@ int aw_apc_run(DWORD tid)
     apc_tail = &apc_head;
     while (*apc_tail)
         apc_tail = &(*apc_tail)->next;
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     int n = 0;
     while (mine) {
         struct apc *a = mine;
@@ -1578,7 +1646,7 @@ static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alerta
     struct wnode nodes[64];
     int registered = 0;
     DWORD ret = 258; /* WAIT_TIMEOUT */
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     for (;;) {
         if (alertable && apc_pending_locked(self)) {
             ret = 192; /* WAIT_IO_COMPLETION */
@@ -1634,10 +1702,10 @@ static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alerta
             registered = 1;
         }
         me.wake = 0;
-        pthread_mutex_unlock(&wait_lock);
+        rt_unlock(&wait_lock);
         struct timespec ts = {(time_t)(rel / 1000000000), (long)(rel % 1000000000)};
         futex_wait(&me.wake, 0, rel >= 0 ? &ts : NULL);
-        pthread_mutex_lock(&wait_lock);
+        rt_lock(&wait_lock);
     }
     if (registered) {
         for (DWORD i = 0; i < n; i++) {
@@ -1656,18 +1724,18 @@ static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alerta
         if (me.next)
             me.next->prev = me.prev;
     }
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
     return ret;
 }
 
 void aw_wait_signal(void)
 {
-    pthread_mutex_lock(&wait_lock);
+    rt_lock(&wait_lock);
     signal_all();
-    pthread_mutex_unlock(&wait_lock);
+    rt_unlock(&wait_lock);
 }
-void aw_wait_lock(void) { pthread_mutex_lock(&wait_lock); }
-void aw_wait_unlock(void) { signal_all(); pthread_mutex_unlock(&wait_lock); }
+void aw_wait_lock(void) { rt_lock(&wait_lock); }
+void aw_wait_unlock(void) { signal_all(); rt_unlock(&wait_lock); }
 void aw_obj_set_finished(aw_object *o, DWORD code)
 {
     o->finished = 1;

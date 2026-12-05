@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T20:48:28Z",
+ "generated": "2026-12-05T21:16:11Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,33 +10,33 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2241,
+  "implemented": 2255,
   "total": 18319,
-  "pct": 12.23
+  "pct": 12.31
  },
  "started_modules": {
-  "implemented": 2241,
+  "implemented": 2255,
   "total": 9082,
-  "pct": 24.68
+  "pct": 24.83
  },
  "runtime": {
-  "exports": 3961,
+  "exports": 3984,
   "modules": 50,
-  "matched": 2241,
-  "outside_inventory": 1720
+  "matched": 2255,
+  "outside_inventory": 1729
  },
  "sample_imports": {
-  "covered": 2334,
-  "total": 2334,
+  "covered": 2389,
+  "total": 2389,
   "pct": 100.0
  },
- "sample_programs": 154,
+ "sample_programs": 160,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 631,
-   "pct": 39.81,
+   "implemented": 638,
+   "pct": 40.25,
    "started": true
   },
   {
@@ -96,6 +96,20 @@
    "started": true
   },
   {
+   "module": "ole32",
+   "apis": 319,
+   "implemented": 28,
+   "pct": 8.78,
+   "started": true
+  },
+  {
+   "module": "oleaut32",
+   "apis": 405,
+   "implemented": 26,
+   "pct": 6.42,
+   "started": true
+  },
+  {
    "module": "secur32",
    "apis": 89,
    "implemented": 26,
@@ -107,20 +121,6 @@
    "apis": 59,
    "implemented": 25,
    "pct": 42.37,
-   "started": true
-  },
-  {
-   "module": "oleaut32",
-   "apis": 405,
-   "implemented": 24,
-   "pct": 5.93,
-   "started": true
-  },
-  {
-   "module": "ole32",
-   "apis": 319,
-   "implemented": 24,
-   "pct": 7.52,
    "started": true
   },
   {
@@ -173,6 +173,13 @@
    "started": true
   },
   {
+   "module": "psapi",
+   "apis": 27,
+   "implemented": 10,
+   "pct": 37.04,
+   "started": true
+  },
+  {
    "module": "version",
    "apis": 14,
    "implemented": 10,
@@ -191,13 +198,6 @@
    "apis": 115,
    "implemented": 9,
    "pct": 7.83,
-   "started": true
-  },
-  {
-   "module": "psapi",
-   "apis": 27,
-   "implemented": 9,
-   "pct": 33.33,
    "started": true
   },
   {
@@ -2344,8 +2344,8 @@
   },
   {
    "program": "build/core_console_io_probe.exe",
-   "imports": 58,
-   "covered": 58,
+   "imports": 60,
+   "covered": 60,
    "pct": 100.0
   },
   {
@@ -2733,6 +2733,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_suspend_waits_x86_64/probe.exe",
+   "imports": 55,
+   "covered": 55,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_sys_extras_x86_64/probe.exe",
+   "imports": 72,
+   "covered": 72,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_thread_context_x86_64/probe.exe",
    "imports": 56,
    "covered": 56,
@@ -2748,6 +2760,12 @@
    "program": "build/k32_threadpool_probe.exe",
    "imports": 56,
    "covered": 56,
+   "pct": 100.0
+  },
+  {
+   "program": "build/managed_pinvoke/host.exe",
+   "imports": 45,
+   "covered": 45,
    "pct": 100.0
   },
   {
@@ -2835,6 +2853,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_file_x86_64/probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
    "program": "build/ntdll_ldr_probe.exe",
    "imports": 9,
    "covered": 9,
@@ -2850,6 +2874,12 @@
    "program": "build/ntdll_time_x86_64/probe.exe",
    "imports": 49,
    "covered": 49,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ole32_context_x86_64/probe.exe",
+   "imports": 64,
+   "covered": 64,
    "pct": 100.0
   },
   {
@@ -3123,6 +3153,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/win32_import_gaps/x86_64/probe.exe",
+   "imports": 102,
+   "covered": 102,
+   "pct": 100.0
+  },
+  {
    "program": "build/win32_misc_more_probe.exe",
    "imports": 101,
    "covered": 101,
@@ -3189,9 +3225,13 @@
   ],
   "combase": [
    "CoGetApartmentType",
+   "CoGetContextToken",
    "CoGetObjectContext",
+   "CoRegisterInitializeSpy",
+   "CoRevokeInitializeSpy",
    "CoTaskMemFree",
    "CoTaskMemRealloc",
+   "CoWaitForMultipleHandles",
    "RoInitialize",
    "RoUninitialize"
   ],
@@ -4582,7 +4622,11 @@
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
    "NtContinue",
+   "NtCreateFile",
    "NtDelayExecution",
+   "NtOpenFile",
+   "NtQueryDirectoryFile",
+   "NtQueryInformationFile",
    "NtQueryPerformanceCounter",
    "NtQuerySystemInformation",
    "NtQueryTimerResolution",
@@ -4609,9 +4653,6 @@
    "__chkstk",
    "_alloca_probe",
    "_chkstk"
-  ],
-  "oleaut32": [
-   "SafeArrayCreate.part.0"
   ],
   "opengl32": [
    "wglChoosePixelFormat",
@@ -4670,6 +4711,10 @@
   ],
   "userenv": [
    "GetUserProfileDirectoryW.part.0"
+  ],
+  "version": [
+   "VerLanguageNameA",
+   "VerLanguageNameW"
   ],
   "vulkan_1": [
    "vkAcquireNextImage2KHR",

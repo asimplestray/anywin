@@ -78,7 +78,7 @@ static void on_input(HRAWINPUT h, WPARAM wp)
     if (GetRawInputData(h, RID_INPUT, &ri, &got, sizeof(RAWINPUTHEADER)) != got ||
         got != sizeof(RAWINPUTHEADER) +
                    (ri.header.dwType == RIM_TYPEMOUSE ? sizeof(RAWMOUSE) : sizeof(RAWKEYBOARD))) {
-        printf("FAIL raw read %u type %u\n", got, ri.header.dwType);
+        printf("FAIL raw read %u type %u\n", got, (unsigned)ri.header.dwType);
         fails++;
         return;
     }
@@ -173,7 +173,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
                         r->header.dwSize != sizeof(RAWINPUTHEADER) +
                                    (r->header.dwType == RIM_TYPEMOUSE ? sizeof(RAWMOUSE)
                                                                       : sizeof(RAWKEYBOARD))) {
-                        printf("FAIL buffer record size %u type %u\n", r->header.dwSize, r->header.dwType);
+                        printf("FAIL buffer record size %u type %u\n", (unsigned)r->header.dwSize, (unsigned)r->header.dwType);
                         fails++;
                         break;
                     }

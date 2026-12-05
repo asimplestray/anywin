@@ -177,7 +177,7 @@ API(advapi32, LONG, RegCreateKeyTransactedW,
 {
     (void)transaction;
     (void)attrs;
-    return __aw_advapi32_RegCreateKeyExW(hkey, sub, reserved, cls, opts, sam, sa, out, disposition);
+    return __aw_advapi32_RegCreateKeyExW(hkey, sub, reserved, cls, opts, sam, (void *)sa, out, disposition);
 }
 
 API(advapi32, LONG, RegCreateKeyA, (HKEY hkey, LPCSTR sub, HKEY *out))

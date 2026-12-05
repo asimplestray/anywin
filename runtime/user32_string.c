@@ -96,6 +96,17 @@ API(user32, DWORD, CharLowerBuffW, (WCHAR *s, DWORD len))
     return len;
 }
 
-/* CharNextW steps one wide character (there are no surrogate pairs to compose here) */
+/* CharNextW steps one UTF-16 unit, as Windows does; at the terminator it stays there */
 API(user32, WCHAR *, CharNextW, (const WCHAR *s)) { return s && *s ? (WCHAR *)s + 1 : (WCHAR *)s; }
-API(user32, char *, CharNextA, (const char *s)) { return s && *s ? (char *)s + 1 : (char *)s; }
+/* CharNextA steps one character of the runtime's ANSI strings, which are UTF-8: a lead byte and the
+ * continuation bytes after it */
+API(user32, char *, CharNextA, (const char *s))
+{
+    if (!s || !*s)
+        return (char *)s;
+    const unsigned char *p = (const unsigned char *)s + 1;
+    if ((unsigned char)*s >= 0xc2)
+        while ((*p & 0xc0) == 0x80 && p - (const unsigned char *)s < 4)
+            p++;
+    return (char *)p;
+}

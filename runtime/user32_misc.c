@@ -845,50 +845,55 @@ API(user32, BOOL, SetWindowPlacement, (HWND h, const WINDOWPLACEMENT *wp))
 /* process input idle, touch input, accessibility events                    */
 /* ---------------------------------------------------------------------- */
 
-/* WaitForInputIdle: the caller waits until a freshly started GUI process has its message queue
- * idle, or the timeout runs out. There is no cross-process input state to observe, so the call
- * waits the whole timeout and reports WAIT_TIMEOUT, which every caller must already handle. */
-extern void WINAPI __aw_kernel32_Sleep(DWORD ms);
+/* WaitForInputIdle: the caller waits until a freshly started GUI process is idle for input. There is
+ * no cross-process input state to observe, so a process is taken as idle at once (0): waiting out
+ * the timeout instead would hang a caller that passes INFINITE, which is the common use. */
 API(user32, DWORD, WaitForInputIdle, (HANDLE process, DWORD ms))
 {
-    (void)process;
-    __aw_kernel32_Sleep(ms);
-    return AW_WAIT_TIMEOUT;
+    (void)ms;
+    if (process != (HANDLE)(intptr_t)-1 && !aw_handle_object(process)) {
+        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+        return 0xFFFFFFFFu; /* WAIT_FAILED */
+    }
+    return 0;
 }
 
-/* Touch input: no source of touch input exists, so a window registers fine and there is never a
- * touch input handle to query. */
+/* Touch input: no source of touch input exists, so a window registers fine, never receives
+ * WM_TOUCH, and no touch input handle is ever valid. */
 API(user32, BOOL, RegisterTouchWindow, (HWND h, DWORD flags))
 {
-    (void)h;
     (void)flags;
+    if (!aw_win_from_hwnd(h)) {
+        aw_set_last_error(1400); /* ERROR_INVALID_WINDOW_HANDLE */
+        return FALSE;
+    }
     return TRUE;
 }
 
 API(user32, BOOL, UnregisterTouchWindow, (HWND h))
 {
-    (void)h;
+    if (!aw_win_from_hwnd(h)) {
+        aw_set_last_error(1400);
+        return FALSE;
+    }
     return TRUE;
 }
 
 API(user32, BOOL, CloseTouchInputHandle, (HANDLE h))
 {
-    if (!h) {
-        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
-        return FALSE;
-    }
-    return TRUE;
+    (void)h;
+    aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+    return FALSE;
 }
 
 API(user32, BOOL, GetTouchInputInfo, (HANDLE h, UINT count, void *inputs, int cb))
 {
+    (void)h;
     (void)count;
     (void)inputs;
-    if (!h) {
-        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
-        return FALSE;
-    }
-    return TRUE; /* no touch inputs to fill in */
+    (void)cb;
+    aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+    return FALSE;
 }
 
 API(user32, void, NotifyWinEvent, (DWORD event, HWND h, LONG object, LONG child))
