@@ -1,7 +1,11 @@
 /* Process startup: TEB/PEB emulation through %gs, PE TLS, entry point. */
 #include "aw.h"
 #include "modules.h"
+#if AW_X86
+#include <asm/ldt.h>
+#else
 #include <asm/prctl.h>
+#endif
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -60,8 +64,15 @@ uint64_t WINAPI aw_unimplemented_ms(const char *name)
         _exit(3);
     return 0;
 }
+#if AW_X86
+/* the relinker's stub loads the name into eax; the stub returns 0 without popping arguments
+ * (the relinker emits "ret $n" itself when it knows a stdcall argument size) */
+__asm__(".text\n.globl __aw_unimplemented\n__aw_unimplemented:\n"
+        "\tpush %eax\n\tcall aw_unimplemented_ms\n\tret\n");
+#else
 __asm__(".text\n.globl __aw_unimplemented\n__aw_unimplemented:\n"
         "\tmov %rax, %rcx\n\tjmp aw_unimplemented_ms\n");
+#endif
 
 /* ---- TEB / PEB --------------------------------------------------------- */
 #define TEB_SIZE 0x2000
@@ -76,15 +87,38 @@ static uint8_t proc_params[0x400] __attribute__((aligned(16)));
 aw_teb *aw_teb_current(void)
 {
     aw_teb *t;
-    __asm__ volatile("mov %%gs:0x30, %0" : "=r"(t));
+    __asm__ volatile("mov %%" AW_TEB_SEG ":" AW_STR(AW_TEB_SELF) ", %0" : "=r"(t));
     return t;
 }
 
+#if AW_X86
+/* x86: %fs selects the TEB as on Windows (glibc keeps its own thread pointer in %gs). One GDT TLS
+ * entry is allocated by the first thread; every thread then points that entry at its own TEB
+ * (the kernel keeps TLS descriptors per thread) and loads the same selector. */
+static int teb_gdt_entry = -1;
+static void set_gs(void *p)
+{
+    struct user_desc d;
+    memset(&d, 0, sizeof d);
+    d.entry_number = (unsigned)teb_gdt_entry;
+    d.base_addr = (unsigned)(uintptr_t)p;
+    d.limit = 1; /* two pages */
+    d.seg_32bit = 1;
+    d.limit_in_pages = 1;
+    d.useable = 1;
+    if (syscall(SYS_set_thread_area, &d))
+        aw_fatal("set_thread_area for the TEB failed");
+    teb_gdt_entry = (int)d.entry_number;
+    unsigned short sel = (unsigned short)(d.entry_number << 3 | 3);
+    __asm__ volatile("movw %0, %%fs" : : "r"(sel) : "memory");
+}
+#else
 static void set_gs(void *p)
 {
     if (syscall(SYS_arch_prctl, ARCH_SET_GS, p))
         aw_fatal("arch_prctl(ARCH_SET_GS) failed");
 }
+#endif
 
 /* The thread id is asked for on hot paths (every wait, critical section, GetCurrentThreadId):
  * cache it per thread instead of a gettid system call each time. A forked child gets a new id. */
@@ -103,32 +137,46 @@ aw_teb *aw_teb_create(void *stack_base, size_t stack_size)
 {
     aw_teb *t = aligned_alloc(4096, sizeof(aw_teb));
     memset(t, 0, sizeof *t);
-    TEB_FIELD(t, 0x00, void *) = (void *)-1;                       /* ExceptionList */
-    TEB_FIELD(t, 0x08, void *) = stack_base;                        /* StackBase */
-    TEB_FIELD(t, 0x10, void *) = (uint8_t *)stack_base - stack_size; /* StackLimit */
-    TEB_FIELD(t, 0x30, void *) = t;                                 /* Self */
-    TEB_FIELD(t, 0x40, uint64_t) = (uint64_t)getpid();
-    TEB_FIELD(t, 0x48, uint64_t) = aw_current_tid();
+    TEB_FIELD(t, AW_TEB_EXCEPTIONLIST, void *) = (void *)-1;
+    TEB_FIELD(t, AW_TEB_STACKBASE, void *) = stack_base;
+    TEB_FIELD(t, AW_TEB_STACKLIMIT, void *) = (uint8_t *)stack_base - stack_size;
+    TEB_FIELD(t, AW_TEB_SELF, void *) = t;
+    TEB_FIELD(t, AW_TEB_PID, ULONG_PTR) = (ULONG_PTR)getpid();
+    TEB_FIELD(t, AW_TEB_TID, ULONG_PTR) = aw_current_tid();
     void **tlsarr = calloc(AW_TLS_SLOTS, sizeof(void *));
     aw_modules_tls_thread_init(tlsarr); /* one block per module with TLS (modules.c) */
-    TEB_FIELD(t, 0x58, void **) = tlsarr; /* ThreadLocalStoragePointer */
-    TEB_FIELD(t, 0x60, void *) = peb;     /* PEB */
+    TEB_FIELD(t, AW_TEB_TLSPTR, void **) = tlsarr; /* ThreadLocalStoragePointer */
+    TEB_FIELD(t, AW_TEB_PEB, void *) = peb;
     set_gs(t);
     return t;
 }
 
-void aw_set_last_error(DWORD e) { TEB_FIELD(aw_teb_current(), 0x68, DWORD) = e; }
-DWORD aw_get_last_error(void) { return TEB_FIELD(aw_teb_current(), 0x68, DWORD); }
+void aw_set_last_error(DWORD e) { TEB_FIELD(aw_teb_current(), AW_TEB_LASTERROR, DWORD) = e; }
+DWORD aw_get_last_error(void) { return TEB_FIELD(aw_teb_current(), AW_TEB_LASTERROR, DWORD); }
 
-void **aw_teb_tls_array(void) { return TEB_FIELD(aw_teb_current(), 0x58, void **); }
-void **aw_teb_tls_slots(void) { return (void **)(aw_teb_current()->raw + 0x1480); }
-void **aw_teb_tls_expansion(void) { return &TEB_FIELD(aw_teb_current(), 0x1780, void *); }
+void **aw_teb_tls_array(void) { return TEB_FIELD(aw_teb_current(), AW_TEB_TLSPTR, void **); }
+void **aw_teb_tls_slots(void) { return (void **)(aw_teb_current()->raw + AW_TEB_TLSSLOTS); }
+void **aw_teb_tls_expansion(void) { return &TEB_FIELD(aw_teb_current(), AW_TEB_TLSEXPANSION, void *); }
 
 /* ---- crash reporting ------------------------------------------------------ */
 /* Report a fault that no exception handler resumed (called by seh.c before the process exits). */
 void aw_crash_report(int sig, siginfo_t *si, void *uc_)
 {
     ucontext_t *uc = uc_;
+#if AW_X86
+    uint32_t rip = uc->uc_mcontext.gregs[REG_EIP];
+    int mi = aw_mod_find_addr(rip);
+    const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
+    char where[320] = " in runtime";
+    if (m)
+        snprintf(where, sizeof where, mi == 0 ? " in PE image" : " in PE image of %s", m->name);
+    fprintf(stderr, "[anywin] %s at address %p (eip=%#x%s, rva=%#lx)\n", strsignal(sig), si->si_addr, rip, where,
+            m ? (unsigned long)(rip - m->base) : 0UL);
+    fprintf(stderr, "[anywin] eax=%x ebx=%x ecx=%x edx=%x esi=%x edi=%x esp=%x ebp=%x\n",
+            uc->uc_mcontext.gregs[REG_EAX], uc->uc_mcontext.gregs[REG_EBX], uc->uc_mcontext.gregs[REG_ECX],
+            uc->uc_mcontext.gregs[REG_EDX], uc->uc_mcontext.gregs[REG_ESI], uc->uc_mcontext.gregs[REG_EDI],
+            uc->uc_mcontext.gregs[REG_ESP], uc->uc_mcontext.gregs[REG_EBP]);
+#else
     uint64_t rip = uc->uc_mcontext.gregs[REG_RIP];
     int mi = aw_mod_find_addr(rip);
     const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
@@ -141,6 +189,7 @@ void aw_crash_report(int sig, siginfo_t *si, void *uc_)
             uc->uc_mcontext.gregs[REG_RAX], uc->uc_mcontext.gregs[REG_RBX], uc->uc_mcontext.gregs[REG_RCX],
             uc->uc_mcontext.gregs[REG_RDX], uc->uc_mcontext.gregs[REG_RSI], uc->uc_mcontext.gregs[REG_RDI],
             uc->uc_mcontext.gregs[REG_RSP], uc->uc_mcontext.gregs[REG_RBP]);
+#endif
     extern void aw_seh_print_backtrace(void *uc);
     aw_seh_print_backtrace(uc_);
 }
@@ -168,18 +217,18 @@ int main(int argc, char **argv, char **envp)
         pthread_attr_destroy(&attr);
     }
     /* PEB */
-    *(void **)(peb + 0x10) = __aw_image_base;
-    *(void **)(peb + 0x20) = proc_params;
-    *(uint32_t *)(peb + 0x118) = 10;    /* OSMajorVersion */
-    *(uint32_t *)(peb + 0x11c) = 0;     /* OSMinorVersion */
-    *(uint16_t *)(peb + 0x120) = 19045; /* OSBuildNumber */
-    *(uint32_t *)(peb + 0x124) = 2;     /* VER_PLATFORM_WIN32_NT */
+    *(void **)(peb + AW_PEB_IMAGEBASE) = __aw_image_base;
+    *(void **)(peb + AW_PEB_PARAMS) = proc_params;
+    *(uint32_t *)(peb + AW_PEB_OSMAJOR) = 10;        /* OSMajorVersion */
+    *(uint32_t *)(peb + AW_PEB_OSMAJOR + 4) = 0;     /* OSMinorVersion */
+    *(uint16_t *)(peb + AW_PEB_OSMAJOR + 8) = 19045; /* OSBuildNumber */
+    *(uint32_t *)(peb + AW_PEB_OSMAJOR + 12) = 2;    /* VER_PLATFORM_WIN32_NT */
 
     aw_kusd_init();     /* KUSER_SHARED_DATA at 0x7ffe0000 (filled on first read) */
     aw_modules_init();  /* module table: TLS indices (before the main thread's TEB) */
     aw_teb_create((uint8_t *)stackaddr + stacksize, stacksize);
     aw_kernel32_init(argc, argv, envp);
-    *(void **)(peb + 0x18) = aw_ldr_init(); /* PEB.Ldr: module lists, before any DllMain */
+    *(void **)(peb + AW_PEB_LDR) = aw_ldr_init(); /* PEB.Ldr: module lists, before any DllMain */
     aw_msvcrt_init();
     aw_seh_init();
     for (const aw_init_fn *f = __start_aw_inits; f < __stop_aw_inits; f++)
@@ -191,7 +240,22 @@ int main(int argc, char **argv, char **envp)
 
     aw_modules_attach_static(); /* static DLLs (DllMain), then the exe's TLS callbacks */
     TRACE("calling entry point %#lx", (unsigned long)__aw_image_entry);
+#if AW_X86
+    /* the x86 entry point may be cdecl without arguments (mainCRTStartup) or take the PEB as a
+     * stdcall argument: esp is kept in a callee-saved register across the call */
+    int ret;
+    __asm__ volatile("mov %%esp, %%ebx\n\t"
+                     "and $-16, %%esp\n\t"
+                     "sub $12, %%esp\n\t"
+                     "push %2\n\t"
+                     "call *%1\n\t"
+                     "mov %%ebx, %%esp"
+                     : "=a"(ret)
+                     : "r"((uintptr_t)__aw_image_entry), "r"(peb)
+                     : "ebx", "ecx", "edx", "memory", "cc");
+#else
     int ret = ((int(AWCALL *)(void *))(uintptr_t)__aw_image_entry)(peb);
+#endif
     extern void WINAPI __aw_kernel32_ExitProcess(UINT);
     __aw_kernel32_ExitProcess(ret);
     return ret;

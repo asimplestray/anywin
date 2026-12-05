@@ -1701,8 +1701,12 @@ API(kernel32, void *, TlsGetValue, (DWORD i))
 {
     if (__builtin_expect(i < 64, 1)) { /* TEB TlsSlots at 0x1480; success clears the last error */
         void *v;
+#if AW_X86
+        __asm__ volatile("movl %%fs:0xe10(,%1,4), %0\n\tmovl $0, %%fs:0x34" : "=r"(v) : "r"(i) : "memory");
+#else
         __asm__ volatile("movq %%gs:0x1480(,%1,8), %0\n\tmovl $0, %%gs:0x68"
                          : "=r"(v) : "r"((uint64_t)i) : "memory");
+#endif
         return v;
     }
     if (i >= 1088) {
@@ -1781,7 +1785,11 @@ void aw_fls_thread_exit(void)
 
 /* ---- Interlocked SList ------------------------------------------------------ */
 typedef struct SLIST_ENTRY { struct SLIST_ENTRY *Next; } SLIST_ENTRY;
+#if AW_X86 /* 8 bytes: Next, Depth, Sequence */
+typedef struct { SLIST_ENTRY *head; uint16_t depth, seq; } __attribute__((aligned(8))) SLIST_HEADER;
+#else
 typedef struct { SLIST_ENTRY *head; uint64_t depth; } __attribute__((aligned(16))) SLIST_HEADER;
+#endif
 static pthread_mutex_t slist_lock = PTHREAD_MUTEX_INITIALIZER;
 API(kernel32, void, InitializeSListHead, (SLIST_HEADER * h)) { memset(h, 0, sizeof *h); }
 API(kernel32, SLIST_ENTRY *, InterlockedPushEntrySList, (SLIST_HEADER * h, SLIST_ENTRY *e))

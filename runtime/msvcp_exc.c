@@ -518,10 +518,10 @@ MSVCP_EXPORT_THROWING("?_Throw_C_error@std@@YAXH@Z", void, msvcp_Throw_C_error, 
 }
 
 /* ---- uncaught_exception, set_new_handler --------------------------------------------------------------- */
-extern int WINAPI __aw_msvcrt___uncaught_exceptions(void);
+extern int AWCDECL __aw_msvcrt___uncaught_exceptions(void);
 typedef void(WINAPI *new_handler_t)(void);
 typedef int(WINAPI *crt_new_handler_t)(size_t);
-extern crt_new_handler_t WINAPI __aw_msvcrt__set_new_handler(crt_new_handler_t fn);
+extern crt_new_handler_t AWCDECL __aw_msvcrt__set_new_handler(crt_new_handler_t fn);
 
 API_ASM(msvcp140, "?uncaught_exception@std@@YA_NXZ", BYTE, msvcp_uncaught_exception, (void))
 {

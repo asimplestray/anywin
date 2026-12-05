@@ -49,10 +49,13 @@ static pthread_mutex_t vlock = PTHREAD_MUTEX_INITIALIZER;
 typedef struct {
     void *BaseAddress, *AllocationBase;
     DWORD AllocationProtect;
-    WORD PartitionId;
+#if !AW_X86
+    WORD PartitionId; /* x64 layout only */
+#endif
     SIZE_T RegionSize;
     DWORD State, Protect, Type;
 } MBI;
+_Static_assert(sizeof(MBI) == (AW_X86 ? 28 : 48), "MEMORY_BASIC_INFORMATION size");
 
 static int unix_prot(DWORD p)
 {

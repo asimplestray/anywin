@@ -16,8 +16,8 @@
 #include <pthread.h>
 
 extern char *aw_undname(const char *name, unsigned flags); /* msvcrt_undname.c, malloc'd */
-extern int WINAPI __aw_msvcrt__callnewh(size_t size);
-extern void WINAPI __aw_msvcrt_terminate(void);
+extern int AWCDECL __aw_msvcrt__callnewh(size_t size);
+extern void AWCDECL __aw_msvcrt_terminate(void);
 
 /* ---- type_info ----------------------------------------------------------------------------- */
 

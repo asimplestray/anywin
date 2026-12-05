@@ -81,10 +81,11 @@ API(kernel32, BOOL, K32GetModuleInformation, (HANDLE process, HMODULE h, void *i
             uint8_t *p = base;
             uint32_t pe = *(uint32_t *)(p + 0x3c);
             uint32_t entry = *(uint32_t *)(p + pe + 24 + 16); /* AddressOfEntryPoint */
-            memset(info, 0, 24);
+            const size_t P = sizeof(void *); /* MODULEINFO: base, size, entry point */
+            memset(info, 0, 3 * P);
             *(void **)info = base;
-            *(DWORD *)((char *)info + 8) = v[i].size;
-            *(void **)((char *)info + 16) = entry ? p + entry : NULL;
+            *(DWORD *)((char *)info + P) = v[i].size;
+            *(void **)((char *)info + 2 * P) = entry ? p + entry : NULL;
             ok = TRUE;
             break;
         }

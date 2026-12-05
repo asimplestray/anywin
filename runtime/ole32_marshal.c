@@ -288,14 +288,14 @@ API(ole32, HRESULT, PropVariantCopy, (void *dest, const void *src))
             data = malloc(cb);
             if (!data)
                 return E_OUTOFMEMORY;
-            const uint8_t *from = *(const uint8_t *const *)(s + 16);
+            const uint8_t *from = *(const uint8_t *const *)(s + 8 + sizeof(void *)); /* x64 16, x86 12 */
             if (from)
                 memcpy(data, from, cb);
             else
                 memset(data, 0, cb);
         }
         *(uint32_t *)(d + 8) = cb;
-        *(uint8_t **)(d + 16) = data;
+        *(uint8_t **)(d + 8 + sizeof(void *)) = data;
         return S_OK;
     }
     case PVT_UNKNOWN:

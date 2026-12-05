@@ -16,21 +16,22 @@
 
 typedef struct {
     DWORD SizeOfStruct, TypeIndex;
-    uint64_t Reserved[2];
+    ULONGLONG Reserved[2];
     DWORD Index, Size;
-    uint64_t ModBase;
+    ULONGLONG ModBase;
     DWORD Flags;
-    uint64_t Value, Address;
+    ULONGLONG Value, Address;
     DWORD Register, Scope, Tag, NameLen, MaxNameLen;
     char Name[1];
 } SYMBOL_INFO_L;
 
 typedef struct {
     DWORD SizeOfStruct;
-    uint64_t Address;
+    ULONGLONG Address;
     DWORD Size, Flags, MaxNameLength;
     char Name[1];
 } IMAGEHLP_SYMBOL64_L;
+_Static_assert(sizeof(SYMBOL_INFO_L) == 88 && sizeof(IMAGEHLP_SYMBOL64_L) == 32, "dbghelp symbol layouts");
 
 typedef struct list_entry {
     struct list_entry *Flink, *Blink;
@@ -58,7 +59,7 @@ static uint16_t rd16(const void *p) { uint16_t v; memcpy(&v, p, 2); return v; }
 static void *peb_ptr(void)
 {
     void *peb;
-    __asm__ volatile("movq %%gs:0x60, %0" : "=r"(peb));
+    __asm__ volatile("mov %%" AW_TEB_SEG ":" AW_STR(AW_TEB_PEB) ", %0" : "=r"(peb));
     return peb;
 }
 
@@ -69,10 +70,10 @@ static LDR_ENTRY_HEAD *module_for(uint64_t addr, uint64_t *base_out)
     void *peb = peb_ptr();
     if (!peb)
         return NULL;
-    void *ldr = *(void **)((char *)peb + 0x18);
+    void *ldr = *(void **)((char *)peb + AW_PEB_LDR);
     if (!ldr)
         return NULL;
-    LIST_ENTRY_L *head = (LIST_ENTRY_L *)((char *)ldr + 0x10);
+    LIST_ENTRY_L *head = (LIST_ENTRY_L *)((char *)ldr + 8 + sizeof(void *)); /* InLoadOrderModuleList: 0x10 (x86 0x0c) */
     LIST_ENTRY_L *e = head->Flink;
     for (int i = 0; e && e != head && i < 4096; i++) {
         LDR_ENTRY_HEAD *m = (LDR_ENTRY_HEAD *)e;

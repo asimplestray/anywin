@@ -39,7 +39,7 @@ typedef msvcp_ios_base IB;
  * address of slot 0 */
 #define VFTABLE_EXPORT(expname, var)                                                                      \
     __asm__(".globl \"__aw_msvcp140_" expname "\"\n\t.set \"__aw_msvcp140_" expname "\", " #var "+8\n");   \
-    static const struct aw_export __aw_exp_##var __attribute__((used, section("aw_exports"), aligned(8))) = \
+    static const struct aw_export __aw_exp_##var __attribute__((used, section("aw_exports"), aligned(sizeof(void *)))) = \
         {"msvcp140", expname, (void *)((char *)&var + 8)}
 
 static void *WINAPI ios_base_sdd(IB *p, unsigned flags);
@@ -305,8 +305,8 @@ static pthread_mutex_t lockit_mtx[LOCKIT_MAX] = {
     PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP, PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP,
     PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP, PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP,
 };
-extern void WINAPI __aw_msvcrt__lock_locales(void);
-extern void WINAPI __aw_msvcrt__unlock_locales(void);
+extern void AWCDECL __aw_msvcrt__lock_locales(void);
+extern void AWCDECL __aw_msvcrt__unlock_locales(void);
 
 static void lockit_lock(int kind)
 {
@@ -1884,12 +1884,12 @@ enum {
     OM_NOCREATE = 0x40, OM_NOREPLACE = 0x80
 };
 
-extern void *WINAPI __aw_msvcrt__fsopen(const char *path, const char *mode, int shflag);
-extern void *WINAPI __aw_msvcrt__wfsopen(const WCHAR *path, const WCHAR *mode, int shflag);
-extern int WINAPI __aw_msvcrt_fseek(void *f, int32_t off, int whence);
-extern int WINAPI __aw_msvcrt_fclose(void *f);
-extern int WINAPI __aw_msvcrt__access(const char *path, int mode);
-extern int WINAPI __aw_msvcrt__waccess(const WCHAR *path, int mode);
+extern void *AWCDECL __aw_msvcrt__fsopen(const char *path, const char *mode, int shflag);
+extern void *AWCDECL __aw_msvcrt__wfsopen(const WCHAR *path, const WCHAR *mode, int shflag);
+extern int AWCDECL __aw_msvcrt_fseek(void *f, int32_t off, int whence);
+extern int AWCDECL __aw_msvcrt_fclose(void *f);
+extern int AWCDECL __aw_msvcrt__access(const char *path, int mode);
+extern int AWCDECL __aw_msvcrt__waccess(const WCHAR *path, int mode);
 
 /* the mode index table of <fstream>'s _Xfiopen, with the mode strings of _Xfsopen */
 static void *fiopen_impl(const void *filename, int mode, int prot, int wide)

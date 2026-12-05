@@ -412,6 +412,8 @@ API(iphlpapi, ULONG, GetAdaptersAddresses, (ULONG family, ULONG flags, void *res
     (void)reserved;
     if (!size)
         return 87;
+    if (AW_X86) /* the records below use the x64 layout; x86 has none yet: no adapters */
+        return 232; /* ERROR_NO_DATA */
     if (family != 0 && family != WS2_AF_INET && family != WS2_AF_INET6)
         return 87;
     struct nic *nics = collect_nics((int)family);
@@ -636,6 +638,8 @@ API(dnsapi, LONG, DnsQuery_W, (const WCHAR *name, WORD type, DWORD options, void
 {
     (void)options;
     (void)extra;
+    if (AW_X86) /* DNS_RECORD is written in the x64 layout; x86 not yet */
+        return 9501; /* DNS_INFO_NO_RECORDS */
     if (reserved)
         *reserved = NULL;
     if (!result)

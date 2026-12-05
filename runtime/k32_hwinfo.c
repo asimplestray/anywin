@@ -74,19 +74,20 @@ static uint32_t parse_size(const char *s)
     return (uint32_t)v;
 }
 
-/* ---- SYSTEM_LOGICAL_PROCESSOR_INFORMATION (32 bytes on x64) ---- */
+/* ---- SYSTEM_LOGICAL_PROCESSOR_INFORMATION (32 bytes on x64, 24 on x86) ---- */
 enum { RelCore = 0, RelNuma = 1, RelCache = 2, RelPackage = 3 };
 typedef struct {
-    uint64_t mask;
+    ULONG_PTR mask;
     DWORD relationship;
-    DWORD pad;
+    AW_PAD64(pad)
     union {
         struct { BYTE flags; } core;
         struct { DWORD node; } numa;
         struct { BYTE level, assoc; WORD line; DWORD size; DWORD type; } cache; /* 0 unified, 1 instr, 2 data, 3 trace */
-        uint64_t reserved[2];
+        ULONGLONG reserved[2];
     } u;
 } SLPI;
+_Static_assert(sizeof(SLPI) == (AW_X86 ? 24 : 32), "SYSTEM_LOGICAL_PROCESSOR_INFORMATION size");
 
 static SLPI *tab;
 static size_t tab_n;
@@ -303,7 +304,8 @@ API(kernel32, BOOL, GetPhysicallyInstalledSystemMemory, (uint64_t * kb))
  *   GROUP_RELATIONSHIP      MaximumGroupCount@8 ActiveGroupCount@10, then one
  *                           PROCESSOR_GROUP_INFO@32 {MaximumProcessorCount, ActiveProcessorCount,
  *                           Reserved[38], ActiveProcessorMask@+40}                          80 bytes
- * (GROUP_AFFINITY = {Mask, Group, Reserved[3]}, 16 bytes.)  Every entry is zeroed first.  One
+ * (GROUP_AFFINITY = {Mask, Group, Reserved[3]}, 16 bytes; on x86 the KAFFINITY masks are 4 bytes,
+ * GROUP_AFFINITY 12 and the entries 44, 52 and 76 bytes.)  Every entry is zeroed first.  One
  * processor group is presented, so processors past the 64th are not described, as in the non-Ex
  * call above. */
 #define REL_CORE 0
@@ -312,9 +314,10 @@ API(kernel32, BOOL, GetPhysicallyInstalledSystemMemory, (uint64_t * kb))
 #define REL_PACKAGE 3
 #define REL_GROUP 4
 #define REL_ALL 0xffff
-#define REL_ENTRY 48
-#define CACHE_ENTRY 56
-#define GROUP_ENTRY 80
+#define KAFF ((DWORD)sizeof(ULONG_PTR)) /* KAFFINITY */
+#define REL_ENTRY (40 + KAFF)
+#define CACHE_ENTRY (48 + KAFF)
+#define GROUP_ENTRY (72 + KAFF)
 
 static uint64_t cpus_mask(void)
 {
@@ -338,7 +341,7 @@ static uint8_t *entry(uint8_t *p, DWORD off, DWORD rel, DWORD size)
 static void affinity(uint8_t *e, DWORD count_off, uint64_t mask)
 {
     *(WORD *)(e + count_off) = 1;            /* GroupCount */
-    *(uint64_t *)(e + count_off + 2) = mask; /* GROUP_AFFINITY.Mask; Group 0 */
+    *(ULONG_PTR *)(e + count_off + 2) = (ULONG_PTR)mask; /* GROUP_AFFINITY.Mask; Group 0 */
 }
 
 /* the logical processors of cpu's physical core (its SMT siblings) */
@@ -384,7 +387,7 @@ static DWORD emit_group(uint8_t *p, DWORD off)
         *(WORD *)(e + 8) = 1;                                 /* MaximumGroupCount */
         *(WORD *)(e + 10) = 1;                                /* ActiveGroupCount */
         e[32] = e[33] = (uint8_t)__builtin_popcountll(m);    /* Maximum / ActiveProcessorCount */
-        *(uint64_t *)(e + 72) = m;                            /* ActiveProcessorMask */
+        *(ULONG_PTR *)(e + 72) = (ULONG_PTR)m;                /* ActiveProcessorMask */
     }
     return off + GROUP_ENTRY;
 }

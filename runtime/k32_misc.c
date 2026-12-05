@@ -227,7 +227,7 @@ API(kernel32, void, GlobalMemoryStatus, (MEMORYSTATUS_L * ms))
     ms->dwMemoryLoad = total ? (DWORD)((total - avail) * 100 / total) : 0;
     ms->dwTotalPageFile = 0;
     ms->dwAvailPageFile = 0;
-    ms->dwTotalVirtual = (SIZE_T)1 << 47;
+    ms->dwTotalVirtual = AW_X86 ? (SIZE_T)0x7ffe0000 : (SIZE_T)((uint64_t)1 << 47); /* user address space */
     ms->dwAvailVirtual = ms->dwTotalVirtual;
 }
 
@@ -241,7 +241,7 @@ static void init_cookie(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    cookie_value = ((uintptr_t)getpid() << 32) ^ (uintptr_t)ts.tv_nsec ^ ((uintptr_t)ts.tv_sec * 0x9E3779B97F4A7C15ull);
+    cookie_value = (uintptr_t)((uint64_t)getpid() << 32) ^ (uintptr_t)ts.tv_nsec ^ ((uintptr_t)ts.tv_sec * 0x9E3779B97F4A7C15ull);
 }
 
 static uintptr_t pointer_cookie(void)

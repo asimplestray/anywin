@@ -41,7 +41,7 @@ typedef struct {
     uint32_t tls_index;
     const uint8_t *tls_tmpl;   /* StartAddressOfRawData (absolute) */
     size_t tls_fill, tls_zero;
-    const uint64_t *tls_cbs;   /* AddressOfCallBacks (absolute), NULL when none */
+    const uintptr_t *tls_cbs;  /* AddressOfCallBacks (absolute), NULL when none */
 } modrec;
 
 static modrec *mods;
@@ -61,12 +61,12 @@ static void synth_exe(aw_module *m)
 {
     const uint8_t *base = (const uint8_t *)__aw_image_base;
     const uint8_t *opt = base + rd32(base + 0x3c) + 24;
-    uint32_t ndirs = rd32(opt + 108);
+    uint32_t ndirs = rd32(opt + AW_PE_NDIRS_OFF);
 #define DIR(i, rva, sz)                                  \
     do {                                                 \
         if (ndirs > (i)) {                               \
-            rva = rd32(opt + 112 + 8 * (i));             \
-            sz = rd32(opt + 116 + 8 * (i));              \
+            rva = rd32(opt + AW_PE_DIRS_OFF + 8 * (i));             \
+            sz = rd32(opt + AW_PE_DIRS_OFF + 4 + 8 * (i));              \
         }                                                \
     } while (0)
     memset(m, 0, sizeof *m);
@@ -109,15 +109,14 @@ static void registry_build(void)
             continue;
         const uint8_t *dir = (const uint8_t *)(uintptr_t)m->base + m->tls_rva;
         modrec *r = &mods[i];
-        uint64_t start = rd32(dir) | ((uint64_t)rd32(dir + 4) << 32);
-        uint64_t end = rd32(dir + 8) | ((uint64_t)rd32(dir + 12) << 32);
-        uint64_t idx = rd32(dir + 16) | ((uint64_t)rd32(dir + 20) << 32);
-        uint64_t cbs = rd32(dir + 24) | ((uint64_t)rd32(dir + 28) << 32);
+        /* IMAGE_TLS_DIRECTORY32/64: four pointer-sized VAs, then SizeOfZeroFill */
+        const uintptr_t *va = (const uintptr_t *)dir;
+        uintptr_t start = va[0], end = va[1], idx = va[2], cbs = va[3];
         r->has_tls = 1;
-        r->tls_tmpl = (const uint8_t *)(uintptr_t)start;
+        r->tls_tmpl = (const uint8_t *)start;
         r->tls_fill = end - start;
-        r->tls_zero = rd32(dir + 32);
-        r->tls_cbs = cbs ? (const uint64_t *)(uintptr_t)cbs : NULL;
+        r->tls_zero = rd32(dir + 4 * sizeof(uintptr_t));
+        r->tls_cbs = cbs ? (const uintptr_t *)cbs : NULL;
         r->tls_index = next++;
         if (next > AW_TLS_SLOTS)
             aw_fatal("more than %d modules with thread-local storage", AW_TLS_SLOTS);
@@ -324,7 +323,7 @@ static void run_tls(int i, DWORD reason)
     modrec *r = &mods[i];
     if (!r->tls_cbs)
         return;
-    for (const uint64_t *cb = r->tls_cbs; *cb; cb++)
+    for (const uintptr_t *cb = r->tls_cbs; *cb; cb++)
         ((void(AWCALL *)(void *, DWORD, void *))(uintptr_t)*cb)((void *)(uintptr_t)r->m->base, reason, NULL);
 }
 

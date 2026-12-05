@@ -882,7 +882,7 @@ API(kernel32, BOOL, UnmapViewOfFile, (void *addr))
 {
     if (!addr)
         return fail(ERR_INVALID_PARAMETER), FALSE;
-    uint64_t pg = (uint64_t)sysconf(_SC_PAGESIZE);
+    uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE);
     void *base = (void *)((uintptr_t)addr - ((uintptr_t)addr % pg));
     size_t len = 0;
     pthread_mutex_lock(&views_lock);

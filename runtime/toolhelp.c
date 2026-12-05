@@ -279,8 +279,8 @@ typedef struct {
     WCHAR szExeFile[260];
 } PROCESSENTRY32W_L2;
 
-_Static_assert(sizeof(PROCESSENTRY32A_L) == 304, "PROCESSENTRY32A layout");
-_Static_assert(sizeof(PROCESSENTRY32W_L2) == 568, "PROCESSENTRY32W layout");
+_Static_assert(sizeof(PROCESSENTRY32A_L) == (AW_X86 ? 296 : 304), "PROCESSENTRY32A layout");
+_Static_assert(sizeof(PROCESSENTRY32W_L2) == (AW_X86 ? 556 : 568), "PROCESSENTRY32W layout");
 
 static struct procsnap *snap_get(HANDLE h)
 {

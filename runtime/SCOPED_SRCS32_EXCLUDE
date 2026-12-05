@@ -1,0 +1,14 @@
+# Sources of SCOPED_SRCS left out of the 32-bit (x86) runtime: x86-64-only code with an x86
+# counterpart in SCOPED_SRCS32, or not ported yet.
+# x64 SEH (unwind tables, RtlVirtualUnwind) and MSVC x64 C++ EH/RTTI: x86 counterparts in SCOPED_SRCS32
+runtime/seh.c
+runtime/cxx_eh.c
+runtime/msvcrt_cxx.c
+runtime/msvcrt_jmp.c
+# MSVC C++ standard library: x86 uses thiscall and other decorated names; not ported yet
+runtime/msvcp_exc.c
+runtime/msvcp_ios.c
+runtime/msvcp_thread.c
+# Vulkan: Win32 x86 aligns 64-bit members to 8, Linux i386 to 4; structures need converting (not done yet)
+runtime/vulkan_thunks.c
+runtime/vulkan_1.c

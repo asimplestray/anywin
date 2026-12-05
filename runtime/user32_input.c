@@ -727,21 +727,24 @@ void aw_input_dispatch(aw_plat_event *ev)
  * both update the live key state like X input does. Absolute coordinates are mapped over the
  * screen the way MOUSEEVENTF_ABSOLUTE specifies (0..65535). */
 typedef struct {
-    DWORD type, pad;
+    DWORD type;
+    AW_PAD64(pad)
     union {
         struct {
             LONG dx, dy;
-            DWORD data, flags, time, pad2;
+            DWORD data, flags, time;
+            AW_PAD64(pad2)
             ULONG_PTR extra;
         } mouse;
         struct {
             WORD vk, scan;
-            DWORD flags, time, pad3;
+            DWORD flags, time;
+            AW_PAD64(pad3)
             ULONG_PTR extra;
         } key;
     } u;
 } INPUT_L;
-_Static_assert(sizeof(INPUT_L) == 40, "INPUT layout");
+_Static_assert(sizeof(INPUT_L) == (AW_X86 ? 28 : 40), "INPUT layout");
 
 #define INPUT_MOUSE 0
 #define INPUT_KEYBOARD 1

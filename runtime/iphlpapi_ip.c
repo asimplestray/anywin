@@ -426,6 +426,8 @@ API(iphlpapi, DWORD, GetAdaptersInfo, (uint8_t *info, ULONG *size))
 {
     if (!size)
         return ERR_INVALID_PARAMETER;
+    if (AW_X86) /* IP_ADAPTER_INFO is written in the x64 layout; x86 has none yet: no adapters */
+        return 232; /* ERROR_NO_DATA */
     int n;
     ADDR *v = collect(W_AF_INET, &n);
     if (!v)

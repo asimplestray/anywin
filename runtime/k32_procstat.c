@@ -122,8 +122,10 @@ API(kernel32, BOOL, GetProcessIoCounters, (HANDLE h, IO_COUNTERS_L *counters))
     return TRUE;
 }
 
-/* PROCESS_MEMORY_COUNTERS, x64: cb, PageFaultCount, then eight SIZE_T values */
-#define PMC_SIZE 72
+/* PROCESS_MEMORY_COUNTERS: cb, PageFaultCount, then eight SIZE_T values (72 bytes on x64, 40 on
+ * x86); _EX adds PrivateUsage */
+#define PMC_SIZE (8 + 8 * sizeof(SIZE_T))
+#define PMC_FIELD(p, i) (*(SIZE_T *)((p) + 8 + (i) * sizeof(SIZE_T)))
 API(kernel32, BOOL, K32GetProcessMemoryInfo, (HANDLE h, void *counters, DWORD cb))
 {
     int pid = aw_process_pid(h);
@@ -145,11 +147,11 @@ API(kernel32, BOOL, K32GetProcessMemoryInfo, (HANDLE h, void *counters, DWORD cb
     unsigned long long data_kb = status_kb(status, "VmData:");
     *(DWORD *)(p + 0) = PMC_SIZE;
     *(DWORD *)(p + 4) = (DWORD)page_faults((pid_t)pid);
-    *(uint64_t *)(p + 8) = (hwm_kb ? hwm_kb * 1024 : resident * (unsigned long long)page); /* PeakWorkingSetSize */
-    *(uint64_t *)(p + 16) = resident * (unsigned long long)page;                            /* WorkingSetSize */
-    *(uint64_t *)(p + 56) = data_kb * 1024;                                                 /* PagefileUsage */
-    *(uint64_t *)(p + 64) = data_kb * 1024;                                                 /* PeakPagefileUsage */
-    if (cb >= 80)
-        *(uint64_t *)(p + 72) = data_kb * 1024;                                             /* PrivateUsage */
+    PMC_FIELD(p, 0) = (SIZE_T)(hwm_kb ? hwm_kb * 1024 : resident * (unsigned long long)page); /* PeakWorkingSetSize */
+    PMC_FIELD(p, 1) = (SIZE_T)(resident * (unsigned long long)page);                            /* WorkingSetSize */
+    PMC_FIELD(p, 6) = (SIZE_T)(data_kb * 1024);                                                 /* PagefileUsage */
+    PMC_FIELD(p, 7) = (SIZE_T)(data_kb * 1024);                                                 /* PeakPagefileUsage */
+    if (cb >= PMC_SIZE + sizeof(SIZE_T))
+        PMC_FIELD(p, 8) = (SIZE_T)(data_kb * 1024);                                             /* PrivateUsage */
     return TRUE;
 }

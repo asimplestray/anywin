@@ -345,7 +345,7 @@ void *WINAPI aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void 
 /* The generic MSVCP_THROWING stub passes only the register arguments to its impl; this entry point
  * has a fifth argument on the stack (isReference), so it gets a stub that copies it down into the
  * callee's argument home area and then raises a queued exception as usual. */
-extern void *WINAPI __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td,
+extern void *AWCDECL __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td,
                                                 int is_reference);
 AW_EXPORT_ENTRY(msvcrt, "__RTDynamicCast", __aw_msvcrt___RTDynamicCast);
 __asm__(".text\n\t.p2align 4\n"

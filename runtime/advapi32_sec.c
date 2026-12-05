@@ -342,12 +342,14 @@ API(advapi32, DWORD, SetSecurityInfo,
 /* EXPLICIT_ACCESS_A (x64): access mask, access mode, inheritance, then a TRUSTEE_A (pMultipleTrustee,
  * operation, form, type, ptstrName). The ACL is one block: header plus one ACE per entry. */
 typedef struct {
-    DWORD access, mode, inheritance, pad;
+    DWORD access, mode, inheritance;
+    AW_PAD64(pad)
     void *multiple;
-    DWORD operation, form, type, pad2;
+    DWORD operation, form, type;
+    AW_PAD64(pad2)
     void *name;
 } EXPLICIT_ACCESS_A_L;
-_Static_assert(sizeof(EXPLICIT_ACCESS_A_L) == 48, "EXPLICIT_ACCESS_A layout");
+_Static_assert(sizeof(EXPLICIT_ACCESS_A_L) == (AW_X86 ? 32 : 48), "EXPLICIT_ACCESS_A layout");
 
 API(advapi32, DWORD, SetEntriesInAclA,
     (DWORD count, const EXPLICIT_ACCESS_A_L *entries, const void *old_acl, void **new_acl))

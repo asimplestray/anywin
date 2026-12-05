@@ -706,18 +706,22 @@ static int online_cpus(void)
 API(kernel32, void, GetSystemInfo, (void *si))
 {
     uint8_t *p = si;
-    memset(p, 0, 48);
+    const size_t P = sizeof(void *); /* x64 offsets in the comments; x86 reports a 32-bit Windows */
+    memset(p, 0, 4 + 5 * P + 16);
     int n = online_cpus();
-    *(WORD *)(p + 0) = 9;                           /* PROCESSOR_ARCHITECTURE_AMD64 */
+    if (n > (int)(8 * P))
+        n = (int)(8 * P);
+    *(WORD *)(p + 0) = AW_X86 ? 0 : 9;              /* PROCESSOR_ARCHITECTURE_INTEL / _AMD64 */
     *(DWORD *)(p + 4) = 4096;                       /* dwPageSize */
-    *(uint64_t *)(p + 8) = 0x10000;                 /* lpMinimumApplicationAddress */
-    *(uint64_t *)(p + 16) = 0x7FFFFFFEFFFFull;      /* lpMaximumApplicationAddress */
-    *(uint64_t *)(p + 24) = n >= 64 ? ~0ull : ((1ull << n) - 1);
-    *(DWORD *)(p + 32) = (DWORD)n;                  /* dwNumberOfProcessors */
-    *(DWORD *)(p + 36) = 8664;                      /* PROCESSOR_AMD_X8664 */
-    *(DWORD *)(p + 40) = 65536;                     /* dwAllocationGranularity */
-    *(WORD *)(p + 44) = 6;                          /* wProcessorLevel, as PROCESSOR_LEVEL */
-    *(WORD *)(p + 46) = 0x3c03;                     /* wProcessorRevision, as PROCESSOR_REVISION */
+    *(uintptr_t *)(p + 8) = 0x10000;                /* lpMinimumApplicationAddress */
+    *(uintptr_t *)(p + 8 + P) = AW_X86 ? 0x7FFEFFFFu : (uintptr_t)0x7FFFFFFEFFFFull; /* 16: lpMaximumApplicationAddress */
+    *(uintptr_t *)(p + 8 + 2 * P) = n >= (int)(8 * P) ? ~(uintptr_t)0 : (((uintptr_t)1 << n) - 1); /* 24 */
+    p += 8 + 3 * P;                                 /* 32 */
+    *(DWORD *)(p + 0) = (DWORD)n;                   /* dwNumberOfProcessors */
+    *(DWORD *)(p + 4) = AW_X86 ? 586 : 8664;        /* PROCESSOR_INTEL_PENTIUM / PROCESSOR_AMD_X8664 */
+    *(DWORD *)(p + 8) = 65536;                      /* dwAllocationGranularity */
+    *(WORD *)(p + 12) = 6;                          /* wProcessorLevel, as PROCESSOR_LEVEL */
+    *(WORD *)(p + 14) = 0x3c03;                     /* wProcessorRevision, as PROCESSOR_REVISION */
 }
 
 static int self_or_denied(HANDLE h)
@@ -1219,9 +1223,9 @@ API(kernel32, BOOL, EnumResourceNamesW, (HMODULE mod, const WCHAR *type, ENUMRES
     const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
     uint32_t pe = rd32(base + 0x3c);
     const uint8_t *opt = base + pe + 24;
-    if (rd32(opt + 108) < 3 || !rd32(opt + 112 + 16))
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
         return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-    const uint8_t *res = base + rd32(opt + 112 + 16), *lim = res + rd32(opt + 112 + 20);
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
     if (res + 16 > lim)
         return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
     /* type level */
@@ -1265,6 +1269,78 @@ API(kernel32, BOOL, EnumResourceNamesW, (HMODULE mod, const WCHAR *type, ENUMRES
             break;
     }
     return TRUE;
+}
+
+/* EnumResourceLanguages: the language entries under one type and name. The callback gets the type
+ * and name pointers the caller passed (the A entry: its own narrow strings). */
+typedef BOOL(WINAPI *ENUMRESLANGPROC)(HMODULE, const void *, const void *, WORD, LONG_PTR);
+
+/* the entry of directory `dir` that matches `want` (an id or a name), or NULL */
+static const uint8_t *res_find(const uint8_t *res, const uint8_t *lim, uint32_t dir, const WCHAR *want)
+{
+    const uint8_t *d = res + dir;
+    if (d + 16 > lim)
+        return NULL;
+    uint32_t n = (uint32_t)rd16(d + 12) + rd16(d + 14);
+    for (uint32_t i = 0; i < n && d + 16 + 8 * (i + 1) <= lim; i++) {
+        const uint8_t *e = d + 16 + 8 * i;
+        if (type_matches(res, rd32(e), want))
+            return e;
+    }
+    return NULL;
+}
+
+static BOOL enum_langs(HMODULE mod, const WCHAR *type, const WCHAR *name, const void *cb_type, const void *cb_name,
+                       ENUMRESLANGPROC cb, LONG_PTR lparam)
+{
+    if (!type || !name || !cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    void *h = (void *)((uintptr_t)mod & ~(uintptr_t)3);
+    int mi = h ? aw_mod_find_handle(h) : 0;
+    if (mi < 0)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
+    const uint8_t *opt = base + rd32(base + 0x3c) + 24;
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
+    const uint8_t *te = res_find(res, lim, 0, type);
+    if (!te || !(rd32(te + 4) & 0x80000000u))
+        return fail(ERR_RESOURCE_TYPE_NOT_FOUND), FALSE;
+    const uint8_t *ne = res_find(res, lim, rd32(te + 4) & 0x7fffffffu, name);
+    if (!ne || !(rd32(ne + 4) & 0x80000000u))
+        return fail(1814), FALSE; /* ERROR_RESOURCE_NAME_NOT_FOUND */
+    const uint8_t *ld = res + (rd32(ne + 4) & 0x7fffffffu);
+    if (ld + 16 > lim)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    uint32_t nl = (uint32_t)rd16(ld + 12) + rd16(ld + 14);
+    for (uint32_t i = 0; i < nl && ld + 16 + 8 * (i + 1) <= lim; i++) {
+        uint32_t lang = rd32(ld + 16 + 8 * i);
+        if (lang & 0x80000000u)
+            continue; /* languages are ids */
+        if (!cb(mod, cb_type, cb_name, (WORD)lang, lparam))
+            break;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, EnumResourceLanguagesW,
+    (HMODULE mod, const WCHAR *type, const WCHAR *name, ENUMRESLANGPROC cb, LONG_PTR lparam))
+{
+    return enum_langs(mod, type, name, type, name, cb, lparam);
+}
+
+API(kernel32, BOOL, EnumResourceLanguagesA,
+    (HMODULE mod, const char *type, const char *name, ENUMRESLANGPROC cb, LONG_PTR lparam))
+{
+    WCHAR *wt = IS_INTRESOURCE(type) ? (WCHAR *)type : aw_u2w(type, -1);
+    WCHAR *wn = IS_INTRESOURCE(name) ? (WCHAR *)name : aw_u2w(name, -1);
+    BOOL r = enum_langs(mod, wt, wn, type, name, cb, lparam);
+    if (!IS_INTRESOURCE(type))
+        free(wt);
+    if (!IS_INTRESOURCE(name))
+        free(wn);
+    return r;
 }
 
 /* ===================================================================== */
@@ -1584,7 +1660,7 @@ static void clear_value(uint16_t vt, void *ptr, const uint8_t *pv)
     case VT_BLOB:
     case VT_BLOB_OBJECT:
         if (pv)
-            free(*(void **)(pv + 16)); /* BLOB { ULONG cbSize; BYTE *pBlobData; } */
+            free(*(void **)(pv + 8 + sizeof(void *))); /* BLOB { ULONG cbSize; BYTE *pBlobData; } */
         break;
     case VT_UNKNOWN:
     case VT_DISPATCH:

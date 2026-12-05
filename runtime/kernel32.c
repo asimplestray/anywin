@@ -279,13 +279,13 @@ static char *make_env_block_a(void)
 static uint8_t *peb_addr(void)
 {
     void *p;
-    memcpy(&p, (uint8_t *)aw_teb_current() + 0x60, sizeof p);
+    memcpy(&p, (uint8_t *)aw_teb_current() + AW_TEB_PEB, sizeof p);
     return p;
 }
 
 typedef struct {
     uint16_t Length, MaxLength;
-    uint32_t pad;
+    AW_PAD64(pad)
     WCHAR *Buffer;
 } USTRING;
 
@@ -362,7 +362,7 @@ typedef struct {
     void *lpReserved2;
     HANDLE hStdInput, hStdOutput, hStdError;
 } STARTUPINFOX;
-_Static_assert(sizeof(STARTUPINFOX) == 104, "STARTUPINFO size");
+_Static_assert(sizeof(STARTUPINFOX) == (AW_X86 ? 68 : 104), "STARTUPINFO size");
 
 API(kernel32, void, GetStartupInfoA, (STARTUPINFOX * si))
 {
@@ -723,14 +723,18 @@ static aw_fake_module *fake_build(const char *name)
     *(uint32_t *)(img + 0x3c) = 0x80;
     memcpy(img + 0x80, "PE\0\0", 4);
     uint8_t *coff = img + 0x84;
-    *(uint16_t *)(coff) = 0x8664;
+    *(uint16_t *)(coff) = AW_X86 ? 0x14c : 0x8664;
     *(uint16_t *)(coff + 2) = with_exports ? 1 : 0; /* NumberOfSections */
-    *(uint16_t *)(coff + 16) = 0xf0;                /* SizeOfOptionalHeader */
-    *(uint16_t *)(coff + 18) = 0x2022;              /* EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE | DLL */
+    *(uint16_t *)(coff + 16) = AW_X86 ? 0xe0 : 0xf0; /* SizeOfOptionalHeader */
+    *(uint16_t *)(coff + 18) = AW_X86 ? 0x2102 : 0x2022; /* EXECUTABLE_IMAGE | (32BIT_MACHINE or LARGE_ADDRESS_AWARE) | DLL */
     uint8_t *opt = coff + 20;
-    *(uint16_t *)opt = 0x20b;
+    *(uint16_t *)opt = AW_X86 ? 0x10b : 0x20b;
     *(uint8_t *)(opt + 2) = 14;
+#if AW_X86
+    *(uint32_t *)(opt + 28) = (uint32_t)(uintptr_t)img; /* ImageBase */
+#else
     *(uint64_t *)(opt + 24) = (uint64_t)(uintptr_t)img; /* ImageBase */
+#endif
     *(uint32_t *)(opt + 32) = 0x1000;                   /* SectionAlignment */
     *(uint32_t *)(opt + 36) = 0x200;                    /* FileAlignment */
     *(uint16_t *)(opt + 40) = 10;                       /* MajorOperatingSystemVersion */
@@ -740,12 +744,12 @@ static aw_fake_module *fake_build(const char *name)
     *(uint32_t *)(opt + 60) = 0x400;                    /* SizeOfHeaders */
     *(uint16_t *)(opt + 68) = 3;                        /* IMAGE_SUBSYSTEM_WINDOWS_CUI */
     *(uint16_t *)(opt + 70) = 0x4160;                   /* DYNAMIC_BASE | NX_COMPAT | HIGH_ENTROPY_VA | GUARD_CF */
-    *(uint32_t *)(opt + 108) = 16;                      /* NumberOfRvaAndSizes */
+    *(uint32_t *)(opt + AW_PE_NDIRS_OFF) = 16;                      /* NumberOfRvaAndSizes */
 
     if (with_exports) {
-        *(uint32_t *)(opt + 112) = edata; /* DataDirectory[EXPORT] */
-        *(uint32_t *)(opt + 116) = (uint32_t)esize;
-        uint8_t *sh = opt + 0xf0; /* the .edata section header */
+        *(uint32_t *)(opt + AW_PE_DIRS_OFF) = edata; /* DataDirectory[EXPORT] */
+        *(uint32_t *)(opt + AW_PE_DIRS_OFF + 4) = (uint32_t)esize;
+        uint8_t *sh = opt + (AW_X86 ? 0xe0 : 0xf0); /* the .edata section header */
         memcpy(sh, ".edata", 6);
         *(uint32_t *)(sh + 8) = (uint32_t)esize;
         *(uint32_t *)(sh + 12) = edata;
@@ -941,33 +945,35 @@ void aw_kernel32_init(int argc, char **argv, char **envp)
     ensure_env_block();
     uint8_t *peb = peb_addr();
     uint8_t *pp = NULL;
-    memcpy(&pp, peb + 0x20, sizeof pp);
+    memcpy(&pp, peb + AW_PEB_PARAMS, sizeof pp);
     if (pp) {
-        /* RTL_USER_PROCESS_PARAMETERS, x64 layout */
+        /* RTL_USER_PROCESS_PARAMETERS: P is the pointer size (x64 offsets in the comments) */
+        const size_t P = sizeof(void *), U = 2 * P; /* a UNICODE_STRING */
         *(uint32_t *)(pp + 0x00) = 0x400;
         *(uint32_t *)(pp + 0x04) = 0x400;
         *(uint32_t *)(pp + 0x08) = 0;
-        *(uint64_t *)(pp + 0x10) = 0; /* ConsoleHandle: none */
-        *(uint32_t *)(pp + 0x18) = 0; /* ConsoleFlags */
-        void *h = aw_std_handle(0);
-        memcpy(pp + 0x20, &h, 8);
-        h = aw_std_handle(1);
-        memcpy(pp + 0x28, &h, 8);
-        h = aw_std_handle(2);
-        memcpy(pp + 0x30, &h, 8);
-        /* CURDIR at 0x38 (DosPath UNICODE_STRING + Handle), DllPath at 0x50 */
+        *(void **)(pp + 0x10) = NULL; /* 0x10 ConsoleHandle: none */
+        *(uint32_t *)(pp + 0x10 + P) = 0; /* 0x18 ConsoleFlags */
+        size_t o = 0x10 + 2 * P;           /* 0x20 StdInput, StdOutput, StdError */
+        for (int i = 0; i < 3; i++) {
+            void *h = aw_std_handle(i);
+            memcpy(pp + o + i * P, &h, P);
+        }
+        o += 3 * P; /* 0x38 CURDIR (DosPath UNICODE_STRING + Handle), then DllPath */
         WCHAR *cw = aw_u2w(aw_curdir_win, -1);
-        ustring_set((USTRING *)(pp + 0x38), cw, MAX_PATH);
-        *(uint64_t *)(pp + 0x48) = 0;
-        ustring_set((USTRING *)(pp + 0x50), empty_w, 0);
+        ustring_set((USTRING *)(pp + o), cw, MAX_PATH);
+        *(void **)(pp + o + U) = NULL;
+        o += U + P; /* 0x50 DllPath */
+        ustring_set((USTRING *)(pp + o), empty_w, 0);
         WCHAR *iw = aw_u2w(aw_exe_win, -1);
-        ustring_set((USTRING *)(pp + 0x60), iw, 0x1000);
-        ustring_set((USTRING *)(pp + 0x70), cmdline_w, 0x7fff);
-        *(void **)(pp + 0x80) = env_block_w;
-        *(uint32_t *)(pp + 0xa8) = 10; /* ShowWindowFlags = SW_SHOWDEFAULT */
+        ustring_set((USTRING *)(pp + o + U), iw, 0x1000);         /* 0x60 ImagePathName */
+        ustring_set((USTRING *)(pp + o + 2 * U), cmdline_w, 0x7fff); /* 0x70 CommandLine */
+        *(void **)(pp + o + 3 * U) = env_block_w;                  /* 0x80 Environment */
+        /* 0xa8 ShowWindowFlags = SW_SHOWDEFAULT, after 8 DWORDs (StartingX .. WindowFlags) */
+        *(uint32_t *)(pp + o + 3 * U + P + 8 * 4) = 10;
     }
     void *heap = aw_process_heap();
-    memcpy(peb + 0x30, &heap, sizeof heap); /* PEB.ProcessHeap */
+    memcpy(peb + AW_PEB_HEAP, &heap, sizeof heap); /* PEB.ProcessHeap */
     TRACE("kernel32 init: exe=%s cmdline=%s", aw_exe_win, cmdline_a);
 }
 
@@ -978,10 +984,10 @@ void aw_kernel32_init(int argc, char **argv, char **envp)
 API(kernel32, DWORD, GetLastError, (void))
 {
     DWORD e;
-    __asm__ volatile("movl %%gs:0x68, %0" : "=r"(e));
+    __asm__ volatile("movl %%" AW_TEB_SEG ":" AW_STR(AW_TEB_LASTERROR) ", %0" : "=r"(e));
     return e;
 }
-API(kernel32, void, SetLastError, (DWORD e)) { __asm__ volatile("movl %0, %%gs:0x68" : : "r"(e) : "memory"); }
+API(kernel32, void, SetLastError, (DWORD e)) { __asm__ volatile("movl %0, %%" AW_TEB_SEG ":" AW_STR(AW_TEB_LASTERROR) : : "r"(e) : "memory"); }
 
 static uint64_t mono_ms(void)
 {
@@ -1210,15 +1216,17 @@ API(kernel32, void *, SetUnhandledExceptionFilter, (void *filter))
 #define ERROR_INVALID_ADDRESS 487u
 #define PGSZ ((uintptr_t)sysconf(_SC_PAGESIZE))
 
-/* x64 MEMORY_BASIC_INFORMATION */
+/* MEMORY_BASIC_INFORMATION (PartitionId exists only in the x64 layout) */
 typedef struct {
     void *BaseAddress, *AllocationBase;
     DWORD AllocationProtect;
+#if !AW_X86
     WORD PartitionId;
+#endif
     SIZE_T RegionSize;
     DWORD State, Protect, Type;
 } MBI_X64;
-_Static_assert(sizeof(MBI_X64) == 48, "MEMORY_BASIC_INFORMATION size");
+_Static_assert(sizeof(MBI_X64) == (AW_X86 ? 28 : 48), "MEMORY_BASIC_INFORMATION size");
 
 struct mapent {
     uintptr_t start, end;
@@ -1533,11 +1541,11 @@ void *aw_find_resource(void *module, const void *type, const void *name, uint32_
     uint32_t pe, ndirs, rva, rsz;
     memcpy(&pe, base + 0x3c, 4);
     uint8_t *opt = base + pe + 24;
-    memcpy(&ndirs, opt + 108, 4);
+    memcpy(&ndirs, opt + AW_PE_NDIRS_OFF, 4);
     if (ndirs < 3)
         return NULL;
-    memcpy(&rva, opt + 112 + 2 * 8, 4); /* data directory 2: resources */
-    memcpy(&rsz, opt + 112 + 2 * 8 + 4, 4);
+    memcpy(&rva, opt + AW_PE_DIRS_OFF + 2 * 8, 4); /* data directory 2: resources */
+    memcpy(&rsz, opt + AW_PE_DIRS_OFF + 2 * 8 + 4, 4);
     if (!rva)
         return NULL;
     const uint8_t *res = base + rva, *lim = res + rsz;

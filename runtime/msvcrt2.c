@@ -32,7 +32,7 @@ typedef struct aw_file {
     int _bufsiz;
     char *_tmpfname; /* glibc FILE* */
 } aw_file;
-_Static_assert(sizeof(aw_file) == 48, "msvcrt FILE layout");
+_Static_assert(sizeof(aw_file) == (AW_X86 ? 32 : 48), "msvcrt FILE layout");
 
 struct win_tm {
     int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;
@@ -43,11 +43,11 @@ extern void WINAPI __aw_kernel32_ExitThread(DWORD code);
 extern BOOL WINAPI __aw_kernel32_SetEnvironmentVariableA(const char *name, const char *value);
 extern BOOL WINAPI __aw_kernel32_SetCurrentDirectoryW(const WCHAR *dir);
 extern DWORD WINAPI __aw_kernel32_GetFullPathNameW(const WCHAR *name, DWORD len, WCHAR *buf, WCHAR **filepart);
-extern aw_file *WINAPI __aw_msvcrt_fopen(const char *path, const char *mode);
-extern int WINAPI __aw_msvcrt_atexit(VOIDPROC fn);
-extern void WINAPI __aw_msvcrt_abort(void);
-extern char *WINAPI __aw_msvcrt_getenv(const char *name);
-extern size_t WINAPI __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
+extern aw_file *AWCDECL __aw_msvcrt_fopen(const char *path, const char *mode);
+extern int AWCDECL __aw_msvcrt_atexit(VOIDPROC fn);
+extern void AWCDECL __aw_msvcrt_abort(void);
+extern char *AWCDECL __aw_msvcrt_getenv(const char *name);
+extern size_t AWCDECL __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
 
 #define AW_IOREAD 0x1
 #define AW_IOWRT 0x2
@@ -139,7 +139,7 @@ API(msvcrt, void, _unlock, (int n))
     pthread_mutex_unlock(&crt_locks[(unsigned)n % NLOCKS]);
 }
 
-typedef int(AWCALL *ONEXITPROC)(void);
+typedef int(AWCDECL *ONEXITPROC)(void);
 
 API(msvcrt, ONEXITPROC, _onexit, (ONEXITPROC fn))
 {
@@ -177,7 +177,7 @@ API(msvcrt, void, _endthreadex, (unsigned code))
  * its own handle when it ends (normally or through _endthread). The handle the caller got back is
  * therefore only good until then. */
 struct bt_start {
-    void(AWCALL *fn)(void *);
+    void(AWCDECL *fn)(void *); /* _beginthread: a cdecl start routine */
     void *arg;
     HANDLE self;
 };
@@ -197,7 +197,7 @@ static DWORD AWCALL bt_thread(void *p)
     return 0;
 }
 
-API(msvcrt, uintptr_t, _beginthread, (void(AWCALL * fn)(void *), unsigned stack, void *arg))
+API(msvcrt, uintptr_t, _beginthread, (void(AWCDECL * fn)(void *), unsigned stack, void *arg))
 {
     if (!fn) {
         errno = EINVAL;
@@ -268,7 +268,7 @@ API(msvcrt, void, _aligned_free, (void *p))
     free(p);
 }
 
-typedef int(AWCALL *CMPPROC)(const void *, const void *);
+typedef int(AWCDECL *CMPPROC)(const void *, const void *);
 
 static int cmp_tramp(const void *a, const void *b, void *ctx)
 {
@@ -1384,7 +1384,7 @@ API(msvcrt, WCHAR *, _wfullpath, (WCHAR *buf, const WCHAR *path, size_t max))
 
 struct win_wfinddata64 {
     uint32_t attrib;
-    int64_t time_create, time_access, time_write, size;
+    LONGLONG time_create, time_access, time_write, size;
     WCHAR name[260];
 };
 _Static_assert(sizeof(struct win_wfinddata64) == 560, "struct _wfinddata64_t");
@@ -1744,7 +1744,7 @@ API(msvcrt, int, _gmtime64_s, (struct win_tm *out, const int64_t *t))
 
 API(msvcrt, int, _localtime64_s, (struct win_tm *out, const int64_t *t))
 {
-    extern struct win_tm *WINAPI __aw_msvcrt__localtime64(const int64_t *);
+    extern struct win_tm *AWCDECL __aw_msvcrt__localtime64(const int64_t *);
     if (!out || !t)
         return EINVAL;
     struct win_tm *r = __aw_msvcrt__localtime64(t);
@@ -1903,7 +1903,7 @@ API(msvcrt, int, _vsnwprintf, (WCHAR *buf, size_t cap, const WCHAR *fmt, char *a
 static void *scan_arg(char **ap)
 {
     void *p = *(void **)*ap;
-    *ap += 8;
+    *ap += sizeof(void *); /* one slot: 8 bytes on x64, 4 on x86 */
     return p;
 }
 

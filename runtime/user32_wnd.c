@@ -35,7 +35,7 @@ aw_win *aw_win_slot(int i)
 aw_win *aw_win_from_hwnd(HWND h)
 {
     uintptr_t v = (uintptr_t)h;
-    if (!v || (v & 0xF) != 8 || (v >> 32))
+    if (!v || (v & 0xF) != 8 || ((uint64_t)v >> 32))
         return NULL;
     aw_win *w = &g_windows[(v >> 4) & 0xFFF];
     if (w->used && !w->destroyed && w->hwnd == h)
@@ -867,12 +867,12 @@ static LONG_PTR set_wl(HWND h, int idx, LONG_PTR val, int size, int unicode)
 
 API(user32, LONG, GetWindowLongA, (HWND h, int idx)) { return (LONG)get_wl(h, idx, 4); }
 API(user32, LONG, GetWindowLongW, (HWND h, int idx)) { return (LONG)get_wl(h, idx, 4); }
-API(user32, LONG_PTR, GetWindowLongPtrA, (HWND h, int idx)) { return get_wl(h, idx, 8); }
-API(user32, LONG_PTR, GetWindowLongPtrW, (HWND h, int idx)) { return get_wl(h, idx, 8); }
+API(user32, LONG_PTR, GetWindowLongPtrA, (HWND h, int idx)) { return get_wl(h, idx, (int)sizeof(LONG_PTR)); }
+API(user32, LONG_PTR, GetWindowLongPtrW, (HWND h, int idx)) { return get_wl(h, idx, (int)sizeof(LONG_PTR)); }
 API(user32, LONG, SetWindowLongA, (HWND h, int idx, LONG v)) { return (LONG)set_wl(h, idx, v, 4, 0); }
 API(user32, LONG, SetWindowLongW, (HWND h, int idx, LONG v)) { return (LONG)set_wl(h, idx, v, 4, 1); }
-API(user32, LONG_PTR, SetWindowLongPtrA, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, 8, 0); }
-API(user32, LONG_PTR, SetWindowLongPtrW, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, 8, 1); }
+API(user32, LONG_PTR, SetWindowLongPtrA, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, (int)sizeof(LONG_PTR), 0); }
+API(user32, LONG_PTR, SetWindowLongPtrW, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, (int)sizeof(LONG_PTR), 1); }
 
 API(user32, WORD, GetWindowWord, (HWND h, int idx)) { return (WORD)get_wl(h, idx, 2); }
 API(user32, WORD, SetWindowWord, (HWND h, int idx, WORD v)) { return (WORD)set_wl(h, idx, v, 2, 0); }

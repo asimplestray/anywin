@@ -17,10 +17,10 @@
 #include <pthread.h>
 #include <strings.h>
 
-extern int WINAPI __aw_msvcrt__ismbblead(unsigned c);
-extern int WINAPI __aw_msvcrt____mb_cur_max_func(void);
-extern const unsigned short *WINAPI __aw_msvcrt___pctype_func(void);
-extern struct win_lconv *WINAPI __aw_msvcrt_localeconv(void);
+extern int AWCDECL __aw_msvcrt__ismbblead(unsigned c);
+extern int AWCDECL __aw_msvcrt____mb_cur_max_func(void);
+extern const unsigned short *AWCDECL __aw_msvcrt___pctype_func(void);
+extern struct win_lconv *AWCDECL __aw_msvcrt_localeconv(void);
 
 #define WIN_EILSEQ 42
 /* Windows category numbers (glibc numbers them differently) */

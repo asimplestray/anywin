@@ -343,7 +343,7 @@ API(msvcp140, int64_t, _Xtime_get_ticks, (void))
 /* the same counter Windows' QueryPerformanceCounter pair provides (kernel32_ext.c) */
 extern BOOL WINAPI __aw_kernel32_QueryPerformanceCounter(int64_t *count);
 extern BOOL WINAPI __aw_kernel32_QueryPerformanceFrequency(int64_t *freq);
-extern int WINAPI __aw_msvcrt_rand_s(unsigned *out);
+extern int AWCDECL __aw_msvcrt_rand_s(unsigned *out);
 
 API(msvcp140, int64_t, _Query_perf_counter, (void))
 {
