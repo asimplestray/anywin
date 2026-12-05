@@ -3,7 +3,7 @@
 # relinks two probes (dynamic ELFs: they refer to vulkan-1.dll) and runs them with the host's Vulkan loader:
 #   tests/vulkan_1_probe.c     loader behaviour, extensions, instance / device, transfer commands, Win32 surface and
 #                              swap chain, calling convention (registers, stack), allocation callbacks;
-#                              also relinked with --static, where Vulkan must fail cleanly (64-bit build only)
+#                              also relinked with --static, where Vulkan must fail cleanly
 #   tests/vulkan_conv_probe.c  the structure layout differences of x86 (64-bit members aligned to 8 by Win32, to 4 by
 #                              the host's i386 libvulkan): memory properties, pNext chains in both directions,
 #                              timeline semaphores, buffer / image / descriptor structures, a compute dispatch with
@@ -76,15 +76,13 @@ run_arch() {
         grep -q 'linking dynamically' "$out.relink.log" || { cat "$out.relink.log"; echo "$tag: FAIL (not linked dynamically)"; total_fail=1; return; }
     done
 
-    if [ "$arch" = x86-64 ]; then
-        "$bin" --static "$dir/vulkan_1.exe" -o "$dir/vulkan_1-static" -r "$rt" >"$dir/vulkan_1-static.relink.log" 2>&1 \
-            || { cat "$dir/vulkan_1-static.relink.log"; echo "$tag: static relink failed"; total_fail=1; return; }
-        echo "== $tag static ELF (no host Vulkan: clean failure)"
-        (cd "$dir" && timeout 30 "./vulkan_1-static" static) >"$dir/static.log" 2>&1
-        st=$?
-        cat "$dir/static.log"
-        if [ $st -ne 0 ] || ! grep -q '^vulkan_probe: .* 0 failures' "$dir/static.log"; then echo "$tag: FAIL (static)"; total_fail=1; return; fi
-    fi
+    "$bin" --static "$dir/vulkan_1.exe" -o "$dir/vulkan_1-static" -r "$rt" >"$dir/vulkan_1-static.relink.log" 2>&1 \
+        || { cat "$dir/vulkan_1-static.relink.log"; echo "$tag: static relink failed"; total_fail=1; return; }
+    echo "== $tag static ELF (no host Vulkan: clean failure)"
+    (cd "$dir" && timeout 30 "./vulkan_1-static" static) >"$dir/static.log" 2>&1
+    st=$?
+    cat "$dir/static.log"
+    if [ $st -ne 0 ] || ! grep -q '^vulkan_probe: .* 0 failures' "$dir/static.log"; then echo "$tag: FAIL (static)"; total_fail=1; return; fi
 
     for probe in vulkan_1 vulkan_conv; do
         echo "== $tag $probe"
