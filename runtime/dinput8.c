@@ -272,6 +272,7 @@ void aw_dinput_feed(const aw_plat_event *ev, int dx, int dy)
             /* device motion while one of our windows has the focus (a background device: always) */
             int motion = (ev->type == PEV_MOTION || (ev->type == PEV_RAWMOTION && (ev->win || (d->coop & DISCL_BACKGROUND))));
             if (motion && (dx || dy)) {
+                ITRACE("dinput: mouse %p motion %d,%d (event %d)", (void *)d, dx, dy, ev->type);
                 d->axis[0] += dx;
                 d->axis[1] += dy;
                 if (dx)
@@ -626,6 +627,8 @@ static HRESULT WINAPI dev_GetDeviceState(DEV *d, DWORD size, uint8_t *data)
             data[ofs] = d->kind == KIND_KEYBOARD ? d->keys[DIDFT_INSTANCE(o[i].type)] : d->buttons[i - 3];
         }
     }
+    if (d->kind == KIND_MOUSE)
+        ITRACE("dinput: GetDeviceState mouse %p -> %ld,%ld buttons %d%d", (void *)d, (long)d->axis[0], (long)d->axis[1], d->buttons[0] != 0, d->buttons[1] != 0);
     if (d->kind == KIND_MOUSE && !d->abs_axes)
         d->axis[0] = d->axis[1] = d->axis[2] = 0; /* relative data: the motion since the last call */
     pthread_mutex_unlock(&g_mu);
@@ -636,6 +639,7 @@ static HRESULT WINAPI dev_GetDeviceState(DEV *d, DWORD size, uint8_t *data)
  * the DirectInput 3 layout (16 bytes) has no uAppData. */
 static HRESULT WINAPI dev_GetDeviceData(DEV *d, DWORD objsize, uint8_t *out, DWORD *inout, DWORD flags)
 {
+    ITRACE("dinput: GetDeviceData %s %p want %u", d->kind == KIND_MOUSE ? "mouse" : "keyboard", (void *)d, inout ? (unsigned)*inout : 0);
     /* DIDEVICEOBJECTDATA (24 bytes, x86 20: a UINT_PTR uAppData ends it) or the 16-byte DX3 one */
     if (!inout || (objsize != (DWORD)(16 + sizeof(void *) + (sizeof(void *) == 8 ? 4 : 0)) && objsize != 16))
         return E_INVALIDARG;

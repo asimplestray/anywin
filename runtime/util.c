@@ -249,6 +249,13 @@ char *aw_unix_path(const char *w)
         buf[n++] = c;
     }
     buf[n] = 0;
+    /* Windows path normalization: a path that does not end in a separator loses its trailing spaces
+     * and periods ("DATA\\X.IDE " opens DATA\\X.IDE), unless its last segment is "." or ".." */
+    char *last = strrchr(buf, '/');
+    last = last ? last + 1 : buf;
+    if (n && strcmp(last, ".") && strcmp(last, ".."))
+        while (n > (size_t)(last - buf) && (buf[n - 1] == ' ' || buf[n - 1] == '.'))
+            buf[--n] = 0;
     if (!buf[0])
         strcpy(buf, "/");
     fix_case(buf);

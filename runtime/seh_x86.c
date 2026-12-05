@@ -904,6 +904,81 @@ static void ctx_from_uc(const ucontext_t *uc, CONTEXT *c)
     }
 }
 
+/* ---- the context of a suspended thread (SuspendThread, Get/SetThreadContext: sync.c) ---------- */
+size_t aw_ctx_size(void) { return sizeof(CONTEXT); }
+
+int aw_ctx_capture(const void *uc, void *out)
+{
+    ctx_from_uc(uc, out);
+    return 1;
+}
+
+/* the integer and control registers of a changed context; the FPU state is left as it was */
+void aw_ctx_apply(const void *ctx, void *uc)
+{
+    const CONTEXT *c = ctx;
+    greg_t *g = ((ucontext_t *)uc)->uc_mcontext.gregs;
+    g[REG_EAX] = c->Eax;
+    g[REG_ECX] = c->Ecx;
+    g[REG_EDX] = c->Edx;
+    g[REG_EBX] = c->Ebx;
+    g[REG_ESP] = c->Esp;
+    g[REG_EBP] = c->Ebp;
+    g[REG_ESI] = c->Esi;
+    g[REG_EDI] = c->Edi;
+    g[REG_EIP] = c->Eip;
+    g[REG_EFL] = c->EFlags;
+}
+
+/* copy the parts of a context that flags select */
+static void ctx_copy_parts(CONTEXT *d, const CONTEXT *s, DWORD f)
+{
+    if ((f & CONTEXT_CONTROL) == CONTEXT_CONTROL) {
+        d->Ebp = s->Ebp;
+        d->Eip = s->Eip;
+        d->SegCs = s->SegCs;
+        d->EFlags = s->EFlags;
+        d->Esp = s->Esp;
+        d->SegSs = s->SegSs;
+    }
+    if ((f & CONTEXT_INTEGER) == CONTEXT_INTEGER)
+        memcpy(&d->Edi, &s->Edi, 6 * sizeof(DWORD)); /* Edi, Esi, Ebx, Edx, Ecx, Eax */
+    if ((f & CONTEXT_SEGMENTS) == CONTEXT_SEGMENTS)
+        memcpy(&d->SegGs, &s->SegGs, 4 * sizeof(DWORD));
+    if ((f & CONTEXT_FLOATING_POINT) == CONTEXT_FLOATING_POINT)
+        d->FloatSave = s->FloatSave;
+    if ((f & CONTEXT_EXTENDED_REGISTERS) == CONTEXT_EXTENDED_REGISTERS)
+        memcpy(d->ExtendedRegisters, s->ExtendedRegisters, sizeof d->ExtendedRegisters);
+}
+
+void aw_ctx_get(void *dst, const void *src)
+{
+    CONTEXT *d = dst;
+    const CONTEXT *s = src;
+    DWORD f = d->ContextFlags;
+    ctx_copy_parts(d, s, f);
+    if ((f & (CONTEXT_i386 | 0x10)) == (CONTEXT_i386 | 0x10)) /* CONTEXT_DEBUG_REGISTERS */
+        d->Dr0 = d->Dr1 = d->Dr2 = d->Dr3 = d->Dr6 = d->Dr7 = 0;
+    d->ContextFlags = f & (s->ContextFlags | CONTEXT_i386 | 0x10);
+}
+
+void aw_ctx_set(void *dst, const void *src)
+{
+    const CONTEXT *s = src;
+    ctx_copy_parts(dst, s, s->ContextFlags);
+}
+
+/* GetThreadContext on the calling thread: the registers at this call */
+void aw_ctx_self(void *dst)
+{
+    CONTEXT here;
+    memset(&here, 0, sizeof here);
+    here.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+    __asm__ volatile("mov %%ebp, %0\n\tmov %%esp, %1\n\tcall 1f\n1:\tpop %2"
+                     : "=m"(here.Ebp), "=m"(here.Esp), "=r"(here.Eip));
+    aw_ctx_get(dst, &here);
+}
+
 static __thread uintptr_t inplace_eip;
 static __thread int inplace_count;
 

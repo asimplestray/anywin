@@ -20,6 +20,8 @@ static const GUID my_IID_IUnknown = {0, 0, 0, {0xc0, 0, 0, 0, 0, 0, 0, 0x46}};
 static const GUID my_IID_IMMDeviceEnumerator = {0xa95664d2, 0x9614, 0x4f35, {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}};
 static const GUID my_IID_IAudioClient = {0x1cb9ad4c, 0xdbfa, 0x4c32, {0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2}};
 static const GUID my_IID_IAudioRenderClient = {0xf294acfc, 0x3146, 0x4483, {0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2}};
+static const GUID my_IID_IMMEndpoint = {0x1be09788, 0x6894, 0x4089, {0x85, 0x86, 0x9a, 0x2a, 0x6c, 0x26, 0x5a, 0xc5}};
+static const GUID my_IID_IMMDevice = {0xd666063f, 0x1587, 0x4e43, {0x81, 0xf1, 0xb9, 0x48, 0xe8, 0x07, 0x36, 0x3f}};
 
 #define MY_E_NOTFOUND ((HRESULT)0x80070490)
 
@@ -112,6 +114,22 @@ static int run_dynamic(IMMDeviceEnumerator *en)
     check(collection_count(en, eRender, DEVICE_STATE_ACTIVE) == 1, "render collection has one endpoint", 0);
     check(collection_count(en, eCapture, DEVICE_STATEMASK_ALL) == 0, "capture collection is empty", 0);
     check(collection_count(en, eRender, DEVICE_STATE_DISABLED) == 0, "disabled-only collection is empty", 0);
+
+    /* IMMEndpoint: a second interface of the same object, reporting the data flow */
+    IMMEndpoint *ep = NULL;
+    hr = dev->lpVtbl->QueryInterface(dev, &my_IID_IMMEndpoint, (void **)&ep);
+    check(SUCCEEDED(hr) && ep, "IMMDevice -> IMMEndpoint", hr);
+    if (ep) {
+        EDataFlow flow = eAll;
+        hr = ep->lpVtbl->GetDataFlow(ep, &flow);
+        check(SUCCEEDED(hr) && flow == eRender, "IMMEndpoint::GetDataFlow -> eRender", hr);
+        IMMDevice *back = NULL;
+        hr = ep->lpVtbl->QueryInterface(ep, &my_IID_IMMDevice, (void **)&back);
+        check(SUCCEEDED(hr) && back == dev, "IMMEndpoint -> the same IMMDevice", hr);
+        if (back)
+            back->lpVtbl->Release(back);
+        ep->lpVtbl->Release(ep);
+    }
 
     LPWSTR id = NULL;
     hr = dev->lpVtbl->GetId(dev, &id);

@@ -140,7 +140,10 @@ void plat_add_fd_source(int (*fill)(struct pollfd *pf, int max), void (*ready)(s
 void plat_cursor_pos(int *x, int *y);
 void plat_keymap_held(uint8_t held[512]);
 int plat_raw_motion(int on);                           /* PEV_RAWMOTION events on / off; 0: not available */              /* last PEV_KEYMAP: held[scancode] (0x100 = extended) */
-void plat_screen_size(int *w, int *h);
+void plat_screen_size(int *w, int *h);             /* the screen Windows sees (the virtual mode's size) */
+void plat_screen_size_real(int *w, int *h);        /* the X screen's own size */
+int plat_scaled_size(int w, int h, int *xw, int *xh); /* X size of a virtual-screen size; 0: no virtual mode */
+void plat_set_virtual_mode(int w, int h);          /* ChangeDisplaySettings: 0, 0 = the X screen's own mode */
 void plat_set_cursor(uint32_t win, int idc);         /* IDC_* numeric id (32512 = IDC_ARROW ...) */
 int  plat_grab(uint32_t win, int on);                /* pointer+keyboard grab (popup menus) */
 void plat_clipboard_set(const char *utf8);           /* take CLIPBOARD ownership */

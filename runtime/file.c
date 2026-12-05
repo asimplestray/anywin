@@ -114,11 +114,29 @@ static void win_full_path(const char *in, char *out, size_t cap)
         snprintf(joined, sizeof joined, "%s", in);
     else if (in[0] == '\\' || in[0] == '/')
         snprintf(joined, sizeof joined, "%.2s%s", cwd, in);
-    else if (isalpha((unsigned char)in[0]) && in[1] == ':')
-        snprintf(joined, sizeof joined, "%c:\\%s", toupper((unsigned char)in[0]), in + 2);
+    else if (isalpha((unsigned char)in[0]) && in[1] == ':') {
+        /* drive-relative ("Z:." or "Z:dir"): relative to that drive's current directory, which is
+         * the process's current directory on its own drive (the MSVC CRT's _getcwd asks for "X:."),
+         * else the drive's root (no per-drive directories are kept) */
+        if (toupper((unsigned char)in[0]) == toupper((unsigned char)cwd[0]) && cwd[1] == ':')
+            snprintf(joined, sizeof joined, "%s%s%s", cwd, cwd[strlen(cwd) - 1] == '\\' ? "" : "\\", in + 2);
+        else
+            snprintf(joined, sizeof joined, "%c:\\%s", toupper((unsigned char)in[0]), in + 2);
+    }
     else
         snprintf(joined, sizeof joined, "%s%s%s", cwd, cwd[strlen(cwd) - 1] == '\\' ? "" : "\\", in);
 
+    /* trailing spaces and periods of a path that does not end in a separator are dropped, as in
+     * aw_unix_path (a last segment of "." or ".." is resolved below instead) */
+    {
+        size_t jl0 = strlen(joined);
+        const char *seg = joined + jl0;
+        while (seg > joined && seg[-1] != '\\' && seg[-1] != '/')
+            seg--;
+        if (strcmp(seg, ".") && strcmp(seg, ".."))
+            while (jl0 > (size_t)(seg - joined) && (joined[jl0 - 1] == ' ' || joined[jl0 - 1] == '.'))
+                joined[--jl0] = 0;
+    }
     /* normalize: drive root first, then components with . and .. resolved */
     char comps[8192] = "";
     size_t cl = 0;
@@ -208,6 +226,7 @@ static HANDLE open_file(const char *wpath, DWORD access, DWORD disp, DWORD flags
     int fd = open(u, of | O_CLOEXEC, 0666);
     if (fd < 0) {
         int e = errno;
+        TRACE("CreateFile \"%s\" (%s) failed: %s", wpath, u, strerror(e));
         free(u);
         aw_set_last_error(aw_errno_to_win(e));
         return INVALID_HANDLE_VALUE;

@@ -178,6 +178,10 @@ void *aw_find_export(const char *module, const char *name);
 extern int aw_debug;
 #define TRACE(...) do { if (aw_debug) aw_log(__VA_ARGS__); } while (0)
 void aw_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* input path trace (ANYWIN_INPUT_TRACE=1): one line per step, with a millisecond clock and the thread */
+extern int aw_itrace_on;
+void aw_itrace(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+#define ITRACE(...) do { if (aw_itrace_on) aw_itrace(__VA_ARGS__); } while (0)
 void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 
 /* TEB / PEB field offsets. The TEB is reached through %gs on x86-64 and %fs on x86, as on Windows. */

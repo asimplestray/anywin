@@ -97,62 +97,124 @@ typedef struct {
     size_t n;
 } IMG;
 
-/* dynamic function tables (RtlAddFunctionTable, stk_kernel.c): code outside any module, e.g. JIT output */
-#define DYN_TABLES 64
-static struct { const RUNTIME_FUNCTION *tab; uint32_t n; uint64_t base; } dyn_tab[DYN_TABLES];
+/* dynamic function tables: code outside any module, e.g. JIT output.
+ *   - RtlAddFunctionTable (stk_kernel.c): a fixed table, identified by its address.
+ *   - RtlAddGrowableFunctionTable (below): the caller keeps the array, sorted, and appends to it,
+ *     publishing each new count with RtlGrowFunctionTable; identified by a handle (the record).
+ * A table covers [lo, hi): the growable range as given, or the span of a fixed table's entries,
+ * so a lookup skips tables whose range does not hold the pc. A JIT registers one table per code
+ * chunk, so the list grows without a fixed limit. */
+typedef struct dyn_table {
+    struct dyn_table *next;
+    const RUNTIME_FUNCTION *tab;
+    uint32_t n;
+    uint64_t base, lo, hi;
+} dyn_table;
+static dyn_table *dyn_list;
 static pthread_mutex_t dyn_lock = PTHREAD_MUTEX_INITIALIZER;
 static volatile int dyn_count; /* registered tables: lets the common lookup skip the lock */
 
-int aw_seh_add_function_table(const void *table, uint32_t count, uint64_t base)
+static dyn_table *dyn_add(const RUNTIME_FUNCTION *table, uint32_t count, uint64_t base, uint64_t lo, uint64_t hi)
 {
-    int ok = 0;
+    dyn_table *t = calloc(1, sizeof *t);
+    if (!t)
+        return NULL;
+    t->tab = table;
+    t->n = count;
+    t->base = base;
+    t->lo = lo;
+    t->hi = hi;
     pthread_mutex_lock(&dyn_lock);
-    for (int i = 0; i < DYN_TABLES && !ok; i++)
-        if (!dyn_tab[i].tab) {
-            dyn_tab[i].tab = table;
-            dyn_tab[i].n = count;
-            dyn_tab[i].base = base;
-            dyn_count++;
-            ok = 1;
+    t->next = dyn_list;
+    dyn_list = t;
+    dyn_count++;
+    pthread_mutex_unlock(&dyn_lock);
+    return t;
+}
+
+/* unlink the record that matches (by record when rec is set, else by table address) */
+static int dyn_remove(const dyn_table *rec, const void *table)
+{
+    dyn_table *gone = NULL;
+    pthread_mutex_lock(&dyn_lock);
+    for (dyn_table **pp = &dyn_list; *pp; pp = &(*pp)->next)
+        if (rec ? *pp == rec : (*pp)->tab == table) {
+            gone = *pp;
+            *pp = gone->next;
+            dyn_count--;
+            break;
         }
     pthread_mutex_unlock(&dyn_lock);
-    return ok;
+    free(gone);
+    return gone != NULL;
+}
+
+int aw_seh_add_function_table(const void *table, uint32_t count, uint64_t base)
+{
+    const RUNTIME_FUNCTION *t = table;
+    uint64_t lo = UINT64_MAX, hi = 0;
+    for (uint32_t k = 0; k < count; k++) {
+        if (base + t[k].BeginAddress < lo)
+            lo = base + t[k].BeginAddress;
+        if (base + t[k].EndAddress > hi)
+            hi = base + t[k].EndAddress;
+    }
+    return dyn_add(t, count, base, lo, hi) != NULL;
 }
 
 int aw_seh_delete_function_table(const void *table)
 {
-    int ok = 0;
-    pthread_mutex_lock(&dyn_lock);
-    for (int i = 0; i < DYN_TABLES; i++)
-        if (dyn_tab[i].tab == table) {
-            dyn_tab[i].tab = NULL;
-            dyn_count--;
-            ok = 1;
-        }
-    pthread_mutex_unlock(&dyn_lock);
-    return ok;
+    return dyn_remove(NULL, table);
 }
 
 static int dyn_img_of(uint64_t pc, IMG *im)
 {
     int found = 0;
     pthread_mutex_lock(&dyn_lock);
-    for (int i = 0; i < DYN_TABLES && !found; i++) {
-        if (!dyn_tab[i].tab || pc < dyn_tab[i].base)
+    for (const dyn_table *d = dyn_list; d && !found; d = d->next) {
+        if (pc < d->lo || pc >= d->hi)
             continue;
-        uint32_t rva = (uint32_t)(pc - dyn_tab[i].base);
-        const RUNTIME_FUNCTION *t = dyn_tab[i].tab;
-        for (uint32_t k = 0; k < dyn_tab[i].n; k++)
-            if (rva >= t[k].BeginAddress && rva < t[k].EndAddress) {
-                im->base = dyn_tab[i].base;
-                im->pdata = t;
-                im->n = dyn_tab[i].n;
+        uint32_t rva = (uint32_t)(pc - d->base);
+        for (uint32_t k = 0; k < d->n; k++)
+            if (rva >= d->tab[k].BeginAddress && rva < d->tab[k].EndAddress) {
+                im->base = d->base;
+                im->pdata = d->tab;
+                im->n = d->n;
                 found = 1;
                 break;
             }
     }
     pthread_mutex_unlock(&dyn_lock);
     return found;
+}
+
+/* Windows 8+: RVAs are relative to RangeBase; returns an NTSTATUS */
+API(ntdll, DWORD, RtlAddGrowableFunctionTable,
+    (void **handle, RUNTIME_FUNCTION *table, DWORD count, DWORD max_count, uint64_t range_base, uint64_t range_end))
+{
+    if (!handle || !table || count > max_count || range_end <= range_base)
+        return 0xC000000Du; /* STATUS_INVALID_PARAMETER */
+    dyn_table *t = dyn_add(table, count, range_base, range_base, range_end);
+    if (!t)
+        return 0xC0000017u; /* STATUS_NO_MEMORY */
+    *handle = t;
+    return 0;
+}
+
+API(ntdll, void, RtlGrowFunctionTable, (void *handle, DWORD count))
+{
+    pthread_mutex_lock(&dyn_lock);
+    for (dyn_table *d = dyn_list; d; d = d->next)
+        if (d == handle) {
+            d->n = count;
+            break;
+        }
+    pthread_mutex_unlock(&dyn_lock);
+}
+
+API(ntdll, void, RtlDeleteGrowableFunctionTable, (void *handle))
+{
+    dyn_remove(handle, NULL);
 }
 
 static int img_of(uint64_t pc, IMG *im)
@@ -541,10 +603,49 @@ static int on_altstack(uint64_t sp)
            sp < (uint64_t)ss.ss_sp + ss.ss_size;
 }
 
+/* A fault's dispatch runs on the signal stack; on Windows it runs on the thread's own stack, and
+ * handler code relies on the TEB's StackBase/StackLimit naming the stack it runs on (__chkstk
+ * probes pages from StackLimit down to the new stack pointer, so a large frame on the signal stack
+ * would probe below the thread's stack). While the dispatch runs there the TEB names the signal
+ * stack; leaving it (back to the fault, an unwind, a catch block on the thread's stack) puts the
+ * thread's own bounds back. */
+static __thread struct {
+    void *base, *limit;
+    int active;
+} alt_teb;
+/* the thread's own context while a fault's dispatch runs on the signal stack (aw_ctx_capture) */
+static __thread const CONTEXT *fault_ctx;
+
+static void alt_teb_enter(void)
+{
+    stack_t ss;
+    uint8_t *t = (uint8_t *)aw_teb_current();
+    if (alt_teb.active || !t || sigaltstack(NULL, &ss) || !(ss.ss_flags & SS_ONSTACK))
+        return;
+    alt_teb.base = *(void **)(t + AW_TEB_STACKBASE);
+    alt_teb.limit = *(void **)(t + AW_TEB_STACKLIMIT);
+    alt_teb.active = 1;
+    *(void **)(t + AW_TEB_STACKBASE) = (uint8_t *)ss.ss_sp + ss.ss_size;
+    *(void **)(t + AW_TEB_STACKLIMIT) = ss.ss_sp;
+}
+
+static void alt_teb_leave(void)
+{
+    fault_ctx = NULL;
+    if (!alt_teb.active)
+        return;
+    uint8_t *t = (uint8_t *)aw_teb_current();
+    *(void **)(t + AW_TEB_STACKBASE) = alt_teb.base;
+    *(void **)(t + AW_TEB_STACKLIMIT) = alt_teb.limit;
+    alt_teb.active = 0;
+}
+
 /* the walk records and fault state of the dispatches that running at rsp abandons */
 static void abandon_below(uint64_t rsp)
 {
     int on_alt = on_altstack(rsp);
+    if (!on_alt)
+        alt_teb_leave();
     CONT *k = ktop;
     while (k && (k->sig ? (on_alt ? (uint64_t)k < rsp : 1) : (!on_alt && (uint64_t)k < rsp)))
         k = k->prev;
@@ -1190,6 +1291,83 @@ static void ctx_to_uc(const CONTEXT *c, ucontext_t *uc)
         memcpy(uc->uc_mcontext.fpregs, c->FltSave, sizeof c->FltSave);
 }
 
+/* ---- the context of a suspended thread (SuspendThread, Get/SetThreadContext: sync.c) ---------- */
+size_t aw_ctx_size(void) { return sizeof(CONTEXT); }
+
+/* The context a suspend signal interrupted. During a fault's dispatch the thread runs on the signal
+ * stack, which is not its stack: the faulting context is reported instead, and since resuming it
+ * is the dispatch's business it cannot be changed (returns 0). */
+int aw_ctx_capture(const void *uc, void *out)
+{
+    const ucontext_t *u = uc;
+    CONTEXT *c = out;
+    int live = !(fault_ctx && on_altstack((uint64_t)u->uc_mcontext.gregs[REG_RSP]));
+    if (live)
+        ctx_from_uc(u, c);
+    else
+        memcpy(c, fault_ctx, sizeof *c);
+    c->SegCs = 0x33; /* the selectors a Windows x64 thread runs with */
+    c->SegSs = c->SegDs = c->SegEs = c->SegGs = 0x2b;
+    c->SegFs = 0x53;
+    return live;
+}
+
+void aw_ctx_apply(const void *ctx, void *uc) { ctx_to_uc(ctx, uc); }
+
+/* copy the parts of a context that flags select (CONTEXT_CONTROL, _INTEGER, _SEGMENTS,
+ * _FLOATING_POINT; debug registers are always 0) */
+static void ctx_copy_parts(CONTEXT *d, const CONTEXT *s, uint32_t f)
+{
+    if (f & 1) {
+        d->SegCs = s->SegCs;
+        d->SegSs = s->SegSs;
+        d->EFlags = s->EFlags;
+        d->Rsp = s->Rsp;
+        d->Rip = s->Rip;
+    }
+    if (f & 2) {
+        uint64_t rsp = d->Rsp;
+        memcpy(&d->Rax, &s->Rax, (size_t)((char *)&d->Rip - (char *)&d->Rax));
+        d->Rsp = rsp; /* Rsp is a control register */
+    }
+    if (f & 4) {
+        d->SegDs = s->SegDs;
+        d->SegEs = s->SegEs;
+        d->SegFs = s->SegFs;
+        d->SegGs = s->SegGs;
+    }
+    if (f & 8) {
+        memcpy(d->FltSave, s->FltSave, sizeof d->FltSave);
+        d->MxCsr = s->MxCsr;
+    }
+}
+
+/* GetThreadContext: the parts dst->ContextFlags asks for */
+void aw_ctx_get(void *dst, const void *src)
+{
+    CONTEXT *d = dst;
+    uint32_t f = d->ContextFlags;
+    ctx_copy_parts(d, src, f);
+    if (f & 0x10)
+        d->Dr0 = d->Dr1 = d->Dr2 = d->Dr3 = d->Dr6 = d->Dr7 = 0;
+    d->ContextFlags = f & 0x10001fu;
+}
+
+/* SetThreadContext: the parts src->ContextFlags names replace those of the saved context */
+void aw_ctx_set(void *dst, const void *src)
+{
+    const CONTEXT *s = src;
+    ctx_copy_parts(dst, s, s->ContextFlags);
+}
+
+/* GetThreadContext on the calling thread */
+void aw_ctx_self(void *dst)
+{
+    CONTEXT here;
+    __aw_ntdll_RtlCaptureContext(&here);
+    aw_ctx_get(dst, &here);
+}
+
 /* Crash report: the PE frames of the faulting thread as module+rva, walked with the unwind tables
  * (a frame at a pc that is not code is taken as a call through a bad pointer: [rsp] is the caller). */
 static void print_backtrace(CONTEXT *c)
@@ -1315,9 +1493,12 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
     }
 
     seh_busy = 1;
+    fault_ctx = &ctx;
+    alt_teb_enter();
     int resumed = dispatch(&rec, &ctx, 0, &resume);
     if (!resumed)
         resumed = unhandled(&rec, &ctx, &resume);
+    alt_teb_leave();
     seh_busy = 0;
     fetch_fault_set = 0;
     if (resumed) {

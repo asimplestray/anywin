@@ -84,6 +84,7 @@ runtime/opengl32_thunks.c
 runtime/gl_glue.c
 runtime/vulkan_1.c
 runtime/vulkan_thunks.c
+runtime/vulkan_scale.c
 runtime/gdi_d3dkmt.c
 runtime/callcount.c
 runtime/cxx_eh.c
@@ -189,3 +190,5 @@ runtime/net_resolv.c
 # runtime/steamclient.c is not listed: it is libanywin_steam.o, linked only with --steam (Makefile)
 runtime/dsound.c
 runtime/ddraw.c
+runtime/dpnhpast.c
+runtime/ntdll_time.c

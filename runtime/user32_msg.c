@@ -639,13 +639,16 @@ static void idle_wait(aw_queue *q, int max_ms)
         q->sleep_state = QS_POLL; /* a post from now on writes the wake pipe */
         pthread_mutex_unlock(&aw_wnd_lock);
         aw_plat_event ev;
+        ITRACE("msg: idle_wait as poller, timeout %d", timeout);
         int got = plat_poll(&ev, timeout);
         poller_release(q); /* before the event is dispatched: a handler may pump (nested loops) */
+        ITRACE("msg: idle_wait woke, event %d", got ? ev.type : -1);
         if (got)
             aw_input_dispatch(&ev);
         return;
     }
     /* another thread polls: sleep until a post, the role is free, or the timeout */
+    ITRACE("msg: idle_wait on the condition (another thread polls), timeout %d", timeout);
     q->sleep_state = QS_COND;
     g_cond_sleepers++;
     if (timeout < 0) {
@@ -733,12 +736,15 @@ static int get_message_core(aw_queue *q, MSG *m, HWND filter, UINT min, UINT max
                 if (mine)
                     g_poller_busy = 1;
                 pthread_mutex_unlock(&aw_wnd_lock);
-                if (!mine)
+                if (!mine) {
+                    ITRACE("msg: X events not read: another thread has the poller role");
                     break;
+                }
                 int one = plat_poll(&ev, 0);
                 poller_release(q);
                 if (!one)
                     break;
+                ITRACE("msg: dispatch X event type %d win %#x", ev.type, ev.win);
                 aw_input_dispatch(&ev);
                 got = 1;
             }
@@ -800,7 +806,9 @@ void aw_msg_idle_wait(int max_ms)
 static BOOL get_message(MSG *m, HWND h, UINT min, UINT max)
 {
     if (!m) return -1;
+    ITRACE("msg: GetMessage(hwnd %p) enter", (void *)h);
     aw_get_message(aw_queue_current(), m, h, min, max, 1, 1);
+    ITRACE("msg: GetMessage -> msg %#x", m->message);
     return m->message != WM_QUIT;
 }
 
@@ -810,7 +818,10 @@ API(user32, BOOL, GetMessageW, (MSG *m, HWND h, UINT min, UINT max)) { return ge
 static BOOL peek_message(MSG *m, HWND h, UINT min, UINT max, UINT remove)
 {
     if (!m) return FALSE;
-    return aw_get_message(aw_queue_current(), m, h, min, max, (remove & 1) ? 1 : 0, 0) ? TRUE : FALSE;
+    BOOL r = aw_get_message(aw_queue_current(), m, h, min, max, (remove & 1) ? 1 : 0, 0) ? TRUE : FALSE;
+    if (r) ITRACE("msg: PeekMessage(hwnd %p, %#x-%#x, remove %#x) -> msg %#x wp %#lx lp %#lx", (void *)h, min, max, remove, m->message, (unsigned long)m->wParam, (unsigned long)m->lParam);
+    else ITRACE("msg: PeekMessage(hwnd %p, %#x-%#x, remove %#x) -> none", (void *)h, min, max, remove);
+    return r;
 }
 
 API(user32, BOOL, PeekMessageA, (MSG *m, HWND h, UINT min, UINT max, UINT remove)) { return peek_message(m, h, min, max, remove); }
@@ -819,7 +830,9 @@ API(user32, BOOL, PeekMessageW, (MSG *m, HWND h, UINT min, UINT max, UINT remove
 API(user32, BOOL, WaitMessage, (void))
 {
     MSG m;
+    ITRACE("msg: WaitMessage enter");
     aw_get_message(aw_queue_current(), &m, NULL, 0, 0, 0, 1);
+    ITRACE("msg: WaitMessage -> msg %#x", m.message);
     return TRUE;
 }
 

@@ -1422,12 +1422,14 @@ API(kernel32, SIZE_T, VirtualQuery, (const void *addr, void *buf, SIZE_T len))
         mbi.State = MEM_FREE;
         mbi.Protect = PAGE_NOACCESS;
     } else {
-        size_t lo = prot_run_lo(&m, (size_t)i), hi = prot_run_hi(&m, (size_t)i);
+        /* as on Windows, the region starts at the page holding addr and runs forward: stack
+         * scanners (Boehm GC) take BaseAddress + RegionSize as the top of a thread's stack */
+        size_t hi = prot_run_hi(&m, (size_t)i);
         size_t al = alloc_lo(&m, (size_t)i);
-        mbi.BaseAddress = (void *)m.e[lo].start;
+        mbi.BaseAddress = (void *)pg;
         mbi.AllocationBase = (void *)m.e[al].start;
         mbi.AllocationProtect = win_prot_of(&m.e[al]);
-        mbi.RegionSize = m.e[hi].end - m.e[lo].start;
+        mbi.RegionSize = m.e[hi].end - pg;
         mbi.State = MEM_COMMIT;
         mbi.Protect = win_prot_of(&m.e[i]);
         mbi.Type = mem_type_of(m.e[i].path);

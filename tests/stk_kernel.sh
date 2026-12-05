@@ -24,7 +24,7 @@ done
 x86_64-w64-mingw32-windres "$root/tests/stk_kernel_probe.rc" -O coff -o "$build/stk_kernel_probe_res.o" || exit 1
 x86_64-w64-mingw32-gcc -O1 -Wall -ffreestanding -fno-builtin -nostdlib -e entry -o "$exe" \
     "$root/tests/stk_kernel_probe.c" "$build/stk_kernel_probe_res.o" \
-    -lkernel32 -ladvapi32 -lshell32 -lws2_32 -liphlpapi -ldnsapi -lole32 -lrpcrt4 -lversion -luuid \
+    -lkernel32 -ladvapi32 -lshell32 -lws2_32 -liphlpapi -ldnsapi -lole32 -lrpcrt4 -lversion -luuid -lntdll \
     || { echo "stk_kernel: mingw compile failed"; exit 1; }
 "$bin" -r "$rt" "$exe" -o "$out" >"$out.relink.log" 2>&1 || { cat "$out.relink.log"; echo "stk_kernel: relink failed"; exit 1; }
 grep -q ', 0 unimplemented' "$out.relink.log" || { cat "$out.relink.log"; echo "stk_kernel: unimplemented imports"; exit 1; }

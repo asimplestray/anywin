@@ -393,10 +393,10 @@ int aw_vmem_query(uintptr_t addr, void *out)
         pthread_mutex_unlock(&vlock);
         return 0;
     }
+    /* as on Windows, the region starts at the page holding addr and runs forward over pages
+     * with the same state (stack scanners take BaseAddress + RegionSize as the region's end) */
     size_t i = (addr - v->base) / PG, lo = i, hi = i;
     uint16_t st = v->pg[i];
-    while (lo > 0 && v->pg[lo - 1] == st)
-        lo--;
     while (hi + 1 < v->npages && v->pg[hi + 1] == st)
         hi++;
     memset(m, 0, sizeof *m);

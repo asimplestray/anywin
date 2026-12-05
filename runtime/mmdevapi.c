@@ -90,6 +90,7 @@ static const GUID_S IID_IUnknown_ = {0x00000000, 0x0000, 0x0000, {0xC0, 0, 0, 0,
 static const GUID_S IID_IMMDeviceEnumerator = {0xA95664D2, 0x9614, 0x4F35, {0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}};
 static const GUID_S IID_IMMDevice = {0xD666063F, 0x1587, 0x4E43, {0x81, 0xF1, 0xB9, 0x48, 0xE8, 0x07, 0x36, 0x3F}};
 static const GUID_S IID_IMMDeviceCollection = {0x0BD7A1BE, 0x7A1A, 0x44DB, {0x83, 0x97, 0xCC, 0x53, 0x92, 0x38, 0x7B, 0x5E}};
+static const GUID_S IID_IMMEndpoint = {0x1BE09788, 0x6894, 0x4089, {0x85, 0x86, 0x9A, 0x2A, 0x6C, 0x26, 0x5A, 0xC5}};
 static const GUID_S IID_IPropertyStore = {0x886D8EEB, 0x8CF2, 0x4446, {0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99}};
 static const GUID_S IID_IAudioClient = {0x1CB9AD4C, 0xDBFA, 0x4C32, {0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2}};
 static const GUID_S IID_IAudioRenderClient = {0xF294ACFC, 0x3146, 0x4483, {0xA7, 0xBF, 0xAD, 0xDC, 0xA7, 0xC2, 0x60, 0xE2}};
@@ -203,6 +204,8 @@ static int endpoint_available(void)
  * ====================================================================== */
 typedef struct { const void *vtbl; LONG refs; } ca_obj; /* enumerator, device, property store */
 typedef struct { const void *vtbl; LONG refs; UINT count; } ca_collection;
+/* the endpoint: IMMDevice, and IMMEndpoint as a second interface of the same object */
+typedef struct { const void *vtbl; LONG refs; const void *ep_vtbl; } ca_device;
 
 typedef struct ca_client {
     const void *vtbl;
@@ -226,7 +229,7 @@ typedef struct ca_client {
 
 typedef struct { const void *vtbl; LONG refs; ca_client *client; } ca_render;
 
-static const void *const enum_vtbl[], *const dev_vtbl[], *const coll_vtbl[], *const ps_vtbl[];
+static const void *const enum_vtbl[], *const dev_vtbl[], *const ep_vtbl[], *const coll_vtbl[], *const ps_vtbl[];
 static const void *const client_vtbl[], *const render_vtbl[];
 
 static LONG ref_inc(LONG *r) { return __atomic_add_fetch(r, 1, __ATOMIC_ACQ_REL); }
@@ -269,8 +272,11 @@ static const WCHAR endpoint_id[] = {'{', '0', '.', '0', '.', '0', '.', '0', '0',
 
 static HRESULT new_device(void **out)
 {
-    *out = new_obj(dev_vtbl, sizeof(ca_obj));
-    return *out ? S_OK : E_OUTOFMEMORY;
+    ca_device *d = new_obj(dev_vtbl, sizeof(ca_device));
+    if (d)
+        d->ep_vtbl = ep_vtbl;
+    *out = d;
+    return d ? S_OK : E_OUTOFMEMORY;
 }
 
 /* the endpoint mix format: 32-bit float stereo at 48 kHz, WAVE_FORMAT_EXTENSIBLE */
@@ -387,6 +393,12 @@ static HRESULT client_create(void **out);
 
 static HRESULT WINAPI dev_qi(void *This, const GUID_S *iid, void **out)
 {
+    if (out && guid_eq(iid, &IID_IMMEndpoint)) {
+        ca_device *d = This;
+        ref_inc(&d->refs);
+        *out = &d->ep_vtbl;
+        return S_OK;
+    }
     return obj_qi(This, iid, out, &IID_IMMDevice);
 }
 static HRESULT WINAPI dev_Activate(void *This, const GUID_S *iid, DWORD clsctx, void *params, void **out)
@@ -430,6 +442,22 @@ static HRESULT WINAPI dev_GetState(void *This, DWORD *state)
     if (!state)
         return E_POINTER;
     *state = DEVICE_STATE_ACTIVE;
+    return S_OK;
+}
+
+/* ======================================================================
+ * IMMEndpoint: the device's data flow. The one endpoint renders.
+ * ====================================================================== */
+static ca_device *ep_dev(void *This) { return (ca_device *)((uint8_t *)This - offsetof(ca_device, ep_vtbl)); }
+static HRESULT WINAPI ep_qi(void *This, const GUID_S *iid, void **out) { return dev_qi(ep_dev(This), iid, out); }
+static ULONG WINAPI ep_addref(void *This) { return obj_addref(ep_dev(This)); }
+static ULONG WINAPI ep_release(void *This) { return obj_release(ep_dev(This)); }
+static HRESULT WINAPI ep_GetDataFlow(void *This, int *flow)
+{
+    (void)This;
+    if (!flow)
+        return E_POINTER;
+    *flow = E_RENDER;
     return S_OK;
 }
 
@@ -939,6 +967,7 @@ static const void *const coll_vtbl[] = {(void *)co_qi, (void *)obj_addref, (void
 static const void *const dev_vtbl[] = {(void *)dev_qi,    (void *)obj_addref,         (void *)obj_release,
                                        (void *)dev_Activate, (void *)dev_OpenPropertyStore, (void *)dev_GetId,
                                        (void *)dev_GetState};
+static const void *const ep_vtbl[] = {(void *)ep_qi, (void *)ep_addref, (void *)ep_release, (void *)ep_GetDataFlow};
 static const void *const ps_vtbl[] = {(void *)ps_qi,       (void *)obj_addref, (void *)obj_release,
                                       (void *)ps_GetCount, (void *)ps_GetAt,   (void *)ps_GetValue,
                                       (void *)ps_SetValue, (void *)ps_Commit};

@@ -152,10 +152,12 @@ API(ntdll, DWORD, RtlNtStatusToDosError, (LONG status))
 }
 
 /* ---- high resolution counter and local time ----------------------------- */
+/* 10 MHz, as Windows reports on current hardware: 32-bit programs keep tick differences in 32 bits
+ * (a 1 GHz counter wraps them every 4.3 s, a 10 MHz one every 7 minutes) */
 API(kernel32, BOOL, QueryPerformanceFrequency, (int64_t *freq))
 {
     if (freq)
-        *freq = 1000000000;
+        *freq = 10000000;
     return TRUE;
 }
 
@@ -164,7 +166,7 @@ API(kernel32, BOOL, QueryPerformanceCounter, (int64_t *count))
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     if (count)
-        *count = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+        *count = (int64_t)ts.tv_sec * 10000000 + ts.tv_nsec / 100;
     return TRUE;
 }
 
