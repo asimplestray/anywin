@@ -2,6 +2,7 @@
 # counterpart in SCOPED_SRCS32, or not ported yet.
 # x64 SEH (unwind tables, RtlVirtualUnwind) and MSVC x64 C++ EH/RTTI: x86 counterparts in SCOPED_SRCS32
 runtime/seh.c
+runtime/cxx_frame_x64.c
 runtime/cxx_eh.c
 runtime/msvcrt_cxx.c
 runtime/msvcrt_jmp.c

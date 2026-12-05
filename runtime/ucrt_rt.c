@@ -586,24 +586,16 @@ API(msvcrt, void, _purecall, (void))
     fatal_exit("R6025\n- pure virtual function call");
 }
 
+/* std::terminate: the thread's terminate handler (set_terminate, cxx_except.c), then abort */
+extern void cxx_terminate(void) __attribute__((noreturn));
 API(msvcrt, void, __std_terminate, (void))
 {
-    fatal_exit("terminate called");
+    cxx_terminate();
 }
 
 API(msvcrt, void, terminate, (void))
 {
-    fatal_exit("terminate called");
-}
-
-API(msvcrt, int, __uncaught_exception, (void))
-{
-    return 0;
-}
-
-API(msvcrt, int, __uncaught_exceptions, (void))
-{
-    return 0;
+    cxx_terminate();
 }
 
 extern void AWCDECL __aw_msvcrt__assert(const char *msg, const char *file, unsigned line);

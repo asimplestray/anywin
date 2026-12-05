@@ -87,6 +87,8 @@ runtime/vulkan_thunks.c
 runtime/gdi_d3dkmt.c
 runtime/callcount.c
 runtime/cxx_eh.c
+runtime/cxx_except.c
+runtime/cxx_frame_x64.c
 runtime/ucrt_math.c
 runtime/k32_mem.c
 runtime/k32_sysinfo.c

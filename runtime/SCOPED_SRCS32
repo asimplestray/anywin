@@ -1,2 +1,3 @@
 # Runtime sources that only the 32-bit (x86) runtime builds, in addition to SCOPED_SRCS.
 runtime/seh_x86.c
+runtime/cxx_frame_x86.c
