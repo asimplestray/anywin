@@ -5,7 +5,9 @@
 # exist) it compiles tests/NAME_probe.c (with tests/NAME.rc when present) in BUILD_DIR/NAME.ARCH/,
 # relinks it with the matching runtime (no import may be left unimplemented), runs it under
 # xvfb-run from that directory and checks its output: no "FAIL" line and a last summary line
-# "NAME: 0 failures". A test may define gui_probe_prepare ARCH WORKDIR GCC, called before the
+# "NAME: 0 failures". A test may define gui_probe_prebuild ARCH WORKDIR GCC WINDRES, called before
+# the probe is compiled (to build DLLs it links with: arguments written to WORKDIR/link.args are
+# added to the probe's compile command), and gui_probe_prepare ARCH WORKDIR GCC, called before the
 # probe runs (to build files the probe expects next to it).
 # Exit status of gui_probe: 0 PASS, 77 SKIP, 1 FAIL, 2 setup error.
 
@@ -40,7 +42,12 @@ gui_probe() {
             res=$work/$name.res.o
             (cd "$root/tests" && $windres -o "$res" "$rc") || { echo "$name: $arch windres failed"; fails=$((fails + 1)); continue; }
         fi
-        $gcc -O1 -Wall -o "$work/$name.exe" "$src" $res "$@" 2>"$work/cc.log" \
+        if declare -F gui_probe_prebuild >/dev/null; then
+            gui_probe_prebuild $arch "$work" $gcc $windres || { echo "$name: $arch prebuild failed"; fails=$((fails + 1)); continue; }
+        fi
+        local extra=
+        [ -f "$work/link.args" ] && extra=$(cat "$work/link.args")
+        $gcc -O1 -Wall -o "$work/$name.exe" "$src" $res "$@" $extra 2>"$work/cc.log" \
             || { cat "$work/cc.log"; echo "$name: $arch compile failed"; fails=$((fails + 1)); continue; }
         "$bin" "$work/$name.exe" -o "$work/$name" -r "$rt" >"$work/relink.log" 2>&1 \
             || { cat "$work/relink.log"; echo "$name: $arch relink failed"; fails=$((fails + 1)); continue; }
