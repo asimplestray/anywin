@@ -12,7 +12,8 @@ static int fails;
 #define CHK(c, ...) do { if (c) printf("ok   "); else { printf("FAIL "); fails++; } printf(__VA_ARGS__); printf("\n"); } while (0)
 
 static int n_selchanging, n_selchange, n_click, veto_sel, n_tab_draw, tab_draw_ok;
-static int n_del;
+static int n_del, n_measure;
+static UINT measure_id;
 static DELETEITEMSTRUCT dels[16];
 
 static LRESULT CALLBACK parent_proc(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -44,9 +45,15 @@ static LRESULT CALLBACK parent_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         }
         return TRUE;
     }
-    case WM_MEASUREITEM:
-        ((MEASUREITEMSTRUCT *)l)->itemHeight = 16;
+    case WM_MEASUREITEM: {
+        MEASUREITEMSTRUCT *mi = (MEASUREITEMSTRUCT *)l;
+        if (mi->CtlType == ODT_LISTBOX && mi->CtlID == 500) {
+            n_measure++;
+            measure_id = mi->itemID;
+        }
+        mi->itemHeight = 16;
         return TRUE;
+    }
     }
     return DefWindowProcA(h, m, w, l);
 }
@@ -198,10 +205,12 @@ static void check_del(int k, UINT type, UINT id, UINT item, HWND hwnd, ULONG_PTR
 static void test_delete(HWND parent)
 {
     HWND lb = CreateWindowExA(0, "LISTBOX", "", WS_CHILD | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS, 0, 0, 100, 100, parent, (HMENU)500, NULL, NULL);
+    CHK(n_measure == 1 && measure_id == (UINT)-1, "LBS_OWNERDRAWFIXED: one WM_MEASUREITEM at creation, itemID -1 (%d, %d)", n_measure, (int)measure_id);
     for (int i = 0; i < 3; i++) {
         SendMessageA(lb, LB_ADDSTRING, 0, (LPARAM) "item");
         SendMessageA(lb, LB_SETITEMDATA, i, 0xAB00 + i);
     }
+    CHK(n_measure == 1, "fixed-height items are not measured");
     n_del = 0;
     CHK(SendMessageA(lb, LB_DELETESTRING, 1, 0) == 2, "LB_DELETESTRING");
     CHK(n_del == 1, "one WM_DELETEITEM (%d)", n_del);

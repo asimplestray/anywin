@@ -888,6 +888,7 @@ LRESULT WINAPI aw_listbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             memset(&mi, 0, sizeof mi);
             mi.CtlType = ODT_LISTBOX;
             mi.CtlID = (UINT)__aw_user32_GetDlgCtrlID(hwnd);
+            mi.itemID = (UINT)-1; /* no item yet (as Wine's LISTBOX_Create) */
             mi.itemHeight = (UINT)l->item_h;
             ctl_send_parent(hwnd, WM_MEASUREITEM, mi.CtlID, (LPARAM)&mi);
             if (mi.itemHeight > 0)
