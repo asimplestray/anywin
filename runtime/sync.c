@@ -1331,13 +1331,6 @@ API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name
     free(n);
     return h;
 }
-API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name))
-{
-    char *n = aw_w2u(name, -1);
-    HANDLE h = __aw_kernel32_OpenMutexA(access, inherit, n);
-    free(n);
-    return h;
-}
 API(kernel32, BOOL, ReleaseMutex, (HANDLE h))
 {
     aw_object *o = aw_handle_get(h, H_MUTEX);
