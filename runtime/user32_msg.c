@@ -1015,6 +1015,11 @@ LRESULT aw_defwndproc(aw_win *w, UINT msg, WPARAM wp, LPARAM lp, int unicode)
         aw_destroy_window_internal(w);
         return 0;
     case WM_SYSCOMMAND:
+        if (aw_hook_cbt(8 /* HCBT_SYSCOMMAND */, wp, lp))
+            return 0;
+        w = from(h);
+        if (!w)
+            return 0;
         switch (wp & 0xFFF0) {
         case SC_CLOSE:
             aw_call_proc(w, WM_CLOSE, 0, 0, w->unicode);

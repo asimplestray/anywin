@@ -54,6 +54,7 @@ run core_dialog      --tool x86_64-w64-mingw32-gcc -- "$root/tests/core_dialog.s
 run user32_menuinfo  --tool Xvfb -- "$root/tests/user32_menuinfo.sh" "$build"
 run user32_wndenum   --tool Xvfb -- "$root/tests/user32_wndenum.sh" "$build"
 run user32_minmax    --tool Xvfb -- "$root/tests/user32_minmax.sh" "$build"
+run user32_cbt       --tool Xvfb -- "$root/tests/user32_cbt.sh" "$build"
 run core_listbox     --tool x86_64-w64-mingw32-gcc -- "$root/tests/core_listbox.sh" "$build"
 run core_treeview    --tool x86_64-w64-mingw32-gcc -- "$root/tests/core_treeview.sh" "$build"
 run core_wsa_async --tool Xvfb -- "$root/tests/core_wsa_async.sh" "$build"

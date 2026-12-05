@@ -252,10 +252,43 @@ BOOL aw_show_window(aw_win *w, int cmd)
     aw_geom_gen++;
     return r;
 }
+/* WH_CBT HCBT_MINMAX for a command that changes the minimized / maximized state; a veto shows the
+ * window without changing that state */
+static int minmax_vetoed(aw_win *w, int cmd)
+{
+    if (!(aw_hook_mask & AW_HOOK_BIT(5)))
+        return 0;
+    int change;
+    switch (cmd) {
+    case SWC_SHOWMINIMIZED: case SWC_MINIMIZE: case SWC_SHOWMINNOACTIVE: case SWC_FORCEMINIMIZE:
+        change = !w->minimized;
+        break;
+    case SWC_SHOWMAXIMIZED:
+        change = !w->maximized;
+        break;
+    case SWC_HIDE: case SWC_SHOWNOACTIVATE: case SWC_SHOWNA: case SWC_SHOW:
+        change = 0;
+        break;
+    default: /* SW_SHOWNORMAL, SW_RESTORE, SW_SHOWDEFAULT */
+        change = w->minimized || w->maximized;
+        break;
+    }
+    return change && aw_hook_cbt(1 /* HCBT_MINMAX */, (WPARAM)w->hwnd, (LPARAM)cmd);
+}
+
 static BOOL aw_show_window_impl(aw_win *w, int cmd)
 {
     if (w->is_desktop)
         return FALSE;
+    int keep_state = 0;
+    if (minmax_vetoed(w, cmd)) {
+        HWND h = w->hwnd;
+        if (!(w = from(h)))
+            return FALSE;
+        keep_state = 1;
+        cmd = SWC_SHOWNA;
+    }
+    int saved_min = w->minimized, saved_max = w->maximized;
     int was = w->visible;
     int was_min = w->minimized;
     int want = 1;
@@ -285,6 +318,10 @@ static BOOL aw_show_window_impl(aw_win *w, int cmd)
         w->maximized = 0;
         activate = 1;
         break;
+    }
+    if (keep_state) {
+        w->minimized = saved_min;
+        w->maximized = saved_max;
     }
     w->visible = want ? 1 : 0;
     if (!w->parent && w->xwin) {
@@ -503,6 +540,20 @@ void aw_on_configure(aw_win *w, int x, int y, int cx, int cy)
     int oldw = w->rect.right - w->rect.left, oldh = w->rect.bottom - w->rect.top;
     if (x == oldx && y == oldy && cx == oldw && cy == oldh)
         return;
+    /* WH_CBT HCBT_MOVESIZE: a hook may refuse a move or size made with the window manager */
+    if (aw_hook_mask & AW_HOOK_BIT(5)) {
+        HWND h = w->hwnd;
+        RECT nr = {x, y, x + cx, y + cy};
+        LRESULT veto = aw_hook_cbt(0 /* HCBT_MOVESIZE */, (WPARAM)h, (LPARAM)&nr);
+        if (!(w = from(h)))
+            return;
+        if (veto) {
+            if (w->xwin)
+                plat_window_move(w->xwin, oldx, oldy, oldw > 0 ? oldw : 1, oldh > 0 ? oldh : 1);
+            return;
+        }
+        x = nr.left, y = nr.top, cx = nr.right - nr.left, cy = nr.bottom - nr.top;
+    }
     /* a size the user chose with the window manager stays within the track limits (when the window
      * manager ignored the size hints, the X window is put back to the allowed size) */
     if ((cx != oldw || cy != oldh) && aw_minmax_applies(w->style) && !w->minimized) {

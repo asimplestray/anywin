@@ -256,11 +256,12 @@ typedef struct {
     char *name_a, *class_a;
 } create_blk;
 
+/* the structure in the window procedure's charset, or in both (for the WH_CBT hooks, A or W) */
 static void build_cs(create_blk *b, aw_win *w, const WCHAR *cls, void *param, int x, int y, int cx, int cy,
-                     HWND parent, HMENU menu, HINSTANCE hinst, DWORD style, DWORD exstyle)
+                     HWND parent, HMENU menu, HINSTANCE hinst, DWORD style, DWORD exstyle, int both)
 {
     memset(b, 0, sizeof *b);
-    if (w->unicode) {
+    if (w->unicode || both) {
         b->w.lpCreateParams = param;
         b->w.hInstance = hinst;
         b->w.hMenu = menu;
@@ -273,7 +274,8 @@ static void build_cs(create_blk *b, aw_win *w, const WCHAR *cls, void *param, in
         b->w.lpszName = w->text;
         b->w.lpszClass = cls;
         b->w.dwExStyle = exstyle;
-    } else {
+    }
+    if (!w->unicode || both) {
         b->name_a = aw_w2u(w->text ? w->text : aw_wempty, -1);
         b->class_a = aw_w2u(cls ? cls : aw_wempty, -1);
         b->a.lpCreateParams = param;
@@ -429,7 +431,38 @@ static HWND create_window(DWORD exstyle, const void *clsp, const void *name, DWO
     aw_nc_calc(w);
 
     create_blk cs;
-    build_cs(&cs, w, cname, param, x, y, cx, cy, parent, menu, w->hinst, style, exstyle);
+    int cbt = (aw_hook_mask & AW_HOOK_BIT(5)) != 0;
+    build_cs(&cs, w, cname, param, x, y, cx, cy, parent, menu, w->hinst, style, exstyle, cbt);
+    /* WH_CBT HCBT_CREATEWND: a nonzero result fails the creation; the hook may change the
+     * position and size it is shown */
+    if (cbt) {
+        HWND hh = w->hwnd;
+        LRESULT veto = aw_hook_cbt_create(hh, &cs.a, &cs.w);
+        w = aw_win_from_hwnd(hh);
+        if (veto || !w) {
+            free_cs(&cs);
+            free(cname);
+            if (w) {
+                if (w->parent)
+                    aw_unlink_child(w);
+                aw_win_free(w);
+            }
+            return NULL;
+        }
+        if (cs.a.x != x || cs.a.y != y || cs.a.cx != cx || cs.a.cy != cy) {
+            x = cs.a.x, y = cs.a.y, cx = cs.a.cx, cy = cs.a.cy;
+        } else if (cs.w.x != x || cs.w.y != y || cs.w.cx != cx || cs.w.cy != cy) {
+            x = cs.w.x, y = cs.w.y, cx = cs.w.cx, cy = cs.w.cy;
+        }
+        cs.a.x = cs.w.x = x;
+        cs.a.y = cs.w.y = y;
+        cs.a.cx = cs.w.cx = cx;
+        cs.a.cy = cs.w.cy = cy;
+        w->rect.left = x;
+        w->rect.top = y;
+        w->rect.right = x + (cx > 0 ? cx : 0);
+        w->rect.bottom = y + (cy > 0 ? cy : 0);
+    }
     /* WM_GETMINMAXINFO: a resizable or overlapped window is created within its track limits (the
      * CREATESTRUCT keeps the requested size, as on Windows) */
     if (!is_msg && aw_minmax_applies(style)) {
@@ -598,6 +631,11 @@ API(user32, BOOL, DestroyWindow, (HWND h))
         aw_set_last_error(ERR_INVALID_WINDOW);
         return FALSE;
     }
+    if (aw_hook_cbt(4 /* HCBT_DESTROYWND */, (WPARAM)h, 0))
+        return FALSE;
+    w = aw_win_from_hwnd(h);
+    if (!w)
+        return TRUE;
     aw_destroy_window_internal(w);
     return TRUE;
 }

@@ -1553,6 +1553,11 @@ LRESULT aw_hook_call(int id, int code, WPARAM wp, LPARAM lp);
 int aw_hooks_on_message(MSG *m, int remove);
 void aw_hooks_callwnd(HWND h, UINT msg, WPARAM wp, LPARAM lp);
 void aw_hooks_callwndret(HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT res);
+/* WH_CBT: nonzero when a hook vetoes the action (0 at once when no WH_CBT hook is installed) */
+LRESULT aw_hook_cbt(int code, WPARAM wp, LPARAM lp);
+LRESULT aw_hook_cbt_create(HWND h, void *csa, void *csw); /* HCBT_CREATEWND, CREATESTRUCTA / W */
+int aw_hooks_ll_key_injected(const aw_plat_event *ev, ULONG_PTR extra);  /* SendInput */
+int aw_hooks_ll_mouse_injected(const aw_plat_event *ev, ULONG_PTR extra);
 int aw_hooks_ll_key(const aw_plat_event *ev);
 int aw_hooks_ll_mouse(const aw_plat_event *ev);
 void aw_invalidate_children_in(aw_win *w, const aw_region *area);

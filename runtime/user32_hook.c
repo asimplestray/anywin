@@ -11,7 +11,14 @@
  *   WH_KEYBOARD_LL, WH_MOUSE_LL         for every key, button, motion and wheel event the X
  *                                       connection delivers, before it becomes a message; a nonzero
  *                                       result swallows the event
- * The other ids (WH_MSGFILTER, WH_CBT, WH_SHELL, WH_DEBUG, WH_FOREGROUNDIDLE, WH_SYSMSGFILTER) are
+ *                                       and for SendInput's input (flagged as injected, with the
+ *                                       INPUT's dwExtraInfo)
+ *   WH_CBT                              HCBT_CREATEWND (CBT_CREATEWND with the CREATESTRUCT in the
+ *                                       hook's charset: SetWindowsHookExA or W), HCBT_DESTROYWND,
+ *                                       HCBT_ACTIVATE (CBTACTIVATESTRUCT), HCBT_MINMAX, HCBT_SETFOCUS,
+ *                                       HCBT_SYSCOMMAND, and HCBT_MOVESIZE for moves and sizes made
+ *                                       with the window manager; a nonzero result vetoes the action
+ * The other ids (WH_MSGFILTER, WH_SHELL, WH_DEBUG, WH_FOREGROUNDIDLE, WH_SYSMSGFILTER) are
  * accepted and kept but never called.  The journal hooks (WH_JOURNALRECORD / PLAYBACK) fail with
  * ERROR_NOT_SUPPORTED, as on current Windows.  A hook procedure does not re-enter the chain of its
  * own hook id on the thread that is running it.  An unhooked record is not freed (another thread
@@ -38,6 +45,7 @@ typedef struct aw_hook {
     HOOKPROC_ proc;
     DWORD tid;
     int dead;
+    int unicode; /* installed with SetWindowsHookExW */
     struct aw_hook *next;
 } aw_hook;
 
@@ -49,7 +57,7 @@ static __thread aw_hook *tls_cur_hook; /* the hook procedure running on this thr
 
 static int applies(const aw_hook *h, DWORD tid) { return !h->dead && (!h->tid || h->tid == tid); }
 
-API(user32, HANDLE, SetWindowsHookExW, (int id, void *proc, HINSTANCE mod, DWORD tid))
+static HANDLE set_hook(int id, void *proc, HINSTANCE mod, DWORD tid, int unicode)
 {
     if (id < -1 || id > 14) {
         aw_set_last_error(E_INVALID_HOOK_FILTER);
@@ -81,6 +89,8 @@ API(user32, HANDLE, SetWindowsHookExW, (int id, void *proc, HINSTANCE mod, DWORD
     h->id = id;
     h->proc = (HOOKPROC_)proc;
     h->tid = tid;
+    h->unicode = unicode;
+    aw_set_last_error(0);
     pthread_mutex_lock(&g_hook_lock);
     h->next = g_hooks[id + 1];
     g_hooks[id + 1] = h;
@@ -89,10 +99,15 @@ API(user32, HANDLE, SetWindowsHookExW, (int id, void *proc, HINSTANCE mod, DWORD
     return h;
 }
 
-/* the ANSI entry point: hook procedures take no strings, so it is the same function */
+/* A and W differ only in the charset of the structures a hook is given (HCBT_CREATEWND) */
+API(user32, HANDLE, SetWindowsHookExW, (int id, void *proc, HINSTANCE mod, DWORD tid))
+{
+    return set_hook(id, proc, mod, tid, 1);
+}
+
 API(user32, HANDLE, SetWindowsHookExA, (int id, void *proc, HINSTANCE mod, DWORD tid))
 {
-    return __aw_user32_SetWindowsHookExW(id, proc, mod, tid);
+    return set_hook(id, proc, mod, tid, 0);
 }
 
 API(user32, BOOL, UnhookWindowsHookEx, (HANDLE hook))
@@ -119,9 +134,26 @@ API(user32, BOOL, UnhookWindowsHookEx, (HANDLE hook))
     return ok ? TRUE : FALSE;
 }
 
+/* HCBT_CREATEWND being delivered on this thread: the CBT_CREATEWNDA and W versions, each hook
+ * gets the one of its charset (also when CallNextHookEx passes the other one on) */
+typedef struct {
+    void *lpcs;
+    HWND hwndInsertAfter;
+} AW_CBT_CREATEWND;
+static __thread AW_CBT_CREATEWND *tls_cbt_a, *tls_cbt_w;
+
+static LPARAM hook_lparam(const aw_hook *h, int code, LPARAM lp)
+{
+    if (h->id == 5 && code == 3 /* HCBT_CREATEWND */ && tls_cbt_a &&
+        (lp == (LPARAM)tls_cbt_a || lp == (LPARAM)tls_cbt_w))
+        return (LPARAM)(h->unicode ? tls_cbt_w : tls_cbt_a);
+    return lp;
+}
+
 /* runs `h` and, through CallNextHookEx, the hooks after it */
 static LRESULT run_hook(aw_hook *h, int code, WPARAM wp, LPARAM lp)
 {
+    lp = hook_lparam(h, code, lp);
     unsigned saved = tls_in_hook;
     aw_hook *saved_cur = tls_cur_hook;
     tls_in_hook = saved | AW_HOOK_BIT(h->id);
@@ -165,6 +197,28 @@ API(user32, LRESULT, CallNextHookEx, (HANDLE hook, int code, WPARAM wp, LPARAM l
     if (!h)
         return 0; /* end of the chain: nothing else to call */
     return run_hook(h, code, wp, lp);
+}
+
+/* ---- WH_CBT -------------------------------------------------------------------------------- */
+LRESULT aw_hook_cbt(int code, WPARAM wp, LPARAM lp)
+{
+    if (!(aw_hook_mask & AW_HOOK_BIT(5)))
+        return 0;
+    return aw_hook_call(5, code, wp, lp);
+}
+
+LRESULT aw_hook_cbt_create(HWND h, void *csa, void *csw)
+{
+    if (!(aw_hook_mask & AW_HOOK_BIT(5)))
+        return 0;
+    AW_CBT_CREATEWND a = {csa, (HWND)0 /* HWND_TOP */}, w = {csw, (HWND)0};
+    AW_CBT_CREATEWND *sa = tls_cbt_a, *sw = tls_cbt_w;
+    tls_cbt_a = &a;
+    tls_cbt_w = &w;
+    LRESULT r = aw_hook_call(5, 3 /* HCBT_CREATEWND */, (WPARAM)h, (LPARAM)&w);
+    tls_cbt_a = sa;
+    tls_cbt_w = sw;
+    return r;
 }
 
 /* ---- message loop hooks ----------------------------------------------------------------- */
@@ -233,21 +287,31 @@ typedef struct {
     ULONG_PTR extra;
 } AW_MSLLHOOKSTRUCT;
 
-int aw_hooks_ll_key(const aw_plat_event *ev)
+#define LLKHF_INJECTED 0x10
+#define LLMHF_INJECTED 0x01
+
+static int ll_key(const aw_plat_event *ev, int injected, ULONG_PTR extra)
 {
     int down = ev->type == PEV_KEYDOWN;
     int sys = (ev->mods & AW_MOD_ALT) || ev->vk == 0x79 /* VK_F10 */;
     AW_KBDLLHOOKSTRUCT k;
     k.vk = (DWORD)ev->vk;
     k.scan = (DWORD)(ev->scancode & 0xFF);
-    k.flags = ((ev->scancode & 0x100) ? 0x01 : 0) | ((ev->mods & AW_MOD_ALT) ? 0x20 : 0) | (down ? 0 : 0x80);
+    k.flags = ((ev->scancode & 0x100) ? 0x01 : 0) | ((ev->mods & AW_MOD_ALT) ? 0x20 : 0) | (down ? 0 : 0x80) |
+              (injected ? LLKHF_INJECTED : 0);
     k.time = ev->time;
-    k.extra = 0;
+    k.extra = extra;
     UINT msg = down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
     return aw_hook_call(13, HC_ACTION, msg, (LPARAM)&k) != 0;
 }
 
-int aw_hooks_ll_mouse(const aw_plat_event *ev)
+int aw_hooks_ll_key(const aw_plat_event *ev) { return ll_key(ev, 0, 0); }
+int aw_hooks_ll_key_injected(const aw_plat_event *ev, ULONG_PTR extra)
+{
+    return (aw_hook_mask & AW_HOOK_BIT(13)) && ll_key(ev, 1, extra);
+}
+
+static int ll_mouse(const aw_plat_event *ev, int injected, ULONG_PTR extra)
 {
     UINT msg;
     DWORD data = 0;
@@ -277,8 +341,14 @@ int aw_hooks_ll_mouse(const aw_plat_event *ev)
     m.pt.x = ev->root_x;
     m.pt.y = ev->root_y;
     m.data = data;
-    m.flags = 0;
+    m.flags = injected ? LLMHF_INJECTED : 0;
     m.time = ev->time;
-    m.extra = 0;
+    m.extra = extra;
     return aw_hook_call(14, HC_ACTION, msg, (LPARAM)&m) != 0;
+}
+
+int aw_hooks_ll_mouse(const aw_plat_event *ev) { return ll_mouse(ev, 0, 0); }
+int aw_hooks_ll_mouse_injected(const aw_plat_event *ev, ULONG_PTR extra)
+{
+    return (aw_hook_mask & AW_HOOK_BIT(14)) && ll_mouse(ev, 1, extra);
 }
