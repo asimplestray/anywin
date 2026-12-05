@@ -1375,6 +1375,7 @@ struct aw_prop {
     struct aw_prop *next;
     WCHAR *name;
     HANDLE data;
+    ATOM atom;             /* set with an integer atom (EnumProps passes the atom, not a string) */
 };
 
 typedef struct aw_win {
@@ -1415,7 +1416,9 @@ typedef struct aw_win {
     aw_surface *surf;      /* top-level: back buffer covering the whole window rect */
     int cur_dpi;
     void *sb;              /* scroll bar state (user32_scroll.c); NULL until first use */
+    HRGN wnd_rgn;          /* SetWindowRgn region, owned by the window (user32_wndrgn.c) */
 } aw_win;
+void aw_wndrgn_free(aw_win *w); /* user32_wndrgn.c: aw_win_free */
 
 typedef struct aw_timer {
     struct aw_timer *next;

@@ -105,6 +105,7 @@ void aw_win_free(aw_win *w)
     }
     free(w->text);
     free(w->extra);
+    aw_wndrgn_free(w);
     rgn_free(&w->update);
     rgn_free(&w->clip);
     if (w->surf)
@@ -918,6 +919,7 @@ static BOOL set_prop(HWND h, const void *name, HANDLE data, int unicode)
     if (!p) { free(k); return FALSE; }
     p->name = k;
     p->data = data;
+    p->atom = IS_INTRESOURCE(name) ? (ATOM)(uintptr_t)name : 0;
     p->next = w->props;
     w->props = p;
     return TRUE;
@@ -962,6 +964,59 @@ API(user32, HANDLE, GetPropA, (HWND h, LPCSTR n)) { return get_prop(h, n, 0); }
 API(user32, HANDLE, GetPropW, (HWND h, LPCWSTR n)) { return get_prop(h, n, 1); }
 API(user32, HANDLE, RemovePropA, (HWND h, LPCSTR n)) { return remove_prop(h, n, 0); }
 API(user32, HANDLE, RemovePropW, (HWND h, LPCWSTR n)) { return remove_prop(h, n, 1); }
+
+/* EnumProps(Ex)A/W: the callback gets each property's string, or the atom itself for a property
+ * created with an integer atom (as Windows does; Wine passes "#N" strings). The list is copied first, so the callback may remove
+ * the property it is given. Returns the callback's last result, or -1 when there are none. */
+typedef BOOL(AWCALL *PROPENUMPROC_)(HWND, const void *, HANDLE);
+typedef BOOL(AWCALL *PROPENUMPROCEX_)(HWND, void *, HANDLE, ULONG_PTR);
+
+static int enum_props(HWND h, void *proc, int ex, ULONG_PTR lp, int unicode)
+{
+    aw_win *w = aw_win_from_hwnd(h);
+    if (!w || !proc)
+        return -1;
+    int n = 0;
+    for (struct aw_prop *p = w->props; p; p = p->next)
+        n++;
+    if (!n)
+        return -1;
+    struct { void *name; const void *atom; HANDLE data; } *list = calloc((size_t)n, sizeof *list);
+    if (!list)
+        return -1;
+    int i = 0;
+    for (struct aw_prop *p = w->props; p && i < n; p = p->next, i++) {
+        list[i].atom = p->atom ? (const void *)(uintptr_t)p->atom : NULL;
+        list[i].data = p->data;
+        if (list[i].atom)
+            continue;
+        if (unicode) {
+            size_t len = (aw_wcslen(p->name) + 1) * sizeof(WCHAR);
+            if ((list[i].name = malloc(len)))
+                memcpy(list[i].name, p->name, len);
+        } else {
+            list[i].name = aw_w2u(p->name, -1);
+        }
+    }
+    int ret = -1;
+    for (i = 0; i < n; i++) {
+        void *s = list[i].atom ? (void *)list[i].atom : list[i].name;
+        if (!s)
+            continue;
+        ret = ex ? ((PROPENUMPROCEX_)proc)(h, s, list[i].data, lp) : ((PROPENUMPROC_)proc)(h, s, list[i].data);
+        if (!ret)
+            break;
+    }
+    for (i = 0; i < n; i++)
+        free(list[i].name);
+    free(list);
+    return ret;
+}
+
+API(user32, int, EnumPropsA, (HWND h, void *proc)) { return enum_props(h, proc, 0, 0, 0); }
+API(user32, int, EnumPropsW, (HWND h, void *proc)) { return enum_props(h, proc, 0, 0, 1); }
+API(user32, int, EnumPropsExA, (HWND h, void *proc, LPARAM lp)) { return enum_props(h, proc, 1, (ULONG_PTR)lp, 0); }
+API(user32, int, EnumPropsExW, (HWND h, void *proc, LPARAM lp)) { return enum_props(h, proc, 1, (ULONG_PTR)lp, 1); }
 
 /* ------------------------------------------------------------------ lookup and enable */
 static int top_matches(aw_win *w, const void *cls, const WCHAR *title, int cls_unicode, const void *cls_atom)
@@ -1166,6 +1221,36 @@ API(user32, BOOL, EnumWindows, (ENUMWINDOWSPROC proc, LPARAM lp))
         if (!w || !w->used || w->destroyed || w->is_desktop || w->is_message || w->parent)
             continue;
         if (!proc(w->hwnd, lp))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/* ---- EnumThreadWindows ------------------------------------------------------------------- */
+/* The top-level windows the thread created (not children, not message-only windows), listed first
+ * so the callback may create or destroy windows. FALSE when the callback stops the enumeration or
+ * when the thread has no window, as documented. */
+API(user32, BOOL, EnumThreadWindows, (DWORD tid, ENUMWINDOWSPROC proc, LPARAM lp))
+{
+    if (!proc) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    HWND list[1024];
+    int n = 0;
+    for (int i = 0; i < aw_win_limit && n < 1024; i++) {
+        aw_win *w = aw_win_slot(i);
+        if (!w || !w->used || w->destroyed || w->is_desktop || w->is_message || w->parent || w->tid != tid)
+            continue;
+        list[n++] = w->hwnd;
+    }
+    if (!n)
+        return FALSE;
+    for (int i = 0; i < n; i++) {
+        aw_win *w = aw_win_from_hwnd(list[i]);
+        if (!w || w->destroyed)
+            continue;
+        if (!proc(list[i], lp))
             return FALSE;
     }
     return TRUE;
