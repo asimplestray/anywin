@@ -179,8 +179,14 @@ int main(int argc, char **argv)
     CHECK("environment", GetEnvironmentVariableA("X86_PROBE_VAR", buf, sizeof buf) == 7 && !strcmp(buf, "value42"));
     _putenv("X86_PROBE_CRT=crt7");
     CHECK("putenv_getenv", getenv("X86_PROBE_CRT") && !strcmp(getenv("X86_PROBE_CRT"), "crt7"));
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
+    struct { SYSTEM_INFO si; unsigned char guard[32]; } gi;
+    memset(&gi, 0xa5, sizeof gi);
+    GetSystemInfo(&gi.si);
+    int guard_ok = 1;
+    for (size_t i = 0; i < sizeof gi.guard; i++)
+        guard_ok &= gi.guard[i] == 0xa5;
+    CHECK("systeminfo_size", sizeof(SYSTEM_INFO) == 36 && guard_ok);
+    SYSTEM_INFO si = gi.si;
     CHECK("systeminfo", si.dwPageSize == 4096 && si.dwNumberOfProcessors >= 1 &&
                             si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL);
     MEMORYSTATUSEX ms_ex = {sizeof ms_ex};

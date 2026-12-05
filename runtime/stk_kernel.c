@@ -708,7 +708,7 @@ API(kernel32, void, GetSystemInfo, (void *si))
 {
     uint8_t *p = si;
     const size_t P = sizeof(void *); /* x64 offsets in the comments; x86 reports a 32-bit Windows */
-    memset(p, 0, 4 + 5 * P + 16);
+    memset(p, 0, 8 + 3 * P + 16); /* sizeof(SYSTEM_INFO): 48 on x64, 36 on x86 */
     int n = online_cpus();
     if (n > (int)(8 * P))
         n = (int)(8 * P);
