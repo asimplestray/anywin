@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::anywin::{self, Anywin, ListOutput, Runtime, Why};
-use crate::checks::{self, Context, Module};
+use crate::checks::{self, Context, Loose, Module};
 use crate::coverage::Coverage;
+use crate::dotnet;
 use crate::host::Host;
 use crate::model::{Finding, Fix, Severity};
 use crate::pe::{self, Machine, PeInfo};
-use crate::scan::{FileEntry, GameFiles};
+use crate::scan::{FileEntry, GameFiles, Kind};
 
 pub struct Request {
     pub exe: PathBuf,
@@ -160,6 +161,9 @@ pub fn analyze(req: &Request, progress: &dyn Fn(&str)) -> Report {
 
     let runtime = anywin.as_ref().and_then(|a| a.runtime_for(machine)).and_then(|p| Runtime::load(p).ok());
     let host = Host::probe();
+    progress("Reading the names in the game's other files");
+    let apphost = dotnet::AppHost::find(&exe_dir);
+    let loose = load_loose(&exe, machine, &files, apphost.as_ref());
     let can_list = anywin.is_some() && runtime.is_some() && matches!(machine, Machine::X64 | Machine::X86) && !exe_pe.is_dll && !exe_pe.is_dotnet;
 
     // The first pass asks the relinker with no options. When the checks then suggest options
@@ -190,6 +194,8 @@ pub fn analyze(req: &Request, progress: &dyn Fn(&str)) -> Report {
             machine,
             files: &files,
             modules: &modules,
+            loose: &loose,
+            apphost: apphost.is_some(),
             anywin: anywin.as_ref(),
             runtime: runtime.as_ref(),
             list: list.as_ref(),
@@ -215,7 +221,7 @@ pub fn analyze(req: &Request, progress: &dyn Fn(&str)) -> Report {
             .files
             .iter()
             .filter(|f| f.path.starts_with(&exe_dir) && f.machine == Some(machine) && modules.iter().all(|m| !m.name.eq_ignore_ascii_case(&f.name)))
-            .filter(|f| f.kind != crate::scan::Kind::Exe)
+            .filter(|f| f.kind != Kind::Exe && !loose.iter().any(|l| l.managed && l.path == f.path))
             .cloned()
             .collect()
     } else {
@@ -289,6 +295,62 @@ fn map(path: &Path) -> Result<memmap2::Mmap, String> {
     unsafe { memmap2::Mmap::map(&f) }.map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Files bigger than this are not read for names: no DLL of a game is that large.
+const MAX_LOOSE_BYTES: u64 = 512 << 20;
+
+/// The game folder's other DLLs, read for the names they write: every managed assembly, every other
+/// DLL of the program's word size, and, for a .NET apphost, the native assets its deps.json lists. A
+/// DLL that only one of these names (a managed assembly calling SDL2 by name, say) is found this
+/// way, though the relinker never reads these files itself. Other EXEs are left out: each is a
+/// separate program, so what it names is not what the game loads.
+fn load_loose(exe: &Path, machine: Machine, files: &GameFiles, apphost: Option<&dotnet::AppHost>) -> Vec<Loose> {
+    let todo: Vec<&FileEntry> = files
+        .files
+        .iter()
+        .filter(|f| f.kind == Kind::Dll && f.machine.is_some() && f.path != exe && f.size <= MAX_LOOSE_BYTES)
+        .collect();
+    let read = |f: &FileEntry| -> Option<Loose> {
+        let bytes = map(&f.path).ok()?;
+        let info = pe::parse(&bytes).ok()?;
+        if !info.is_dotnet && info.machine != machine {
+            return None;
+        }
+        Some(Loose {
+            name: f.name.clone(),
+            display: f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            path: f.path.clone(),
+            machine: Some(info.machine),
+            managed: info.is_dotnet,
+            refs: pe::image_refs(&bytes, Some(&info)),
+        })
+    };
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let chunk = todo.len().div_ceil(threads).max(1);
+    let mut out: Vec<Loose> = std::thread::scope(|s| {
+        let handles: Vec<_> = todo
+            .chunks(chunk)
+            .map(|c| s.spawn(|| c.iter().filter_map(|&f| read(f)).collect::<Vec<_>>()))
+            .collect();
+        handles.into_iter().flat_map(|h| h.join().expect("file reader panicked")).collect()
+    });
+    if let Some(app) = apphost {
+        for p in &app.deps {
+            let Ok(bytes) = std::fs::read(p) else { continue };
+            let display = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            out.push(Loose {
+                name: display.to_ascii_lowercase(),
+                display,
+                path: p.clone(),
+                machine: None,
+                managed: false,
+                refs: dotnet::deps_native_names(&bytes).into_iter().collect(),
+            });
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name).then(a.path.cmp(&b.path)));
+    out
+}
+
 /// Where the relinker would take a DLL from: the exe's folder first, then anywhere below the root,
 /// with the program's word size.
 fn find_dll<'a>(files: &'a GameFiles, exe_dir: &Path, name: &str, machine: Machine) -> Option<&'a FileEntry> {
@@ -346,7 +408,7 @@ fn load_modules(
                         && let Ok(bytes) = map(p) {
                             m.size = bytes.len() as u64;
                             m.pe = pe::parse(&bytes).ok();
-                            m.refs = pe::dll_refs(&bytes);
+                            m.refs = pe::image_refs(&bytes, m.pe.as_ref());
                             m.dxvk = pe::is_dxvk_build(&m.name, &m.refs, &bytes);
                         }
                     m

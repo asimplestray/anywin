@@ -50,6 +50,25 @@ pub fn registry() -> Vec<Box<dyn Check>> {
     ]
 }
 
+/// A DLL of the game folder that is not one of the modules: a managed assembly, another DLL of the
+/// program's word size, or the native assets a .NET deps.json lists. It is read for the names it
+/// writes (DLLs it imports, names in its text, the libraries a managed assembly calls by name). A
+/// managed assembly or a deps.json names what the game loads; another native DLL only names what it
+/// might load (see `Context::named_by`).
+#[derive(Clone, Debug)]
+pub struct Loose {
+    /// Lower-case file name.
+    pub name: String,
+    /// The file name as it is on disk.
+    pub display: String,
+    pub path: PathBuf,
+    /// None for a deps.json, which is not a PE image.
+    pub machine: Option<Machine>,
+    pub managed: bool,
+    /// Lower-case DLL names the file refers to (see `pe::image_refs`).
+    pub refs: BTreeSet<String>,
+}
+
 /// One module of the program: the exe, or a DLL that will be embedded in the output.
 #[derive(Clone, Debug)]
 pub struct Module {
@@ -98,6 +117,10 @@ pub struct Context<'a> {
     pub files: &'a GameFiles,
     /// The exe first, then every DLL that goes into the output.
     pub modules: &'a [Module],
+    /// The other files of the game folder (see `Loose`).
+    pub loose: &'a [Loose],
+    /// The folder is a .NET (Core) game: a native apphost with its runtime files next to it.
+    pub apphost: bool,
     pub anywin: Option<&'a Anywin>,
     pub runtime: Option<&'a Runtime>,
     pub list: Option<&'a ListOutput>,
@@ -124,6 +147,29 @@ impl Context<'_> {
     /// The strongest use any module makes of a DLL, skipping modules for which `skip` is true.
     pub fn use_of(&self, dll: &str, skip: impl Fn(&Module) -> bool) -> Option<Use> {
         self.modules.iter().filter(|m| !skip(m)).filter_map(|m| m.uses(dll)).max()
+    }
+
+    /// The files that name this DLL, besides itself: the modules (an import, a name in the text), and
+    /// the managed assemblies and deps.json of the game folder (a P/Invoke library, a native asset).
+    /// Native DLLs of the folder that are not modules are not evidence: a DLL that names another is
+    /// often a plugin or a tool's build, not part of what the program loads.
+    pub fn named_by(&self, dll: &str) -> Vec<String> {
+        let dll = dll_file_name(dll);
+        let mut v: Vec<String> = self
+            .modules
+            .iter()
+            .filter(|m| m.file_name() != dll && m.uses(&dll).is_some())
+            .map(|m| m.name.clone())
+            .chain(
+                self.loose
+                    .iter()
+                    .filter(|l| l.name != dll && (l.managed || l.machine.is_none()) && l.refs.contains(&dll))
+                    .map(|l| l.display.clone()),
+            )
+            .collect();
+        v.sort();
+        v.dedup();
+        v
     }
 
     /// Whether the anywin runtime implements this DLL; None when the runtime could not be read.

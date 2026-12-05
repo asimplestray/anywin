@@ -6,6 +6,7 @@ use std::path::Path;
 use super::{Check, Context, Module, Output, Use, join_and};
 use crate::host::package_hint;
 use crate::model::{Finding, Fix};
+use crate::names::dll_file_name;
 use crate::pe::{self, Machine};
 
 pub struct Graphics;
@@ -29,6 +30,26 @@ const APIS: &[Api] = &[
 
 /// Every DLL a DXVK release can provide.
 pub const DXVK_DLLS: &[&str] = &["d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"];
+
+/// Windowing libraries that a game ships and that name several renderers: SDL2 names Direct3D 9, 11,
+/// Vulkan and OpenGL, and which one it draws with is set up at run time, not by the game's code. For
+/// Direct3D and Vulkan only their imports count; their text does not. For OpenGL the text counts:
+/// SDL2 loads opengl32.dll by name (it does not import it), and that is the game's OpenGL use.
+const MIDDLEWARE: &[&str] = &["sdl2.dll", "sdl3.dll", "glfw3.dll", "glfw.dll"];
+
+/// How the program uses a DLL: through its modules (the exe, its DLLs, the ones anywin embeds) and
+/// its managed code, which is the game's own. `middleware_text`: whether a name in the text of a
+/// middleware library counts (see `MIDDLEWARE`).
+fn game_use(cx: &Context, dll: &str, middleware_text: bool) -> Option<Use> {
+    let dll = dll_file_name(dll);
+    let from_modules = cx.modules.iter().filter(|m| !is_dxvk(m)).filter_map(|m| {
+        let u = m.uses(&dll)?;
+        let middleware = MIDDLEWARE.contains(&m.file_name().as_str());
+        (u == Use::Import || middleware_text || !middleware).then_some(u)
+    });
+    let from_managed = cx.loose.iter().filter(|l| l.managed && l.refs.contains(&dll)).map(|_| Use::Text);
+    from_modules.chain(from_managed).max()
+}
 
 /// DXVK's DLLs translate to Vulkan (or sit on another DXVK DLL that does); a Microsoft copy, or a
 /// wrapper like an overlay or a post-processing injector, does not.
@@ -67,13 +88,13 @@ impl Check for Graphics {
         for d in DXVK_DLLS.iter().chain(&["d3d12.dll", "d3d10.dll", "d3d10_1.dll"]) {
             out.claim(d);
         }
-        let game_use = |dll: &str| cx.use_of(dll, is_dxvk);
-        let api_use = |api: &Api| api.uses.iter().filter_map(|d| game_use(d)).max();
+        let renderer = |dll: &str| game_use(cx, dll, false);
+        let api_use = |api: &Api| api.uses.iter().filter_map(|d| renderer(d)).max();
 
         // Direct3D 12: a game that only has a D3D12 renderer cannot run; one that also has a
         // D3D11 renderer only names d3d12.dll as an option
-        let d3d12 = game_use("d3d12.dll");
-        let d3d11_import = game_use("d3d11.dll") == Some(Use::Import);
+        let d3d12 = renderer("d3d12.dll");
+        let d3d11_import = renderer("d3d11.dll") == Some(Use::Import);
         if d3d12 == Some(Use::Import) && !d3d11_import {
             out.add(
                 Finding::blocker("Draws with Direct3D 12")
@@ -107,7 +128,7 @@ impl Check for Graphics {
         }
 
         // Vulkan, directly or through DXVK
-        let vulkan_direct = game_use("vulkan-1.dll") == Some(Use::Import);
+        let vulkan_direct = renderer("vulkan-1.dll") == Some(Use::Import);
         if vulkan_direct || !required.is_empty() {
             if vulkan_direct {
                 out.fact("Vulkan");
@@ -123,7 +144,7 @@ impl Check for Graphics {
 
         // OpenGL: imported by the game itself (an engine that only names opengl32.dll as one of
         // several renderers does not count when it draws with Direct3D)
-        let gl = game_use("opengl32.dll");
+        let gl = game_use(cx, "opengl32.dll", true);
         if gl == Some(Use::Import) || (gl.is_some() && required.is_empty()) {
             let f = if required.is_empty() {
                 out.fact("OpenGL");
@@ -132,9 +153,9 @@ impl Check for Graphics {
                 Finding::info("Links OpenGL as well")
             };
             out.add(f.body(
-                "A module of the game imports opengl32.dll, so the relinked game loads the system's OpenGL library (libGL) \
-                 when it starts. It is then not a fully static file, and needs the GPU driver installed on the machine it \
-                 runs on.",
+                "A module of the game imports or names opengl32.dll (a windowing library such as SDL2 names it and loads \
+                 it by name), so the relinked game uses the system's OpenGL library (libGL). It is then not a fully \
+                 static file, and needs the GPU driver installed on the machine it runs on.",
             ));
             self.host_libs(cx, out, "OpenGL", &["libGL.so.1", "libX11.so.6"]);
         }

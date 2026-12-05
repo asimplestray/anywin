@@ -10,8 +10,12 @@ the game's `.exe`. It tells you, before you relink:
   Once they are in place, the command names them with `--bundle`.
 - whether to relink with **`--steam`**, `--bundle-all` or `--bundle FILE`, and gives you the full
   command. It can also run the command and then the game, with the game's output in a Log tab.
-- whether the game is expected to run, and if not, why: Direct3D 12, .NET, anti-cheat, a missing
-  DLL, the 32-bit runtime not built.
+- whether the game is expected to run, and if not, why: Direct3D 12, .NET Framework, anti-cheat, a
+  missing DLL, the 32-bit runtime not built. A .NET (Core) game, with a native launcher, is reported
+  as experimental rather than blocked.
+- which DLLs the game needs that the relinker would not embed by itself: those its managed code or
+  its deps.json names (a `SDL2.dll` that MonoGame calls through P/Invoke, say), with the
+  `--bundle FILE` or `--bundle-all` that adds them.
 - which Windows functions the game imports that anywin does not implement yet, on a **function map**:
   one square per function, grouped by DLL. Filled green comes from anywin, grey from the game's own
   DLLs, outlined red is missing. Hover a square for its name, click a DLL to list its functions.
@@ -57,6 +61,12 @@ checks again.
 - **The game's files.** A small PE reader gets each module's machine, imports, delay-load imports,
   sections and the .NET header. It also finds DLL names written as text, which is how a game names a
   DLL it loads by itself (`d3d8.dll`, `steam_api64.dll`, `xinput1_3.dll`).
+  For a .NET assembly it reads the metadata (the ModuleRef and ImplMap tables) to get the libraries
+  its P/Invoke methods call, `SDL2` or `libSkiaSharp` for instance, with `.dll` added where the name
+  has no extension. A .NET (Core) game's `*.deps.json` lists its native assets. Every DLL of the
+  game folder is read this way, managed or not, but only the managed assemblies and the deps.json
+  count as evidence that the game loads a DLL: a native DLL that names another one (a plugin, a tool
+  build) does not. A native DLL the program's own files name is found by the relinker anyway.
 - **The host.** `ldconfig -p` and the usual library folders show whether the libraries a relinked
   game loads at run time are installed for its word size: Vulkan, OpenGL, X11/xcb, PulseAudio.
   It also looks for the Steam client and a Vulkan driver.
@@ -72,22 +82,22 @@ the rest. The Log tab with "debug log" checked shows that run.
 
 | Id | Looks at |
 |---|---|
-| `program` | 64-bit or 32-bit, GUI or console; blocks on DLLs, ARM64 and .NET programs |
+| `program` | 64-bit or 32-bit, GUI or console; blocks on DLLs, ARM64 and .NET Framework programs; warns that a .NET (Core) game is experimental |
 | `toolchain` | the relinker, the runtime for the game's word size, a display |
-| `graphics` | Direct3D 8/9/10/11 and the DXVK DLLs they need (present, right build, really DXVK), Direct3D 12, Vulkan and OpenGL with their host libraries |
-| `steam` | `steam_api64.dll` / `steam_api.dll` and `--steam`, the Steam client, Steam's DRM wrapper |
+| `graphics` | Direct3D 8/9/10/11 and the DXVK DLLs they need (present, right build, really DXVK), Direct3D 12, Vulkan and OpenGL with their host libraries. A windowing library such as SDL2 names several renderers: its text does not pick Direct3D or Vulkan, but its OpenGL name counts, and so does managed code's |
+| `steam` | `steam_api64.dll` / `steam_api.dll` (named by the program, a DLL or managed code) and `--steam`, the Steam client, Steam's DRM wrapper |
 | `anticheat` | Easy Anti-Cheat, BattlEye and others; bundles the client DLL a game loads by path |
 | `audio` | XAudio2 (not implemented yet), PulseAudio for winmm, DirectSound and Core Audio |
 | `input` | controller APIs (XInput, GameInput) |
 | `engine` | engines that load their own parts by path (Unity's Mono or IL2CPP runtime) |
-| `bundle` | `.pyd` modules (`--bundle-all`) and DLLs in the folder that nothing names |
+| `bundle` | `.pyd` modules (`--bundle-all`); DLLs that managed code or a deps.json names but the relinker leaves out (`--bundle FILE` each, or `--bundle-all` for more than three, or for a .NET apphost, whose managed code names its native libraries only while it runs); DLLs in the folder that nothing names |
 | `functions` | everything else that is missing: absent DLLs, unimplemented functions, game DLLs from another version |
 
 ## Adding a check
 
 A check is one type in `src/checks/`. It reads a `Context` (the exe, every module that goes into
-the output with its imports and text references, the game folder, the relinker's report, the
-host) and writes `Finding`s:
+the output with its imports and text references, the other DLLs of the folder with the names they
+write, the game folder, the relinker's report, the host) and writes `Finding`s:
 
 ```rust
 // src/checks/example.rs
@@ -141,6 +151,7 @@ src/scan.rs        walking the game folder, ranking the .exe candidates
 src/coverage.rs    imports grouped by the DLL that answers them
 src/host.rs        host libraries, Steam client, display
 src/names.rs       DLL name rules shared with runtime/modmap.h, Windows DLL list
+src/dotnet.rs      .NET metadata (P/Invoke library names), the apphost, deps.json
 src/dxvk.rs        DXVK releases: list, download and cache, copy into a game folder
 src/checks/        the checks (see above)
 src/text.rs        the --report output

@@ -8,6 +8,9 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use crate::dotnet;
+use crate::names::module_ref_file;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Machine {
     X64,
@@ -77,6 +80,8 @@ pub struct PeInfo {
     pub is_dotnet: bool,
     pub sections: Vec<String>,
     pub imports: Vec<Import>,
+    /// For a .NET image: what its metadata names (the modules its P/Invoke methods call).
+    pub managed: Option<dotnet::Metadata>,
 }
 
 impl PeInfo {
@@ -268,14 +273,41 @@ pub fn parse(b: &[u8]) -> Result<PeInfo, String> {
             }
         }
 
+    let clr = dir(14).0;
+    let managed = if clr != 0 { managed_metadata(&img, b, clr) } else { None };
     Ok(PeInfo {
         machine,
         is_dll: characteristics & 0x2000 != 0,
         subsystem,
-        is_dotnet: dir(14).0 != 0,
+        is_dotnet: clr != 0,
         sections: names,
         imports,
+        managed,
     })
+}
+
+/// The metadata of a .NET image: the CLI header (its MetaData directory: RVA and size at offsets 8
+/// and 12) points at the metadata root.
+fn managed_metadata(img: &Image, b: &[u8], clr_rva: u32) -> Option<dotnet::Metadata> {
+    let o = img.off(clr_rva)?;
+    let meta_rva = u32_at(b, o + 8)?;
+    let meta_size = u32_at(b, o + 12)? as usize;
+    let mo = img.off(meta_rva)?;
+    dotnet::parse_metadata(b.get(mo..mo.checked_add(meta_size)?)?).ok()
+}
+
+/// Every DLL name an image refers to, lower case: the names written as text (`dll_refs`), the
+/// DLLs it imports, and for a .NET assembly the libraries its P/Invoke metadata names, with
+/// ".dll" added where the name has no extension ("SDL2" is "sdl2.dll").
+pub fn image_refs(bytes: &[u8], info: Option<&PeInfo>) -> BTreeSet<String> {
+    let mut out = dll_refs(bytes);
+    if let Some(info) = info {
+        out.extend(info.imported_dlls());
+        if let Some(m) = &info.managed {
+            out.extend(m.module_refs.iter().map(|n| module_ref_file(n)));
+        }
+    }
+    out
 }
 
 /// Whether this is one of DXVK's DLLs. Most of them call Vulkan themselves; two are thin layers
@@ -361,6 +393,60 @@ mod tests {
         assert!(!is_dxvk_build("d3d8.dll", &refs(&["d3d9.dll"]), b"no marker"));
         assert!(is_dxvk_build("d3d10core.dll", &refs(&["d3d11.dll"]), b""));
         assert!(!is_dxvk_build("d3d9.dll", &refs(&["d3d9.dll"]), b"DXVK_"));
+    }
+
+    /// A minimal PE32+ image with one section holding a CLR header and the given metadata.
+    fn managed_pe(meta: &[u8]) -> Vec<u8> {
+        let mut f = vec![0u8; 0x200];
+        f[0..2].copy_from_slice(b"MZ");
+        f[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        f[0x80..0x84].copy_from_slice(b"PE\0\0");
+        let coff = 0x84;
+        f[coff..coff + 2].copy_from_slice(&0x8664u16.to_le_bytes());
+        f[coff + 2..coff + 4].copy_from_slice(&1u16.to_le_bytes());
+        f[coff + 16..coff + 18].copy_from_slice(&240u16.to_le_bytes());
+        f[coff + 18..coff + 20].copy_from_slice(&0x0022u16.to_le_bytes());
+        let opt = 0x98;
+        f[opt..opt + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+        f[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+        f[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+        f[opt + 60..opt + 64].copy_from_slice(&0x200u32.to_le_bytes());
+        f[opt + 68..opt + 70].copy_from_slice(&3u16.to_le_bytes());
+        f[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
+        let dd14 = opt + 112 + 14 * 8;
+        f[dd14..dd14 + 4].copy_from_slice(&0x1000u32.to_le_bytes());
+        f[dd14 + 4..dd14 + 8].copy_from_slice(&72u32.to_le_bytes());
+        let mut body = vec![0u8; 72];
+        body[0..4].copy_from_slice(&72u32.to_le_bytes());
+        body[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
+        body[12..16].copy_from_slice(&(meta.len() as u32).to_le_bytes());
+        body[16..20].copy_from_slice(&1u32.to_le_bytes());
+        body.extend_from_slice(meta);
+        let raw = body.len().next_multiple_of(0x200);
+        body.resize(raw, 0);
+        let sh = opt + 240;
+        f[sh..sh + 6].copy_from_slice(b".text\0");
+        f[sh + 8..sh + 12].copy_from_slice(&(meta.len() as u32 + 72).to_le_bytes());
+        f[sh + 12..sh + 16].copy_from_slice(&0x1000u32.to_le_bytes());
+        f[sh + 16..sh + 20].copy_from_slice(&(raw as u32).to_le_bytes());
+        f[sh + 20..sh + 24].copy_from_slice(&0x200u32.to_le_bytes());
+        f.extend_from_slice(&body);
+        f
+    }
+
+    #[test]
+    fn managed_assembly_names_its_native_libraries() {
+        let bytes = managed_pe(&dotnet::sample::metadata(false));
+        let info = parse(&bytes).unwrap();
+        assert!(info.is_dotnet);
+        let m = info.managed.as_ref().unwrap();
+        assert_eq!(m.pinvoke_modules, ["SDL2", "libSkiaSharp"]);
+        let refs = image_refs(&bytes, Some(&info));
+        assert!(refs.contains("sdl2.dll"));
+        assert!(refs.contains("libskiasharp.dll"));
+        assert!(refs.contains("kernel32.dll"));
+        // a native image has no metadata to read
+        assert!(parse(&managed_pe(b"junk")).unwrap().managed.is_none());
     }
 
     #[test]

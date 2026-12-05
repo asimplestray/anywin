@@ -44,6 +44,19 @@ impl Check for Program {
             _ => "native",
         };
         out.fact(pe.machine.bits());
+        if cx.apphost {
+            // A .NET (Core) game: the exe is a native launcher and the game's code is managed. The
+            // launcher and the native DLLs relink; the .NET runtime is work in progress.
+            out.fact(".NET (experimental)");
+            out.add(
+                Finding::warning("A .NET (Core) game: support is experimental")
+                    .body("The exe is a .NET launcher (an apphost): a small native program that starts the game's .NET \
+                           code on the .NET runtime (hostfxr.dll and coreclr.dll next to it). anywin relinks the launcher \
+                           and the native DLLs of the game, but running the .NET runtime is work in progress, so the \
+                           relinked program may not start yet. The native libraries are named by the game's managed \
+                           code, so the suggested command embeds them too."),
+            );
+        }
         out.add(Finding::ok(format!("{} Windows program", pe.machine.bits())).body(format!(
             "A {kind} program for {} processors. anywin relinks it into a Linux program of the same kind{}.",
             pe.machine,

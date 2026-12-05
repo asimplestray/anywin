@@ -45,6 +45,14 @@ pub fn dll_file_name(name: &str) -> String {
     if base.ends_with(".dll") || base.ends_with(".pyd") { base } else { format!("{base}.dll") }
 }
 
+/// The file name of a library a managed assembly names (a P/Invoke scope): "SDL2" is "sdl2.dll",
+/// while "SDL2.dll" and "libSkiaSharp.so.1" keep the extension they have. Lower case.
+pub fn module_ref_file(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name).to_ascii_lowercase();
+    let has_ext = [".dll", ".exe", ".so", ".dylib"].iter().any(|e| base.ends_with(e)) || base.contains(".so.");
+    if has_ext { base } else { format!("{base}.dll") }
+}
+
 /// Redistributable parts of Windows that games ship next to themselves or install with a
 /// DirectX / Visual C++ installer. They are Windows components, but a copy can legally sit in a
 /// game folder, so the advice differs from both "game file" and "part of Windows".
@@ -76,6 +84,15 @@ mod tests {
         assert_eq!(runtime_namespace("KERNELBASE.dll"), "kernel32");
         assert_eq!(runtime_namespace("vulkan-1.dll"), "vulkan_1");
         assert_eq!(runtime_namespace("C:\\x\\XInput1_4.dll"), "xinput1_4");
+    }
+
+    #[test]
+    fn managed_module_names() {
+        assert_eq!(module_ref_file("SDL2"), "sdl2.dll");
+        assert_eq!(module_ref_file("libSkiaSharp"), "libskiasharp.dll");
+        assert_eq!(module_ref_file("SDL2.dll"), "sdl2.dll");
+        assert_eq!(module_ref_file("libSDL2-2.0.so.0"), "libsdl2-2.0.so.0");
+        assert_eq!(module_ref_file("C:\\game\\Galaxy64"), "galaxy64.dll");
     }
 
     #[test]

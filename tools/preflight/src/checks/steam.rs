@@ -13,7 +13,8 @@ impl Check for Steam {
 
     fn run(&self, cx: &Context, out: &mut Output) {
         let api = if cx.machine == Machine::X86 { "steam_api.dll" } else { "steam_api64.dll" };
-        let uses_api = cx.module(api).is_some() || cx.use_of(api, |_| false).is_some();
+        // named by a module, or by another file of the folder (a managed assembly calls it by name)
+        let uses_api = cx.module(api).is_some() || !cx.named_by(api).is_empty();
 
         // SteamStub: Steam's DRM wrapper adds a ".bind" section that decrypts the game at start
         if cx.exe.has_section(".bind") {

@@ -4,6 +4,7 @@ mod analyze;
 mod anywin;
 mod checks;
 mod coverage;
+mod dotnet;
 mod dxvk;
 mod host;
 mod model;
