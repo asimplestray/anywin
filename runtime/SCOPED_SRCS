@@ -107,6 +107,11 @@ runtime/user32_winsta.c
 runtime/iphlpapi_if.c
 runtime/ws2_sock.c
 runtime/gdi_fontres.c
+runtime/gdi_rgn.c
+runtime/gdi_path.c
+runtime/gdi_stretch.c
+runtime/gdi_dib.c
+runtime/gdi_fontenum.c
 runtime/usp10.c
 runtime/font_list.c
 runtime/k32_hwinfo.c

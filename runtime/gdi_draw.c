@@ -89,6 +89,39 @@ static void fill_dev(gdi_dc *d, RECT r, uint32_t px, int rop)
 
 void gdi_fill_dev(gdi_dc *d, RECT r, uint32_t px, int rop) { fill_dev(d, r, px, rop); }
 
+/* fill a device rectangle with a brush (solid or hatched) through the clip region */
+static void fill_brush(gdi_dc *d, RECT r, const gdi_brush *b, int rop)
+{
+    if (!b->hatched) {
+        fill_dev(d, r, b->fg, rop);
+        return;
+    }
+    RECT srf = rect_make(0, 0, d->surf->w, d->surf->h);
+    RECT c = rect_and(rect_and(r, d->cb), srf);
+    if (!rect_nonempty(c))
+        return;
+    for (int k = 0; k < d->clip.n; k++) {
+        RECT q = rect_and(c, d->clip.r[k]);
+        for (int y = q.top; y < q.bottom; y++) {
+            uint32_t *row = surface_row(d->surf, y);
+            for (int x = q.left; x < q.right; x++) {
+                uint32_t px;
+                if (gdi_brush_at(b, x, y, &px))
+                    row[x] = gdi_rop2(rop, row[x], px);
+            }
+        }
+    }
+    gdi_mark(d, &c);
+}
+
+void gdi_fill_brush_dev(gdi_dc *d, RECT r, const gdi_brush *b, int rop) { fill_brush(d, r, b, rop); }
+
+void gdi_fill_rgn_dev(gdi_dc *d, const aw_region *g, const gdi_brush *b, int rop)
+{
+    for (int i = 0; i < g->n; i++)
+        fill_brush(d, g->r[i], b, rop);
+}
+
 static int get_pen(gdi_dc *d, pen_t *p)
 {
     gdi_obj *o = gdi_get(d->pen, GDI_OBJ_PEN);
@@ -100,15 +133,8 @@ static int get_pen(gdi_dc *d, pen_t *p)
     return 1;
 }
 
-/* 1 when the current brush is solid (px set), 0 for a null brush or an invalid one */
-static int get_brush(gdi_dc *d, uint32_t *px)
-{
-    COLORREF c;
-    if (gdi_brush_color(d, d->brush, &c) != 1)
-        return 0;
-    *px = gdi_px(c);
-    return 1;
-}
+/* 1 when the current brush paints (b set), 0 for a null brush or an invalid one */
+static int get_brush(gdi_dc *d, gdi_brush *b) { return gdi_brush_get(d, d->brush, b) == 1; }
 
 /* square pen stamp of width w centred on (x, y), like a Windows geometric-width cosmetic pen */
 static void stamp(gdi_dc *d, int x, int y, int w, uint32_t px)
@@ -206,7 +232,9 @@ API(gdi32, BOOL, LineTo, (HDC hdc, int x, int y))
         return FALSE;
     }
     pen_t p;
-    if (get_pen(d, &p) && p.style != PS_NULL)
+    if (gdi_path_recording(d))
+        gdi_path_lineto(d, x, y);
+    else if (get_pen(d, &p) && p.style != PS_NULL)
         line_seg(d, d->cur_x, d->cur_y, x, y, &p, 0);
     d->cur_x = x;
     d->cur_y = y;
@@ -220,12 +248,32 @@ API(gdi32, BOOL, Polyline, (HDC hdc, const POINT *pts, int n))
         aw_set_last_error(AW_ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    if (gdi_path_recording(d)) {
+        gdi_path_poly(d, pts, n, 0);
+        return TRUE;
+    }
     pen_t p;
     if (!get_pen(d, &p) || p.style == PS_NULL)
         return TRUE;
     for (int i = 0; i + 1 < n; i++)
         line_seg(d, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, &p, i + 2 == n);
     return TRUE;
+}
+
+/* a device-space polyline with the DC's pen (StrokePath); closed: back to the first point */
+void gdi_stroke_dev(gdi_dc *d, const POINT *dp, int n, int closed)
+{
+    pen_t p;
+    if (n < 1 || !get_pen(d, &p) || p.style == PS_NULL)
+        return;
+    for (int i = 0; i + 1 < n; i++) {
+        line_dev(d, dp[i].x, dp[i].y, dp[i + 1].x, dp[i + 1].y, &p, closed || i + 2 == n);
+        mark_line(d, dp[i].x, dp[i].y, dp[i + 1].x, dp[i + 1].y, p.width);
+    }
+    if (closed && n > 1) {
+        line_dev(d, dp[n - 1].x, dp[n - 1].y, dp[0].x, dp[0].y, &p, 1);
+        mark_line(d, dp[n - 1].x, dp[n - 1].y, dp[0].x, dp[0].y, p.width);
+    }
 }
 
 /* ---------------------------------------------------------------------- */
@@ -239,16 +287,27 @@ API(gdi32, BOOL, Rectangle, (HDC hdc, int l, int t, int r, int b))
         aw_set_last_error(AW_ERROR_INVALID_HANDLE);
         return FALSE;
     }
+    if (gdi_path_recording(d)) {
+        gdi_path_rect(d, l, t, r, b);
+        return TRUE;
+    }
     rect_norm(&l, &t, &r, &b);
     RECT dr;
     gdi_map_rect(d, &(RECT){l, t, r, b}, &dr);
     if (!rect_nonempty(dr))
         return TRUE;
-    uint32_t bpx;
-    if (get_brush(d, &bpx))
-        fill_dev(d, dr, bpx, d->rop2);
     pen_t p;
-    if (!get_pen(d, &p) || p.style == PS_NULL)
+    int have_pen = get_pen(d, &p) && p.style != PS_NULL;
+    gdi_brush br;
+    if (get_brush(d, &br)) {
+        RECT fr = dr;
+        if (!have_pen) { /* without a pen the interior loses its right column and bottom row */
+            fr.right--;
+            fr.bottom--;
+        }
+        fill_brush(d, fr, &br, d->rop2);
+    }
+    if (!have_pen)
         return TRUE;
     if (p.style == PS_SOLID || p.style == PS_INSIDEFRAME) {
         int w = p.width;
@@ -283,6 +342,10 @@ API(gdi32, BOOL, Ellipse, (HDC hdc, int l, int t, int r, int b))
         aw_set_last_error(AW_ERROR_INVALID_HANDLE);
         return FALSE;
     }
+    if (gdi_path_recording(d)) {
+        gdi_path_ellipse(d, l, t, r, b);
+        return TRUE;
+    }
     rect_norm(&l, &t, &r, &b);
     RECT e;
     gdi_map_rect(d, &(RECT){l, t, r, b}, &e);
@@ -290,7 +353,8 @@ API(gdi32, BOOL, Ellipse, (HDC hdc, int l, int t, int r, int b))
     if (A <= 0 || B <= 0)
         return TRUE;
     uint32_t bpx = 0, ppx = 0;
-    int have_brush = get_brush(d, &bpx);
+    gdi_brush br;
+    int have_brush = get_brush(d, &br);
     pen_t p;
     int have_pen = get_pen(d, &p) && p.style != PS_NULL;
     if (have_pen)
@@ -306,7 +370,7 @@ API(gdi32, BOOL, Ellipse, (HDC hdc, int l, int t, int r, int b))
                        !ell_inside(X, Y - 2, A, B) || !ell_inside(X, Y + 2, A, B);
             if (edge && have_pen)
                 put_r(d, x, y, ppx, d->rop2);
-            else if (have_brush)
+            else if (have_brush && gdi_brush_at(&br, x, y, &bpx))
                 put_r(d, x, y, bpx, d->rop2);
         }
     }
@@ -337,7 +401,7 @@ static int ceil_i(double v)
     return i;
 }
 
-static void poly_fill(gdi_dc *d, const POINT *dp, int n, uint32_t px, int winding)
+static void poly_fill(gdi_dc *d, const POINT *dp, int n, const gdi_brush *px, int winding)
 {
     int ymin = dp[0].y, ymax = dp[0].y;
     for (int i = 1; i < n; i++) {
@@ -372,7 +436,7 @@ static void poly_fill(gdi_dc *d, const POINT *dp, int n, uint32_t px, int windin
             for (int k = 0; k + 1 < nc; k += 2) {
                 int x0 = ceil_i(cr[k].x - 0.5), x1 = ceil_i(cr[k + 1].x - 0.5);
                 if (x1 > x0)
-                    fill_dev(d, rect_make(x0, y, x1, y + 1), px, d->rop2);
+                    fill_brush(d, rect_make(x0, y, x1, y + 1), px, d->rop2);
             }
         } else {
             int w = 0, start = 0;
@@ -384,7 +448,7 @@ static void poly_fill(gdi_dc *d, const POINT *dp, int n, uint32_t px, int windin
                 if (before != 0 && w == 0) {
                     int x1 = ceil_i(cr[k].x - 0.5);
                     if (x1 > start)
-                        fill_dev(d, rect_make(start, y, x1, y + 1), px, d->rop2);
+                        fill_brush(d, rect_make(start, y, x1, y + 1), px, d->rop2);
                 }
             }
         }
@@ -399,9 +463,9 @@ static void poly_common(gdi_dc *d, const POINT *pts, int n, int closed)
         aw_fatal("gdi: out of memory");
     for (int i = 0; i < n; i++)
         gdi_map(d, pts[i].x, pts[i].y, &dp[i].x, &dp[i].y);
-    uint32_t bpx;
-    if (closed && get_brush(d, &bpx))
-        poly_fill(d, dp, n, bpx, d->poly_fill == WINDING);
+    gdi_brush br;
+    if (closed && get_brush(d, &br))
+        poly_fill(d, dp, n, &br, d->poly_fill == WINDING);
     pen_t p;
     if (get_pen(d, &p) && p.style != PS_NULL) {
         for (int i = 0; i + 1 < n; i++)
@@ -430,6 +494,10 @@ API(gdi32, BOOL, Polygon, (HDC hdc, const POINT *pts, int n))
         aw_set_last_error(AW_ERROR_INVALID_PARAMETER);
         return FALSE;
     }
+    if (gdi_path_recording(d)) {
+        gdi_path_poly(d, pts, n, 1);
+        return TRUE;
+    }
     poly_common(d, pts, n, 1);
     return TRUE;
 }
@@ -438,8 +506,16 @@ API(gdi32, BOOL, Polygon, (HDC hdc, const POINT *pts, int n))
 /* PatBlt / BitBlt (ternary raster ops over the DC's pixels)               */
 /* ---------------------------------------------------------------------- */
 
-static void blit_dev(gdi_dc *d, RECT dr, const uint32_t *src, uint32_t pat, uint32_t rop3)
+/* does the ternary raster op read the pattern (brush)? */
+static int rop3_uses_pat(uint32_t rop3) { return ((rop3 >> 4) & 0x0F) != (rop3 & 0x0F); }
+
+static void blit_dev(gdi_dc *d, RECT dr, const uint32_t *src, const gdi_brush *pb, uint32_t rop3)
 {
+    gdi_brush none = {0, 0, 0, 0, NULL};
+    if (!pb)
+        pb = &none; /* a null brush reads as black */
+    int hatched = pb->hatched && rop3_uses_pat(rop3);
+    uint32_t pat = pb->fg;
     RECT srf = rect_make(0, 0, d->surf->w, d->surf->h);
     RECT c = rect_and(rect_and(dr, d->cb), srf);
     if (!rect_nonempty(c))
@@ -451,6 +527,8 @@ static void blit_dev(gdi_dc *d, RECT dr, const uint32_t *src, uint32_t pat, uint
             uint32_t *row = surface_row(d->surf, y);
             for (int x = q.left; x < q.right; x++) {
                 uint32_t s = src ? src[(size_t)(y - dr.top) * (size_t)dw + (size_t)(x - dr.left)] : 0;
+                if (hatched && !gdi_brush_at(pb, x, y, &pat))
+                    continue; /* transparent hatch background */
                 row[x] = gdi_rop3(rop3, pat, s, row[x]);
             }
         }
@@ -467,11 +545,11 @@ API(gdi32, BOOL, PatBlt, (HDC hdc, int x, int y, int w, int h, DWORD rop))
     }
     if (w <= 0 || h <= 0)
         return TRUE;
-    uint32_t pat = 0;
-    get_brush(d, &pat);
+    gdi_brush br;
+    int have = get_brush(d, &br);
     RECT dr;
     gdi_map_rect(d, &(RECT){x, y, x + w, y + h}, &dr);
-    blit_dev(d, dr, NULL, pat, (rop >> 16) & 0xFF);
+    blit_dev(d, dr, NULL, have ? &br : NULL, (rop >> 16) & 0xFF);
     return TRUE;
 }
 
@@ -486,8 +564,8 @@ API(gdi32, BOOL, BitBlt, (HDC hdc, int x, int y, int w, int h, HDC hsrc, int sx,
     if (w <= 0 || h <= 0)
         return TRUE;
     uint32_t rop3 = (rop >> 16) & 0xFF;
-    uint32_t pat = 0;
-    get_brush(d, &pat);
+    gdi_brush br;
+    int have = get_brush(d, &br);
     RECT dr;
     gdi_map_rect(d, &(RECT){x, y, x + w, y + h}, &dr);
     uint32_t *buf = NULL;
@@ -540,7 +618,7 @@ API(gdi32, BOOL, BitBlt, (HDC hdc, int x, int y, int w, int h, HDC hsrc, int sx,
                 buf[(size_t)j * (size_t)w + (size_t)i] = v;
             }
     }
-    blit_dev(d, dr, buf, pat, rop3);
+    blit_dev(d, dr, buf, have ? &br : NULL, rop3);
     free(buf);
     return TRUE;
 }
@@ -552,12 +630,12 @@ API(gdi32, BOOL, BitBlt, (HDC hdc, int x, int y, int w, int h, HDC hsrc, int sx,
 API(user32, int, FillRect, (HDC hdc, const RECT *rc, HBRUSH br))
 {
     gdi_dc *d = gdi_get_dc(hdc);
-    COLORREF c;
+    gdi_brush b;
     if (!d || !rc) {
         aw_set_last_error(AW_ERROR_INVALID_HANDLE);
         return 0;
     }
-    int r = gdi_brush_color(d, br, &c);
+    int r = gdi_brush_get(d, br, &b);
     if (r < 0) {
         aw_set_last_error(AW_ERROR_INVALID_HANDLE);
         return 0;
@@ -566,7 +644,7 @@ API(user32, int, FillRect, (HDC hdc, const RECT *rc, HBRUSH br))
         return 1;
     RECT dr;
     gdi_map_rect(d, rc, &dr);
-    fill_dev(d, dr, gdi_px(c), R2_COPYPEN);
+    fill_brush(d, dr, &b, R2_COPYPEN);
     return 1;
 }
 
