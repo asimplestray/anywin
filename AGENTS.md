@@ -6,7 +6,7 @@ Instructions for AI agents and contributors working on anywin. Read this before 
 
 A Windows → Linux static relinker. It takes an x86-64 PE executable and the DLLs it ships with and
 produces one native Linux ELF that calls Linux implementations of the Win32 functions it imports.
-See `README.md` for the architecture and the current program list.
+See `README.md` for an overview and `docs/ARCHITECTURE.md` for the architecture; the program list is in `docs/COMPATIBILITY.md`.
 
 ## Goals, in priority order
 

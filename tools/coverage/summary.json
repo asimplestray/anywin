@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T03:35:52Z",
+ "generated": "2026-12-05T04:41:38Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,27 +10,27 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2088,
+  "implemented": 2094,
   "total": 18319,
-  "pct": 11.4
+  "pct": 11.43
  },
  "started_modules": {
-  "implemented": 2088,
+  "implemented": 2094,
   "total": 8994,
-  "pct": 23.22
+  "pct": 23.28
  },
  "runtime": {
-  "exports": 3609,
-  "modules": 48,
-  "matched": 2088,
-  "outside_inventory": 1521
+  "exports": 3624,
+  "modules": 49,
+  "matched": 2094,
+  "outside_inventory": 1530
  },
  "sample_imports": {
-  "covered": 2038,
-  "total": 2038,
+  "covered": 2119,
+  "total": 2119,
   "pct": 100.0
  },
- "sample_programs": 113,
+ "sample_programs": 127,
  "module_rows": [
   {
    "module": "kernel32",
@@ -42,8 +42,8 @@
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 397,
-   "pct": 50.9,
+   "implemented": 400,
+   "pct": 51.28,
    "started": true
   },
   {
@@ -236,6 +236,13 @@
    "started": true
   },
   {
+   "module": "ntdll",
+   "apis": 72,
+   "implemented": 4,
+   "pct": 5.56,
+   "started": true
+  },
+  {
    "module": "winhttp",
    "apis": 59,
    "implemented": 4,
@@ -275,13 +282,6 @@
    "apis": 218,
    "implemented": 1,
    "pct": 0.46,
-   "started": true
-  },
-  {
-   "module": "ntdll",
-   "apis": 72,
-   "implemented": 1,
-   "pct": 1.39,
    "started": true
   },
   {
@@ -2469,6 +2469,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/d3d9_dxvk/d3d9_dxvk.exe",
+   "imports": 273,
+   "covered": 273,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ddraw/ddraw64.exe",
+   "imports": 54,
+   "covered": 54,
+   "pct": 100.0
+  },
+  {
    "program": "build/dinput8_probe.exe",
    "imports": 59,
    "covered": 59,
@@ -2541,6 +2553,24 @@
    "pct": 100.0
   },
   {
+   "program": "build/dpnhpast_x86_64/probe.exe",
+   "imports": 45,
+   "covered": 45,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dsound/p64.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dsound/p64ord.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
    "program": "build/exitprobe/p.exe",
    "imports": 57,
    "covered": 57,
@@ -2601,6 +2631,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_paths_x86_64/probe.exe",
+   "imports": 57,
+   "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_thread_context_x86_64/probe.exe",
+   "imports": 56,
+   "covered": 56,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_thread_priority_probe.exe",
    "imports": 70,
    "covered": 70,
@@ -2619,6 +2661,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/msvcp_abi/x64/probe.exe",
+   "imports": 208,
+   "covered": 208,
+   "pct": 100.0
+  },
+  {
    "program": "build/msvcp_basic/probe.exe",
    "imports": 97,
    "covered": 97,
@@ -2632,6 +2680,12 @@
   },
   {
    "program": "build/msvcp_rtti/probe.exe",
+   "imports": 4,
+   "covered": 4,
+   "pct": 100.0
+  },
+  {
+   "program": "build/msvcp_rtti/x86_64-pc-windows-msvc/probe.exe",
    "imports": 4,
    "covered": 4,
    "pct": 100.0
@@ -2661,6 +2715,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_time_x86_64/probe.exe",
+   "imports": 49,
+   "covered": 49,
+   "pct": 100.0
+  },
+  {
    "program": "build/perf_crt.exe",
    "imports": 50,
    "covered": 50,
@@ -2676,6 +2736,18 @@
    "program": "build/putty.exe",
    "imports": 348,
    "covered": 348,
+   "pct": 100.0
+  },
+  {
+   "program": "build/reg_volume/fatal_appexit_x64.exe",
+   "imports": 48,
+   "covered": 48,
+   "pct": 100.0
+  },
+  {
+   "program": "build/reg_volume/reg_volume_x64.exe",
+   "imports": 59,
+   "covered": 59,
    "pct": 100.0
   },
   {
@@ -2710,8 +2782,8 @@
   },
   {
    "program": "build/stk_kernel_probe.exe",
-   "imports": 103,
-   "covered": 103,
+   "imports": 106,
+   "covered": 106,
    "pct": 100.0
   },
   {
@@ -2778,6 +2850,12 @@
    "program": "build/user32_cbt/user32_cbt.exe",
    "imports": 72,
    "covered": 72,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_display_modes_x86_64/probe.exe",
+   "imports": 66,
+   "covered": 66,
    "pct": 100.0
   },
   {
@@ -2848,8 +2926,14 @@
   },
   {
    "program": "build/vulkan_1/vulkan_1.exe",
-   "imports": 57,
-   "covered": 57,
+   "imports": 61,
+   "covered": 61,
+   "pct": 100.0
+  },
+  {
+   "program": "build/vulkan_1/vulkan_conv.exe",
+   "imports": 51,
+   "covered": 51,
    "pct": 100.0
   },
   {
@@ -2959,6 +3043,11 @@
   ],
   "dnsapi": [
    "DnsQuery_W.part.0.constprop.0"
+  ],
+  "dpnhpast": [
+   "DirectPlayNATHelpCreate",
+   "DllCanUnloadNow",
+   "DllGetClassObject"
   ],
   "dsound": [
    "DllCanUnloadNow",
@@ -4144,6 +4233,10 @@
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
    "NtContinue",
+   "NtDelayExecution",
+   "NtQueryPerformanceCounter",
+   "NtQueryTimerResolution",
+   "NtSetTimerResolution",
    "NtWriteFile",
    "RtlAddVectoredContinueHandler",
    "RtlAddVectoredExceptionHandler",
@@ -4152,6 +4245,8 @@
    "RtlGetVersion",
    "RtlLookupFunctionEntry",
    "RtlPcToFileHeader",
+   "RtlQueryPerformanceCounter",
+   "RtlQueryPerformanceFrequency",
    "RtlRaiseException",
    "RtlRemoveVectoredContinueHandler",
    "RtlRemoveVectoredExceptionHandler",
