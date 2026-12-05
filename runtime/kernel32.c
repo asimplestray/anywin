@@ -1088,8 +1088,10 @@ void aw_file_close(aw_object *o)
 {
     int fd = aw_obj_fd(o);
     char **path = aw_obj_path(o);
-    if (aw_obj_type(o) == H_FILE)
+    if (aw_obj_type(o) == H_FILE) {
         aw_dirwatch_release(o);
+        aw_dirscan_release(o);
+    }
     if (aw_obj_type(o) == H_FIND) {
         aw_find_release(*aw_obj_ext(o)); /* file.c: DIR and pattern of a FindFirstFile handle */
         *aw_obj_ext(o) = NULL;
@@ -1098,8 +1100,8 @@ void aw_file_close(aw_object *o)
         close(fd);
         aw_obj_set_fd(o, -1);
     }
-    if (*path && *aw_obj_delete_on_close(o))
-        unlink(*path);
+    if (*path && *aw_obj_delete_on_close(o) && unlink(*path) != 0 && errno == EISDIR)
+        rmdir(*path); /* a directory handle with a delete disposition */
     free(*path);
     *path = NULL;
 }
@@ -1432,6 +1434,12 @@ API(kernel32, SIZE_T, VirtualQuery, (const void *addr, void *buf, SIZE_T len))
         mbi.RegionSize = m.e[hi].end - pg;
         mbi.State = MEM_COMMIT;
         mbi.Protect = win_prot_of(&m.e[i]);
+        extern DWORD aw_guard_query(uintptr_t addr, uintptr_t *end);
+        uintptr_t rend = pg + mbi.RegionSize;
+        DWORD gp = aw_guard_query(pg, &rend); /* PAGE_GUARD set by VirtualProtect: the page is PROT_NONE */
+        if (gp)
+            mbi.Protect = gp;
+        mbi.RegionSize = rend - pg;
         mbi.Type = mem_type_of(m.e[i].path);
     }
     maps_free(&m);
@@ -1472,10 +1480,22 @@ API(kernel32, BOOL, VirtualProtect, (void *addr, SIZE_T size, DWORD prot, DWORD 
         aw_set_last_error(ERROR_INVALID_ADDRESS);
         return FALSE;
     }
-    if (mprotect((void *)start, end - start, up) != 0) {
+    extern DWORD aw_guard_query(uintptr_t addr, uintptr_t *end);
+    extern int aw_guard_note(uintptr_t lo, uintptr_t hi, DWORD prot);
+    uintptr_t gend = start + PGSZ;
+    DWORD gp = aw_guard_query(start, &gend);
+    if (gp)
+        oldp = gp;
+    if ((prot & 0x100) && (prot & 0xffu) == PAGE_NOACCESS) {
+        aw_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (mprotect((void *)start, end - start, prot & 0x100 ? PROT_NONE : up) != 0) {
         aw_set_last_error(winerr(errno));
         return FALSE;
     }
+    if (!aw_guard_note(start, end, prot)) /* PAGE_GUARD: inaccessible until touched once (k32_mem.c) */
+        mprotect((void *)start, end - start, up);
     *old = oldp;
     return TRUE;
 }

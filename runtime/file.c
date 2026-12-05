@@ -87,6 +87,12 @@ static DWORD attrs_of(const struct stat *st, const char *name)
     return a ? a : FILE_ATTRIBUTE_NORMAL;
 }
 
+/* the attributes FindFirstFile reports, for the other file information calls (k32.h) */
+DWORD aw_stat_attrs(const struct stat *st, const char *name)
+{
+    return attrs_of(st, name);
+}
+
 static DWORD fail(DWORD err)
 {
     aw_set_last_error(err);
@@ -896,54 +902,7 @@ API(kernel32, BOOL, GetFileInformationByHandle, (HANDLE h, struct by_handle_info
     return TRUE;
 }
 
-/* FILE_INFO_BY_HANDLE_CLASS: 0 FileBasicInfo, 1 FileStandardInfo */
-API(kernel32, BOOL, GetFileInformationByHandleEx, (HANDLE h, DWORD cls, void *buf, DWORD size))
-{
-    int fd = aw_handle_fd(h);
-    struct stat st;
-    if (fd < 0)
-        return fail(ERR_INVALID_HANDLE), FALSE;
-    if (fstat(fd, &st) != 0)
-        return fail_errno(), FALSE;
-    if (cls == 0) {
-        if (size < 40)
-            return fail(ERR_BAD_LENGTH), FALSE;
-        uint64_t *q = buf;
-        q[0] = ts_to_ft64(st.st_ctim);
-        q[1] = ts_to_ft64(st.st_atim);
-        q[2] = ts_to_ft64(st.st_mtim);
-        q[3] = ts_to_ft64(st.st_ctim);
-        *(DWORD *)((char *)buf + 32) = attrs_of(&st, NULL);
-        return TRUE;
-    }
-    if (cls == 1) {
-        if (size < 24)
-            return fail(ERR_BAD_LENGTH), FALSE;
-        uint64_t *q = buf;
-        q[0] = (uint64_t)((st.st_blocks * 512 + 4095) / 4096 * 4096); /* AllocationSize */
-        q[1] = (uint64_t)st.st_size;                                  /* EndOfFile */
-        *(DWORD *)((char *)buf + 16) = (DWORD)st.st_nlink;
-        *((char *)buf + 20) = 0;                                      /* DeletePending */
-        *((char *)buf + 21) = S_ISDIR(st.st_mode) ? 1 : 0;            /* Directory */
-        return TRUE;
-    }
-    return fail(ERR_INVALID_PARAMETER), FALSE;
-}
-
-API(kernel32, BOOL, SetFileInformationByHandle, (HANDLE h, DWORD cls, void *buf, DWORD size))
-{
-    (void)size;
-    aw_object *o = aw_handle_object(h);
-    if (!o || aw_obj_fd(o) < 0)
-        return fail(ERR_INVALID_HANDLE), FALSE;
-    if (cls == 0)                 /* FileBasicInfo: timestamps and attributes are not changed here */
-        return TRUE;
-    if (cls == 4) {               /* FileDispositionInfo: DeleteFile flag, applied on close */
-        *aw_obj_delete_on_close(o) = *(BYTE *)buf ? 1 : 0;
-        return TRUE;
-    }
-    return fail(ERR_CALL_NOT_IMPLEMENTED), FALSE;
-}
+/* GetFileInformationByHandleEx and SetFileInformationByHandle: k32_fileinfo.c */
 
 API(kernel32, BOOL, SetFileTime, (HANDLE h, const FILETIME *created, const FILETIME *access, const FILETIME *write))
 {

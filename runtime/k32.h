@@ -32,6 +32,9 @@ int aw_process_poll(aw_object *o);        /* child reaping for waits; nonzero wh
 void aw_find_release(void *state);        /* file.c: frees a FindFirstFile state */
 int aw_dirwatch_cancel(aw_object *o, void *ov); /* k32_dirwatch.c: CancelIo(Ex) of a pending ReadDirectoryChangesW */
 void aw_dirwatch_release(aw_object *o);   /* k32_dirwatch.c: stops ReadDirectoryChangesW state of a closing handle */
+void aw_dirscan_release(aw_object *o);    /* k32_fileinfo.c: drops the directory scan of a closing handle */
+struct stat;
+DWORD aw_stat_attrs(const struct stat *st, const char *name); /* file.c: FILE_ATTRIBUTE_* of a stat */
 int aw_apc_run(DWORD tid);                /* run the APCs queued for the calling thread (sync.c) */
 
 /* ---- kernel32.c services --------------------------------------------- */

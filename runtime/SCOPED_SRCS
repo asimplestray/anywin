@@ -102,6 +102,7 @@ runtime/ucrt_stdio.c
 runtime/ucrt_io.c
 runtime/msvcrt_time_abi.c
 runtime/k32_fs.c
+runtime/k32_fileinfo.c
 runtime/ucrt_rt.c
 runtime/k32_procx.c
 runtime/k32_pipex.c
@@ -202,3 +203,5 @@ runtime/msvcrt_concrt.c
 runtime/comctl32_subclass.c
 # ncrypt key storage provider over the runtime's certificates and keys
 runtime/ncrypt.c
+# Win32 thread stacks: reserve/commit/guard layout, growth, overflow
+runtime/k32_stack.c
