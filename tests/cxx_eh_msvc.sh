@@ -1,6 +1,6 @@
 #!/bin/bash
 # MSVC C++ exception handling (catch blocks, destructors, rethrow, nested catches, translators,
-# std::terminate, std::exception_ptr) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
+# std::terminate, std::exception_ptr, /EHa) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
 # targets (x86_64-pc-windows-msvc: __CxxFrameHandler3 tables and catch funclets; i686-pc-windows-msvc:
 # fs:[0] registrations, __CxxFrameHandler3 thunks, catch blocks on the function's ebp), linked with
 # lld-link without a CRT, relinked and run. Also: an exception leaving a noexcept function calls the
@@ -105,6 +105,22 @@ run_arch() { # arch: x86_64 | i686
         fails=$((fails + 1))
     else
         echo "cxx_eh_msvc: $a $(tail -1 "$d/run.log")"
+    fi
+    # /EHa: catch (...) takes hardware faults (x64: the catch leaves the signal stack)
+    if clang --target=$a-pc-windows-msvc -fexceptions -fcxx-exceptions -fasync-exceptions -O1 -fno-builtin \
+        -c "$root/tests/cxx_eh_eha_probe.cpp" -o "$d/eha.obj" 2>"$d/cc_eha.log"; then
+        lld-link /nodefaultlib /entry:entry /subsystem:console /machine:$m /safeseh:no /out:"$d/eha.exe" \
+            "$d/eha.obj" "$d/kernel32.lib" "$d/vcruntime140.lib" >"$d/link_eha.log" 2>&1 &&
+            "$bin" -r "$rt" "$d/eha.exe" -o "$d/eha" >"$d/relink_eha.log" 2>&1
+        timeout 30 "$d/eha" >"$d/eha.log" 2>&1
+        rc=$?
+        if [ $rc -ne 0 ] || ! grep -q 'eha: ok' "$d/eha.log"; then
+            head -5 "$d/eha.log"
+            echo "cxx_eh_msvc: $a /EHa FAILED (exit $rc)"
+            fails=$((fails + 1))
+        fi
+    else
+        echo "cxx_eh_msvc: $a /EHa SKIP (clang has no -fasync-exceptions)"
     fi
     # an exception leaving a noexcept function: the terminate handler (it exits 42)
     timeout 30 "$d/probe" noexcept >"$d/noexcept.log" 2>&1
