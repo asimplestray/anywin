@@ -50,23 +50,36 @@ run_arch() { # run_arch ARCH
         -c "$root/tests/msvcp_abi_probe.cpp" -o "$w/probe.o" 2>"$w/cc.log" \
         || { cat "$w/cc.log"; echo "msvcp_abi[$arch]: clang compile failed"; rc=1; return 0; }
 
-    # the import library: every msvcp140 symbol the probe leaves undefined (a decorated C++ name, or a
-    # cdecl C function: its DLL export is the symbol without the leading underscore)
+    # the import libraries: every symbol the probe leaves undefined that msvcp140.dll or vcruntime140.dll
+    # exports (a decorated C++ name, or a cdecl C function: its DLL export is the symbol without the leading
+    # underscore of x86)
+    local u=""
+    [ "$arch" = x86 ] && u=_
     {
         echo "LIBRARY msvcp140.dll"
         echo "EXPORTS"
-        # x86 C symbols have a leading underscore more than the name the DLL exports
-        local u=""
-        [ "$arch" = x86 ] && u=_
         llvm-nm -u "$w/probe.o" | awk '{print $2}' | sed 's/^__imp_//' | sort -u | while read -r s; do
             case $s in
+            \?\?[23]@* | \?\?_[UV]@* | \?terminate@@* | *exception@@* | *type_info@@*) ;; # vcruntime140.dll
             \?*) echo "$s" ;;
             ${u}_Cnd_*@*) ;; # a __stdcall function: its export is the decorated symbol, see below
             ${u}_Mtx_* | ${u}_Cnd_* | ${u}_Thrd_* | ${u}_Xtime_* | ${u}_Query_perf_*) echo "${s#$u}" ;;
             esac
         done
     } >"$w/msvcp140.def"
+    {
+        echo "LIBRARY vcruntime140.dll"
+        echo "EXPORTS"
+        llvm-nm -u "$w/probe.o" | awk '{print $2}' | sed 's/^__imp_//' | sort -u | while read -r s; do
+            case $s in
+            \?\?[23]@* | \?\?_[UV]@* | \?terminate@@* | *exception@@* | *type_info@@*) echo "$s" ;;
+            ${u}__std_type_info_*) echo "${s#$u}" ;;
+            esac
+        done
+    } >"$w/vcruntime140.def"
     $prefix-dlltool -d "$w/msvcp140.def" -l "$w/libmsvcp140.a" -D msvcp140.dll \
+        || { echo "msvcp_abi[$arch]: dlltool failed"; rc=1; return 0; }
+    $prefix-dlltool -d "$w/vcruntime140.def" -l "$w/libvcruntime140.a" -D vcruntime140.dll \
         || { echo "msvcp_abi[$arch]: dlltool failed"; rc=1; return 0; }
     # __stdcall exports (x86 only): the DLL exports and the import library names the decorated symbol as is
     local std
@@ -81,7 +94,7 @@ run_arch() { # run_arch ARCH
     local safeseh=""
     [ "$arch" = x86 ] && safeseh="-safeseh:no"
     lld-link $safeseh -entry:entry -subsystem:console -nodefaultlib -out:"$w/probe.exe" "$w/probe.o" \
-        "$w/libmsvcp140.a" $extra "$libdir/libkernel32.a" "$libdir/libmsvcrt-os.a" >"$w/link.log" 2>&1 \
+        "$w/libmsvcp140.a" "$w/libvcruntime140.a" $extra "$libdir/libkernel32.a" "$libdir/libmsvcrt-os.a" >"$w/link.log" 2>&1 \
         || { cat "$w/link.log"; echo "msvcp_abi[$arch]: link failed"; rc=1; return 0; }
     "$bin" -r "$rt" "$w/probe.exe" -o "$w/probe" >"$w/relink.log" 2>&1 \
         || { cat "$w/relink.log"; echo "msvcp_abi[$arch]: relink failed"; rc=1; return 0; }

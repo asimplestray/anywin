@@ -1905,6 +1905,25 @@ MSVCP_MEMBER_THROWING("??0" IOSTRN "QEAA@" SBPTR1 "@Z",
  * virtual basic_ios is destroyed by the most-derived destructor */
 MSVCP_MEMBER("??1" IOSTRN "UEAA@XZ", "??1" IOSTRN "UAE@XZ", void, msvcp_iostream_dtor, (void *p)) { (void)p; }
 
+/* the "vbase destructor" (`??_D`): the destructor of a complete object that has a virtual base, which
+ * the program calls for a stream it owns by value (a local std::ostream): the base-object destructor,
+ * then the destructor of the virtual basic_ios */
+MSVCP_MEMBER("??_D" OSN "QEAAXXZ", "??_D" OSN "QAEXXZ", void, msvcp_ostream_vbase_dtor, (void *p))
+{
+    msvcp_ostream_dtor(p);
+    msvcp_basic_ios_dtor(ios_of(p));
+}
+MSVCP_MEMBER("??_D" ISN "QEAAXXZ", "??_D" ISN "QAEXXZ", void, msvcp_istream_vbase_dtor, (void *p))
+{
+    msvcp_istream_dtor(p);
+    msvcp_basic_ios_dtor(ios_of(p));
+}
+MSVCP_MEMBER("??_D" IOSTRN "QEAAXXZ", "??_D" IOSTRN "QAEXXZ", void, msvcp_iostream_vbase_dtor, (void *p))
+{
+    msvcp_iostream_dtor(p);
+    msvcp_basic_ios_dtor(ios_of(p));
+}
+
 static void *AW_THISCALL iostream_sdd(BI *ios, unsigned flags)
 {
     msvcp_basic_ios_dtor(ios);

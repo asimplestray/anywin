@@ -41,8 +41,6 @@ void *memset(void *d, int c, size_t n) { unsigned char *p = (unsigned char *)d; 
 void *memcpy(void *d, const void *s, size_t n) { unsigned char *p = (unsigned char *)d; const unsigned char *q = (const unsigned char *)s; while (n--) *p++ = *q++; return d; }
 }
 inline void *operator new(size_t, void *p) { return p; }
-void operator delete(void *) {}
-void operator delete(void *, size_t) {}
 
 extern "C" {
 int _fltused = 0;
@@ -338,6 +336,7 @@ struct _iobuf;
 namespace std {
 IMP _iobuf *CDECL _Fiopen(const char *, int, int);
 IMP _iobuf *CDECL _Fiopen(const wchar_t *, int, int);
+IMP _iobuf *CDECL _Fiopen(const unsigned short *, int, int);
 } // namespace std
 
 typedef std::basic_streambuf<char> sbuf;
@@ -793,6 +792,12 @@ struct MyBuf : sbuf {
         return r;
     }
     void P_setg(char *a, char *b, char *c) { setg(a, b, c); }
+    char *Pbase() { return pbase(); }
+    char *Epptr() { return epptr(); }
+    char *Eback() { return eback(); }
+    char *Egptr() { return egptr(); }
+    void Pbump(int n) { pbump(n); }
+    void Setp3(char *a, char *b, char *c) { setp(a, b, c); }
     char *P_gptr() { return gptr(); }
     char *P_pptr() { return pptr(); }
     char *P_pninc() { return _Pninc(); }
@@ -849,6 +854,191 @@ struct MyBuf : sbuf {
 // no CRT, so no dynamic initialisation: the buffer is constructed by entry()
 static char mb_mem[sizeof(MyBuf)] __attribute__((aligned(16)));
 #define mb (*(MyBuf *)mb_mem)
+
+// ---- vcruntime / msvcrt: operator new and delete, the classic std::exception, type_info -----------------------------
+// (the declarations of <exception>, <new> and <typeinfo> of the CRT)
+class exception {
+public:
+    exception(const char *const &, int);
+    exception(const exception &);
+    virtual ~exception();
+    virtual const char *what() const;
+    const char *_Mywhat;
+    int _Mydofree;
+};
+struct __std_type_info_data { const char *_UndecoratedName; const char _DecoratedName[1]; };
+extern "C" {
+IMP int CDECL __std_type_info_compare(const __std_type_info_data *, const __std_type_info_data *);
+IMP const char *CDECL __std_type_info_name(__std_type_info_data *, void *);
+IMP void CDECL __std_type_info_destroy_list(void *);
+}
+
+static void test_vcruntime()
+{
+    void *p = ::operator new(24);
+    check("operator_new", p != 0);
+    memset(p, 1, 24);
+    ::operator delete(p);
+    void *q = ::operator new[](40);
+    check("operator_new_array", q != 0);
+    ::operator delete[](q);
+    void *r = ::operator new(8);
+    ::operator delete(r, 8);
+    void *t = ::operator new[](8);
+    ::operator delete[](t, 8);
+    check("operator_delete_forms", true);
+
+    const char *msg = "classic what";
+    exception e(msg, 0);
+    check("exception_what", seq(e.what(), "classic what") && e._Mydofree == 1 && e._Mywhat != msg);
+    exception c(e);
+    check("exception_copy", seq(c.what(), "classic what") && c._Mywhat != e._Mywhat);
+    exception n(msg, 1);
+    check("exception_nocopy", n._Mywhat == msg && n._Mydofree == 0);
+    check("exception_virtual_what", ((const char *(THISCALL *)(void *))(*(void ***)&e)[1])(&e) != 0);
+    e.exception::~exception();
+    check("exception_dtor", e._Mywhat == 0 && e._Mydofree == 0);
+    c.exception::~exception();
+
+    __std_type_info_data a = {0, {'.'}}, b = {0, {'.'}};
+    // the decorated names live in a real block: the flexible array of the C struct
+    static struct { const char *u; char d[16]; } ta = {0, ".?AVfoo@@"}, tb = {0, ".?AVfoo@@"}, tc = {0, ".?AVbar@@"};
+    check("type_info_compare", __std_type_info_compare((__std_type_info_data *)&ta, (__std_type_info_data *)&tb) == 0 &&
+                                   __std_type_info_compare((__std_type_info_data *)&ta, (__std_type_info_data *)&tc) != 0);
+    static struct { void *mem; void *next; } root = {0, 0};
+    const char *nm = __std_type_info_name((__std_type_info_data *)&ta, &root);
+    check("type_info_name", seq(nm, "class foo") && ta.u == nm);
+    __std_type_info_destroy_list(&root);
+    (void)a; (void)b;
+}
+
+// ---- the rest of the threading layer ----------------------------------------------------------------------------
+struct xtime64 { long long sec; long nsec; };
+extern "C" {
+IMP int CDECL _Mtx_timedlock(void *, const xtime64 *);
+IMP int CDECL _Mtx_current_owns(void *);
+IMP int CDECL _Cnd_timedwait(void *, void *, const xtime64 *);
+IMP void CDECL _Cnd_unregister_at_thread_exit(void *);
+IMP int CDECL _Thrd_create(_Thrd_t *, int(CDECL *)(void *), void *);
+IMP _Thrd_t CDECL _Thrd_current(void);
+IMP int CDECL _Thrd_detach(_Thrd_t);
+IMP unsigned CDECL _Thrd_hardware_concurrency(void);
+IMP void CDECL _Thrd_sleep(const xtime64 *);
+IMP void CDECL _Thrd_sleep_for(const unsigned long);
+IMP void CDECL _Thrd_yield(void);
+}
+static volatile int created_ran;
+static int CDECL created_fn(void *arg) { created_ran = (int)(size_t)arg; return 42; }
+
+static xtime64 abs_after_ms(int ms)
+{
+    unsigned long long t = (unsigned long long)_Xtime_get_ticks(); // 100 ns since 1970
+    t += (unsigned long long)ms * 10000;
+    // no 64-bit division helper without the CRT: shift and subtract
+    unsigned long long q = 0, r = 0;
+    for (int i = 63; i >= 0; i--) {
+        r = (r << 1) | ((t >> i) & 1);
+        if (r >= 10000000ull) { r -= 10000000ull; q |= 1ull << i; }
+    }
+    xtime64 x = {(long long)q, (long)(r * 100)};
+    return x;
+}
+
+static void test_threads_more()
+{
+    static char m[80] __attribute__((aligned(16)));
+    static char cv[72] __attribute__((aligned(16)));
+    _Mtx_init_in_situ(m, 1 | 4); // plain, timed
+    check("mtx_timedlock", _Mtx_timedlock(m, &(const xtime64 &)abs_after_ms(100)) == 0);
+    check("mtx_current_owns", _Mtx_current_owns(m) != 0);
+    _Mtx_unlock(m);
+    check("mtx_not_owned", _Mtx_current_owns(m) == 0);
+    _Cnd_init_in_situ(cv);
+    _Mtx_lock(m);
+    xtime64 x = abs_after_ms(20);
+    check("cnd_timedwait_timeout", STK(_Cnd_timedwait(cv, m, &x)) == 2 && _Mtx_current_owns(m) != 0);
+    _Mtx_unlock(m);
+    _Cnd_unregister_at_thread_exit(m);
+    _Cnd_destroy_in_situ(cv);
+    _Mtx_destroy_in_situ(m);
+
+    _Thrd_t t;
+    created_ran = 0;
+    check("thrd_create", STK(_Thrd_create(&t, created_fn, (void *)5)) == 0 && t._Hnd);
+    int code = 0;
+    check("thrd_create_join", _Thrd_join(t, &code) == 0 && code == 42 && created_ran == 5);
+    _Thrd_t d;
+    check("thrd_create_detach", _Thrd_create(&d, created_fn, (void *)6) == 0 && _Thrd_detach(d) == 0);
+    for (int i = 0; i < 400 && created_ran != 6; i++) Sleep(5);
+    check("thrd_detached_ran", created_ran == 6);
+    _Thrd_t cur = STK(_Thrd_current());
+    check("thrd_current", cur._Id == GetCurrentThreadId());
+    check("thrd_hardware_concurrency", _Thrd_hardware_concurrency() >= 1);
+    long long t0 = _Xtime_get_ticks();
+    xtime64 until = abs_after_ms(20);
+    STKV(_Thrd_sleep(&until));
+    STKV(_Thrd_sleep_for(10));
+    _Thrd_yield();
+    check("thrd_sleep", _Xtime_get_ticks() - t0 >= 25 * 10000);
+}
+
+// ---- basic_ios on its own, the vftables, and the destructors of the stream classes --------------------------------------
+struct MyIos : bios {
+    explicit MyIos(sbuf *s) { init(s); }
+    ~MyIos() {}
+};
+
+static void test_ios_misc()
+{
+    mb.reset_put();
+    {
+        char buf[sizeof(MyIos) + 16];
+        MyIos *mi = new (buf) MyIos(&mb);
+        check("basic_ios_init", mi->rdbuf() == &mb && mi->good() && mi->_Fmtfl == 0x201 && mi->_Prec == 6 &&
+                                    mi->_Fillch == ' ' && mi->_Ploc != 0);
+        mi->~MyIos(); // the virtual call: MyIos's destructor, then basic_ios' (imported) one
+        check("basic_ios_dtor_clears_locale", mi->_Ploc == 0);
+    }
+    // the base-object destructors of the stream classes, called directly
+    char b1[sizeof(ostr) + 16], b2[sizeof(istr) + 16], b3[sizeof(iostr) + 16];
+    ostr *o = new (b1) ostr(&mb);
+    o->ostr::~ostr();
+    istr *i = new (b2) istr(&mb);
+    i->istr::~istr();
+    iostr *io = new (b3) iostr(&mb);
+    io->iostr::~iostr();
+    check("stream_base_dtors", true);
+    // ios_base::clear and ios_base::exceptions reached through ios_base itself
+    char b4[sizeof(ostr) + 16];
+    ostr *o2 = new (b4) ostr(&mb);
+    bios &ios = *o2;
+    ios.ios_base::clear(4, false);
+    check("ios_base_clear", ios.bad());
+    ios.ios_base::clear(0, false);
+    o2->ostr::~ostr();
+
+    // narrow read, the remaining protected accessors
+    mb.reset_put();
+    mb.set_get("abcdefgh");
+    char b5[sizeof(istr) + 16];
+    istr *rs = new (b5) istr(&mb);
+    char got[8] = {0};
+    check("istream_read", STK(&rs->read(got, 3)) == rs && seq(got, "abc") && rs->gcount() == 3);
+    check("istream_read_short", rs->read(got, 8).gcount() == 5 && (static_cast<bios &>(*rs)._Mystate & 3) == 3);
+    rs->istr::~istr();
+    mb.reset_put();
+    check("sb_accessors", mb.Pbase() == mb.put_area && mb.Epptr() == mb.put_area + 256);
+    mb.Pbump(3);
+    check("sb_pbump", mb.P_pptr() == mb.put_area + 3 && mb._Pcount == 253);
+    mb.Setp3(mb.put_area, mb.put_area + 10, mb.put_area + 100);
+    check("sb_setp3", mb.P_pptr() == mb.put_area + 10 && mb.Pbase() == mb.put_area && mb.Epptr() == mb.put_area + 100);
+    mb.set_get("xyz");
+    check("sb_eback_egptr", mb.Eback() != 0 && mb.Egptr() == mb.Eback() + 3);
+    mb.reset_put();
+    // the unsigned short spelling of _Fiopen
+    check("fiopen_ushort_missing", std::_Fiopen((const unsigned short *)u"fi_missing_u.bin", 0x21, 0) == 0);
+    check("codecvt_id", std::codecvt<char, char, _Mbstatet>::id._Id == 0);
+}
 
 // ---- streams --------------------------------------------------------------------------------------------------------------
 static bool took(const char *expect)
@@ -1327,12 +1517,15 @@ extern "C" void entry()
     new (mb_mem) MyBuf;
     test_threads();
     test_misc();
+    test_vcruntime();
     test_exceptions();
     test_streambuf();
     test_ostream();
     test_iostream();
     test_regressions();
     test_seek_wide();
+    test_threads_more();
+    test_ios_misc();
     check("stack_balanced_after_every_call", stack_bad == 0);
     put("failures=");
     putu((unsigned)fails);

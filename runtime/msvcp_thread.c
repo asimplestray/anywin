@@ -17,8 +17,9 @@
  *   _Mtx_internal_imp_t   0: int _Type   4: SRW lock word   8: _Thread_id   12: _Count
  *   _Cnd_internal_imp_t   0: condition variable word
  *
- * The C functions are __cdecl on x86 (the module is cdecl, see AW_MODCC); the thread start
- * routines the program passes are __stdcall (`unsigned __stdcall (void *)`), as CreateThread's.
+ * The C functions are __cdecl on x86 (the module is cdecl, see AW_MODCC). The routine _Thrd_start
+ * takes is a thread procedure, __stdcall as CreateThread's; _Thrd_create takes the C11 style
+ * `int (__cdecl *)(void *)` and runs it from a procedure of its own (the library does the same).
  *
  * They are built on the runtime's SRW locks and condition variables (sync.c). The thread functions
  * run on the runtime's threads (CreateThread). Results are _Thrd_result: 0 success, 1 nomem,
@@ -295,7 +296,7 @@ API(msvcp140, int, _Thrd_start, (thrd_t_ * thr, THREADPROC func, void *arg))
 }
 
 typedef struct {
-    int(WINAPI *func)(void *);
+    int(AWCDECL *func)(void *); /* _Thrd_start_t: C11's int (*)(void *), __cdecl */
     void *arg;
 } thrd_boot;
 
@@ -308,7 +309,7 @@ static DWORD WINAPI thrd_main(void *p)
     return (DWORD)r;
 }
 
-API(msvcp140, int, _Thrd_create, (thrd_t_ * thr, int(WINAPI *func)(void *), void *arg))
+API(msvcp140, int, _Thrd_create, (thrd_t_ * thr, int(AWCDECL *func)(void *), void *arg))
 {
     thrd_boot *b = malloc(sizeof *b);
     if (!b)
