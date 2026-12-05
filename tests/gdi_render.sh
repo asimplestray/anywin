@@ -14,7 +14,7 @@ command -v python3 >/dev/null 2>&1 || skip "no python3"
 rt="$root/runtime"
 if ! cc -std=gnu11 -O1 -g -Wall -Wno-unused-function -o "$work/gdi_render" \
         "$root/tests/gdi_render.c" \
-        "$rt/surface.c" "$rt/region.c" "$rt/gdi.c" "$rt/gdi_draw.c" "$rt/drawtext.c" "$rt/font.c" "$rt/util.c" \
+        "$rt/surface.c" "$rt/region.c" "$rt/gdi.c" "$rt/gdi_draw.c" "$rt/gdi_path.c" "$rt/gdi_rgn.c" "$rt/drawtext.c" "$rt/font.c" "$rt/util.c" \
         -I"$rt" -lm 2>"$work/build.log"; then
     echo "gdi_render: FAIL (build)"; cat "$work/build.log"; exit 1
 fi
