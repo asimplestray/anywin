@@ -30,6 +30,7 @@ EXPORT_EXTENSIONS are also exported from the vulkan_1 namespace (what vulkan-1.d
 """
 import sys, os, re
 import xml.etree.ElementTree as ET
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vk_model, vk_x86gen
 
 if len(sys.argv) < 2:

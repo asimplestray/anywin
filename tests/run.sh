@@ -114,8 +114,10 @@ run ntdll_ldr      --tool x86_64-w64-mingw32-gcc -- "$root/tests/ntdll_ldr.sh" "
 run mmdevapi       --tool x86_64-w64-mingw32-gcc -- "$root/tests/mmdevapi.sh" "$build"
 run steam_api      --tool x86_64-w64-mingw32-gcc -- "$root/tests/steam_api.sh" "$build"
 run win32_gaps3    --tool x86_64-w64-mingw32-gcc -- "$root/tests/win32_gaps3.sh" "$build"
+run vulkan_thunks    --tool python3 -- "$root/tests/vulkan_thunks.sh" "$build"
 run vulkan_1       --tool Xvfb -- "$root/tests/vulkan_1.sh" "$build"
 run d3d11_dxvk     --tool Xvfb -- "$root/tests/d3d11_dxvk.sh" "$build"
+run d3d9_dxvk      --tool Xvfb -- "$root/tests/d3d9_dxvk.sh" "$build"
 
 echo "---- pass=$pass fail=$fail skip=$skip"
 [ $fail -eq 0 ]
