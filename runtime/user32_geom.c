@@ -420,9 +420,25 @@ static void apply_geometry_impl(aw_win *w, int x, int y, int cx, int cy, UINT fl
     }
     aw_nc_calc(w);
     if (sized || (flags & SWP_FRAMECHANGED)) {
+        /* rgrc: the new window rect, the old window rect, the old client rect (parent coordinates),
+         * and the WINDOWPOS of the change */
         NCCALCSIZE_PARAMS p;
+        WINDOWPOS wpos;
         memset(&p, 0, sizeof p);
+        memset(&wpos, 0, sizeof wpos);
+        wpos.hwnd = w->hwnd;
+        wpos.x = nx;
+        wpos.y = ny;
+        wpos.cx = nw;
+        wpos.cy = nh;
+        wpos.flags = flags;
         p.rgrc[0] = w->rect;
+        p.rgrc[1] = old;
+        p.rgrc[2].left = old.left + oldclient.left;
+        p.rgrc[2].top = old.top + oldclient.top;
+        p.rgrc[2].right = old.left + oldclient.right;
+        p.rgrc[2].bottom = old.top + oldclient.bottom;
+        p.lppos = &wpos;
         aw_call_proc(w, WM_NCCALCSIZE, 1, (LPARAM)&p, w->unicode);
         aw_win *ww = from(w->hwnd);
         if (!ww)
@@ -487,6 +503,22 @@ void aw_on_configure(aw_win *w, int x, int y, int cx, int cy)
     int oldw = w->rect.right - w->rect.left, oldh = w->rect.bottom - w->rect.top;
     if (x == oldx && y == oldy && cx == oldw && cy == oldh)
         return;
+    /* a size the user chose with the window manager stays within the track limits (when the window
+     * manager ignored the size hints, the X window is put back to the allowed size) */
+    if ((cx != oldw || cy != oldh) && aw_minmax_applies(w->style) && !w->minimized) {
+        HWND h = w->hwnd;
+        int ncx = cx, ncy = cy;
+        if (!aw_minmax_clamp(w, &ncx, &ncy) || !(w = from(h)))
+            return;
+        if (ncx != cx || ncy != cy) {
+            cx = ncx;
+            cy = ncy;
+            if (w->xwin)
+                plat_window_move(w->xwin, x, y, cx > 0 ? cx : 1, cy > 0 ? cy : 1);
+            if (x == oldx && y == oldy && cx == oldw && cy == oldh)
+                return;
+        }
+    }
     apply_geometry(w, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE, 1);
     WINDOWPOS wp;
     memset(&wp, 0, sizeof wp);
@@ -721,6 +753,89 @@ API(user32, HWND, WindowFromPoint, (POINT pt))
         return cur->hwnd;
     }
     return NULL;
+}
+
+/* ------------------------------------------------------------------ WM_GETMINMAXINFO */
+static void adjust_rect(RECT *rc, DWORD style, BOOL menu, DWORD ex);
+extern int WINAPI __aw_user32_GetSystemMetrics(int idx);
+
+/* The window's size limits, as Wine's WINPOS_GetMinMaxInfo computes them: defaults from the
+ * parent's client area and the frame, then WM_GETMINMAXINFO lets the window change them. The
+ * maximum track size is never below the minimum. A top-level that can be resized by the user tells
+ * the window manager its limits through the X size hints. */
+void aw_get_minmax(aw_win *w, MINMAXINFO *mm)
+{
+    RECT rc = {0, 0, 1024, 768};
+    aw_win *p = w->parent ? from(w->parent) : NULL;
+    if (p) {
+        rc.right = p->client.right - p->client.left;
+        rc.bottom = p->client.bottom - p->client.top;
+    } else if (aw_display) {
+        int sw = 1024, sh = 768;
+        plat_screen_size(&sw, &sh);
+        rc.right = sw;
+        rc.bottom = sh;
+    }
+    DWORD style = w->style;
+    DWORD adj = (style & WS_CAPTION) == WS_CAPTION ? style & ~(DWORD)WS_BORDER : style;
+    adjust_rect(&rc, adj, (style & WS_POPUP) && w->menu, w->exstyle);
+    int xinc = -rc.left, yinc = -rc.top;
+    memset(mm, 0, sizeof *mm);
+    mm->ptReserved.x = w->rect.left;
+    mm->ptReserved.y = w->rect.top;
+    mm->ptMaxSize.x = rc.right - rc.left;
+    mm->ptMaxSize.y = rc.bottom - rc.top;
+    if (style & (WS_DLGFRAME | WS_BORDER)) {
+        mm->ptMinTrackSize.x = __aw_user32_GetSystemMetrics(34 /* SM_CXMINTRACK */);
+        mm->ptMinTrackSize.y = __aw_user32_GetSystemMetrics(35 /* SM_CYMINTRACK */);
+    } else {
+        mm->ptMinTrackSize.x = 2 * xinc;
+        mm->ptMinTrackSize.y = 2 * yinc;
+    }
+    /* SM_CXMAXTRACK: the screen plus the frame */
+    mm->ptMaxTrackSize.x = mm->ptMaxSize.x + 2 * xinc;
+    mm->ptMaxTrackSize.y = mm->ptMaxSize.y + 2 * yinc;
+    mm->ptMaxPosition.x = -xinc;
+    mm->ptMaxPosition.y = -yinc;
+    POINT def_max = mm->ptMaxTrackSize;
+    HWND h = w->hwnd;
+    aw_call_proc(w, WM_GETMINMAXINFO, 0, (LPARAM)mm, w->unicode);
+    if (mm->ptMaxTrackSize.x < mm->ptMinTrackSize.x)
+        mm->ptMaxTrackSize.x = mm->ptMinTrackSize.x;
+    if (mm->ptMaxTrackSize.y < mm->ptMinTrackSize.y)
+        mm->ptMaxTrackSize.y = mm->ptMinTrackSize.y;
+    w = from(h);
+    if (w && !w->parent && w->xwin && aw_minmax_applies(w->style)) {
+        int changed = mm->ptMaxTrackSize.x != def_max.x || mm->ptMaxTrackSize.y != def_max.y;
+        plat_window_set_size_limits(w->xwin, mm->ptMinTrackSize.x, mm->ptMinTrackSize.y,
+                                    changed ? mm->ptMaxTrackSize.x : 0, changed ? mm->ptMaxTrackSize.y : 0);
+    }
+}
+
+/* The windows whose size Windows keeps within the track limits: resizable ones and overlapped
+ * top-levels (WINPOS_HandleWindowPosChanging and CreateWindowEx use this test). */
+int aw_minmax_applies(DWORD style)
+{
+    return (style & WS_THICKFRAME) || !(style & (WS_POPUP | WS_CHILD));
+}
+
+/* *cx, *cy kept within the window's track limits (the minimum is not applied to a minimized
+ * window); returns 0 when the window went away during WM_GETMINMAXINFO */
+int aw_minmax_clamp(aw_win *w, int *cx, int *cy)
+{
+    HWND h = w->hwnd;
+    MINMAXINFO mm;
+    aw_get_minmax(w, &mm);
+    w = from(h);
+    if (!w)
+        return 0;
+    if (*cx > mm.ptMaxTrackSize.x) *cx = mm.ptMaxTrackSize.x;
+    if (*cy > mm.ptMaxTrackSize.y) *cy = mm.ptMaxTrackSize.y;
+    if (!w->minimized) {
+        if (*cx < mm.ptMinTrackSize.x) *cx = mm.ptMinTrackSize.x;
+        if (*cy < mm.ptMinTrackSize.y) *cy = mm.ptMinTrackSize.y;
+    }
+    return 1;
 }
 
 /* ------------------------------------------------------------------ AdjustWindowRect */

@@ -948,15 +948,32 @@ LRESULT aw_defwndproc(aw_win *w, UINT msg, WPARAM wp, LPARAM lp, int unicode)
     case WM_NCCREATE:
         return TRUE;
     case WM_NCCALCSIZE:
-        if (wp) {
-            NCCALCSIZE_PARAMS *p = (NCCALCSIZE_PARAMS *)lp;
+        /* wParam TRUE: NCCALCSIZE_PARAMS, whose first rect is the new window rect; FALSE: a RECT.
+         * Either way the rect (in whatever coordinates the sender uses) becomes the client rect. */
+        if (lp) {
+            RECT *r = (RECT *)lp;
             aw_nc_calc(w);
-            p->rgrc[0].left = w->rect.left + w->client.left;
-            p->rgrc[0].top = w->rect.top + w->client.top;
-            p->rgrc[0].right = w->rect.left + w->client.right;
-            p->rgrc[0].bottom = w->rect.top + w->client.bottom;
+            int dr = (w->rect.right - w->rect.left) - w->client.right;
+            int db = (w->rect.bottom - w->rect.top) - w->client.bottom;
+            r->left += w->client.left;
+            r->top += w->client.top;
+            r->right -= dr;
+            r->bottom -= db;
+            if (r->right < r->left) r->right = r->left;
+            if (r->bottom < r->top) r->bottom = r->top;
         }
         return 0;
+    case WM_WINDOWPOSCHANGING: { /* WINPOS_HandleWindowPosChanging */
+        WINDOWPOS *wpos = (WINDOWPOS *)lp;
+        if (wpos && !(wpos->flags & SWP_NOSIZE) && aw_minmax_applies(w->style)) {
+            int cx = wpos->cx, cy = wpos->cy;
+            if (aw_minmax_clamp(w, &cx, &cy)) {
+                wpos->cx = cx;
+                wpos->cy = cy;
+            }
+        }
+        return 0;
+    }
     case WM_NCPAINT:
         aw_nc_paint(w);
         return 0;

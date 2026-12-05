@@ -430,26 +430,20 @@ static HWND create_window(DWORD exstyle, const void *clsp, const void *name, DWO
 
     create_blk cs;
     build_cs(&cs, w, cname, param, x, y, cx, cy, parent, menu, w->hinst, style, exstyle);
-    /* WM_GETMINMAXINFO for top-levels: clamp the requested size */
-    if (!is_child && !is_msg) {
-        MINMAXINFO mmi;
-        memset(&mmi, 0, sizeof mmi);
-        int sw = 1024, sh = 768;
-        plat_screen_size(&sw, &sh);
-        mmi.ptMaxTrackSize.x = sw;
-        mmi.ptMaxTrackSize.y = sh;
-        aw_call_proc(w, WM_GETMINMAXINFO, 0, (LPARAM)&mmi, w->unicode);
-        aw_win *ww = aw_win_from_hwnd(w->hwnd);
-        if (ww) {
-            if (cx > mmi.ptMaxTrackSize.x && mmi.ptMaxTrackSize.x > 0) cx = mmi.ptMaxTrackSize.x;
-            if (cy > mmi.ptMaxTrackSize.y && mmi.ptMaxTrackSize.y > 0) cy = mmi.ptMaxTrackSize.y;
-            if (cx < mmi.ptMinTrackSize.x) cx = mmi.ptMinTrackSize.x;
-            if (cy < mmi.ptMinTrackSize.y) cy = mmi.ptMinTrackSize.y;
-            if (cx < 0) cx = 0;
-            if (cy < 0) cy = 0;
-            w->rect.right = w->rect.left + cx;
-            w->rect.bottom = w->rect.top + cy;
+    /* WM_GETMINMAXINFO: a resizable or overlapped window is created within its track limits (the
+     * CREATESTRUCT keeps the requested size, as on Windows) */
+    if (!is_msg && aw_minmax_applies(style)) {
+        HWND hh = w->hwnd;
+        if (!aw_minmax_clamp(w, &cx, &cy)) {
+            free_cs(&cs);
+            free(cname);
+            return NULL;
         }
+        w = aw_win_from_hwnd(hh);
+        if (cx < 0) cx = 0;
+        if (cy < 0) cy = 0;
+        w->rect.right = w->rect.left + cx;
+        w->rect.bottom = w->rect.top + cy;
     }
     aw_nc_calc(w);
 
@@ -464,19 +458,17 @@ static HWND create_window(DWORD exstyle, const void *clsp, const void *name, DWO
         return NULL;
     }
     {
-        NCCALCSIZE_PARAMS p;
-        memset(&p, 0, sizeof p);
-        p.rgrc[0].left = w->rect.left;
-        p.rgrc[0].top = w->rect.top;
-        p.rgrc[0].right = w->rect.right;
-        p.rgrc[0].bottom = w->rect.bottom;
-        aw_call_proc(w, WM_NCCALCSIZE, 1, (LPARAM)&p, w->unicode);
+        /* as on Windows: wParam FALSE, lParam the window rect in screen coordinates */
+        int ox, oy;
+        aw_screen_pos(w, &ox, &oy);
+        RECT r = {ox, oy, ox + (w->rect.right - w->rect.left), oy + (w->rect.bottom - w->rect.top)};
+        aw_call_proc(w, WM_NCCALCSIZE, 0, (LPARAM)&r, w->unicode);
         aw_win *ww = aw_win_from_hwnd(w->hwnd);
         if (ww && !is_msg) {
-            ww->client.left = p.rgrc[0].left - ww->rect.left;
-            ww->client.top = p.rgrc[0].top - ww->rect.top;
-            ww->client.right = p.rgrc[0].right - ww->rect.left;
-            ww->client.bottom = p.rgrc[0].bottom - ww->rect.top;
+            ww->client.left = r.left - ox;
+            ww->client.top = r.top - oy;
+            ww->client.right = r.right - ox;
+            ww->client.bottom = r.bottom - oy;
         }
     }
 

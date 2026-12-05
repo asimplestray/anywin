@@ -118,6 +118,7 @@ void plat_window_move(uint32_t win, int x, int y, int w, int h);  /* screen coor
 void plat_window_set_title(uint32_t win, const char *utf8);
 void plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h); /* argb 0xAARRGGBB */
 void plat_window_set_resizable(uint32_t win, int resizable);
+void plat_window_set_size_limits(uint32_t win, int minw, int minh, int maxw, int maxh); /* 0: no limit */
 void plat_window_activate(uint32_t win);            /* raise + ask WM/X server for focus */
 void plat_window_minimize(uint32_t win);
 void plat_window_maximize(uint32_t win, int on);
