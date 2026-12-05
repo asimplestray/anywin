@@ -3,14 +3,22 @@
  *
  * std::mutex / std::condition_variable keep their state inline in the program's objects and hand the
  * library a pointer to that storage (the *_in_situ functions), so the sizes are ABI: 80 bytes for a
- * mutex and 72 bytes for a condition variable on x64 (xthreads.h of Visual Studio 2015-2022).
- * Inside that storage the layout of the current STL is used, which also makes all-zero storage a
- * valid unlocked plain mutex / idle condition variable (the constexpr constructors of newer
- * headers rely on that):
+ * mutex and 72 bytes for a condition variable on x64, 48 and 40 on x86 (xthreads.h of Visual Studio
+ * 2015-2022). Inside that storage the layout of the current STL is used on x64, which also makes
+ * all-zero storage a valid unlocked plain mutex / idle condition variable (the constexpr
+ * constructors of newer headers rely on that):
  *
  *   _Mtx_internal_imp_t   0: int _Type   8: critical section storage (64 bytes; the SRW lock word
  *                          sits at +16)   72: long _Thread_id (-1 = none)   76: int _Count
  *   _Cnd_internal_imp_t   0: unused   8: condition variable word   (72 bytes in all)
+ *
+ * x86: only the fields this file uses, packed at the start of the storage, which is far smaller
+ * than the 48 / 40 bytes the program reserves (nothing outside this file reads them):
+ *   _Mtx_internal_imp_t   0: int _Type   4: SRW lock word   8: _Thread_id   12: _Count
+ *   _Cnd_internal_imp_t   0: condition variable word
+ *
+ * The C functions are __cdecl on x86 (the module is cdecl, see AW_MODCC); the thread start
+ * routines the program passes are __stdcall (`unsigned __stdcall (void *)`), as CreateThread's.
  *
  * They are built on the runtime's SRW locks and condition variables (sync.c). The thread functions
  * run on the runtime's threads (CreateThread). Results are _Thrd_result: 0 success, 1 nomem,
@@ -23,6 +31,19 @@
 enum { THRD_SUCCESS = 0, THRD_NOMEM = 1, THRD_TIMEDOUT = 2, THRD_BUSY = 3, THRD_ERROR = 4 };
 enum { MTX_PLAIN = 1, MTX_TRY = 2, MTX_TIMED = 4, MTX_RECURSIVE = 0x100 };
 
+#if AW_X86
+typedef struct {
+    int type;
+    void *srw;
+    int32_t thread_id;
+    int32_t count;
+} mtx_t;
+typedef struct {
+    void *cv;
+} cnd_t;
+_Static_assert(sizeof(mtx_t) <= 48, "_Mtx_internal_imp_t");
+_Static_assert(sizeof(cnd_t) <= 40, "_Cnd_internal_imp_t");
+#else
 typedef struct {
     int type;
     int pad;
@@ -40,11 +61,12 @@ typedef struct {
 _Static_assert(sizeof(mtx_t) == 80, "_Mtx_internal_imp_t");
 _Static_assert(offsetof(mtx_t, srw) == 16 && offsetof(mtx_t, thread_id) == 72, "_Mtx_internal_imp_t");
 _Static_assert(sizeof(cnd_t) == 72, "_Cnd_internal_imp_t");
+#endif
 
 typedef struct {
     int64_t sec;
     int32_t nsec;
-} xtime_t; /* struct xtime / _timespec64 */
+} xtime_t; /* struct xtime / _timespec64: sec at 0, nsec at 8 on both (16 bytes, 8-aligned) */
 typedef struct {
     void *hnd;
     uint32_t id;
@@ -188,11 +210,20 @@ API(msvcp140, int, _Cnd_timedwait, (cnd_t * c, mtx_t *m, const xtime_t *t))
     return cnd_wait(c, m, ms >= 0xfffffffeull ? 0xfffffffeu : (DWORD)ms);
 }
 
-/* __stdcall in the headers: the same convention on x64 */
+/* __stdcall in the headers: the same convention on x64. On x86 a stdcall function is exported under
+ * its decorated name, `__Cnd_timedwait_for_unchecked@12`; the plain name is exported as well, for a
+ * program that was built against a cdecl declaration. Each one has the convention its name implies. */
 API(msvcp140, int, _Cnd_timedwait_for_unchecked, (cnd_t * c, mtx_t *m, uint32_t ms))
 {
     return cnd_wait(c, m, ms == 0xffffffffu ? 0xfffffffeu : ms);
 }
+#if AW_X86
+static int WINAPI cnd_timedwait_for_unchecked_stdcall(cnd_t *c, mtx_t *m, uint32_t ms)
+{
+    return cnd_wait(c, m, ms == 0xffffffffu ? 0xfffffffeu : ms);
+}
+AW_EXPORT_ASM(msvcp140, "__Cnd_timedwait_for_unchecked@12", cnd_timedwait_for_unchecked_stdcall);
+#endif
 
 API(msvcp140, int, _Cnd_signal, (cnd_t * c))
 {
@@ -361,7 +392,7 @@ API(msvcp140, int64_t, _Query_perf_frequency, (void))
 
 /* std::_Random_device: rand_s, as in msvcp140's xrngdev.cpp (a failure there would throw
  * out_of_range; the CRT's rand_s does not fail here) */
-API_ASM(msvcp140, "?_Random_device@std@@YAIXZ", unsigned, _Random_device, (void))
+MSVCP_FN("?_Random_device@std@@YAIXZ", "?_Random_device@std@@YAIXZ", unsigned, _Random_device, (void))
 {
     unsigned v = 0;
     __aw_msvcrt_rand_s(&v);

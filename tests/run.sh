@@ -86,6 +86,8 @@ run k32_thread_priority --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_thread
 run msvcp_basic     --tool clang -- "$root/tests/msvcp_basic.sh" "$build"
 run msvcp_more      --tool clang -- "$root/tests/msvcp_more.sh" "$build"
 run msvcp_rtti      --tool clang -- "$root/tests/msvcp_rtti.sh" "$build"
+run msvcp_abi       --tool clang -- "$root/tests/msvcp_abi.sh" "$build"
+run x86_cxx_names   --tool python3 -- "$root/tests/x86_cxx_names.sh" "$build"
 run advapi32_crypt --tool x86_64-w64-mingw32-gcc -- "$root/tests/advapi32_crypt.sh" "$build"
 run bcrypt         --tool x86_64-w64-mingw32-gcc -- "$root/tests/bcrypt.sh" "$build"
 run win32_misc_more --tool x86_64-w64-mingw32-gcc -- "$root/tests/win32_misc_more.sh" "$build"
