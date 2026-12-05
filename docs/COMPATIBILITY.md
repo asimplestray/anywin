@@ -13,7 +13,7 @@ covers what the notes say: a game without anti-cheat support is not playable onl
 - **Partial** — menus or some features work, a core part does not.
 - **Runs** — starts and does something useful, not close to complete.
 - **Blocked** — crashes or exits before it can be used.
-- **Not supported** — known to need something anywin does not provide (32-bit, anti-cheat, ...).
+- **Not supported** — known to need something anywin does not provide (anti-cheat, ...).
 
 ## Programs
 
@@ -34,7 +34,8 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 
 ## Not supported yet
 
-- 32-bit (x86) programs. Planned and in development; anywin handles x86-64 only today.
+- On 32-bit (x86) programs: Vulkan and Direct3D through DXVK, the MSVC C++ standard library
+  (`msvcp140`) and MSVC C++ exception handling. Other 32-bit programs are relinked into i386 ELFs.
 - Anti-cheat and protected multiplayer. Kernel-level checks expect a real Windows kernel.
 - Game controllers and haptics. DirectInput sees only the system keyboard and mouse.
 - XAudio2.

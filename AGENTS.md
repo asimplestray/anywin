@@ -39,6 +39,11 @@ Correctness comes first within each goal. A faster program that runs wrongly is 
   `*_probe.c` pairs).
 - **Keep the static path working.** Any change to the runtime must still build and run the static
   ELF path. A feature that only works through a dynamic exception must say so explicitly.
+- **Keep both runtimes building.** The runtime is compiled twice: x86-64 and x86 (`-m32`). Win32
+  structures that hold pointers, handles, `WPARAM`/`LPARAM`/`SIZE_T` or 64-bit members have a
+  different layout on x86: use real struct definitions or pointer-sized offsets, never raw x64
+  offsets, and give stdcall exports their exact Win32 argument sizes. Files that are x64-only are
+  listed in `runtime/SCOPED_SRCS32_EXCLUDE`, x86-only ones in `runtime/SCOPED_SRCS32`.
 - **Do not add new runtime dependencies** (libraries linked, dlopened or required from the host)
   without an entry in the exceptions table below.
 
@@ -73,7 +78,8 @@ Known work to keep the exception minimal:
 ## Build, test and measure
 
 ```sh
-make                                      # build/anywin and build/libanywin.o
+make                                      # build/anywin, build/libanywin.o (x86-64 runtime) and,
+                                          # when a 32-bit libc.a exists, build/libanywin32.o (x86)
 make test                                 # relink and run every tests/*.exe
 tests/no_overfit.sh                       # app-specific audit of runtime/
 make coverage                             # regenerate docs/COVERAGE.md and badges

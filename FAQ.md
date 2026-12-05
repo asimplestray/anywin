@@ -30,7 +30,7 @@ unimplemented function.
 Stay on Wine or Proton when:
 
 - the program's imports are not covered yet;
-- it is a 32-bit program (not supported yet, see below);
+- it is a 32-bit program that needs Vulkan/DXVK or the MSVC C++ standard library (see below);
 - it needs something that is not there yet: game controllers, XAudio2, IME, anti-cheat, Direct3D 9
   or 10 without DXVK, installers or a full Windows desktop;
 - you want a drop-in launcher with no per-program step: anywin is one relink per program, and you
@@ -94,7 +94,16 @@ plan to shrink them are in [AGENTS.md](AGENTS.md#dynamic-exceptions).
 
 ## Does it run 32-bit programs?
 
-Not yet. anywin handles x86-64 PE programs only. 32-bit support is planned and in development.
+Yes. A 32-bit (PE32) exe and its 32-bit DLLs are relinked into a 32-bit (i386) Linux ELF, linked with
+a second build of the runtime (`build/libanywin32.o`). It is still a static ELF: nothing else is
+needed to run it, not even 32-bit libraries on the host (the kernel must run 32-bit programs:
+`CONFIG_IA32_EMULATION`, on by default in the common distributions). To build the x86 runtime, install the
+32-bit static C library (see the README's requirements); `make` builds it when it finds it.
+
+Not ported to 32-bit yet: Vulkan and Direct3D through DXVK, the MSVC C++ standard library
+(`msvcp140`) and MSVC C++ exception handling (`__CxxFrameHandler3`). Structured exception handling
+(`__try`/`__except`), MinGW C++ exceptions, DLLs, threads, TLS, GUI, sound and Winsock work. A
+mixed process (a 32-bit exe loading a 64-bit DLL) is refused at relink time, as on Windows.
 
 ## Does it work on Wayland?
 
