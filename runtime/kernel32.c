@@ -340,6 +340,29 @@ API(kernel32, void, ExitProcess, (UINT code))
     fflush(NULL);
     _exit((int)code);
 }
+/* FatalAppExit: the message goes to stderr (no message box on Linux), then the process ends through
+ * ExitProcess with code 255 */
+static void fatal_app_exit(const char *msg)
+{
+    if (msg)
+        fprintf(stderr, "%s\n", msg);
+    __aw_kernel32_ExitProcess(255);
+}
+
+API(kernel32, void, FatalAppExitA, (UINT action, LPCSTR msg))
+{
+    (void)action;
+    fatal_app_exit(msg);
+}
+
+API(kernel32, void, FatalAppExitW, (UINT action, LPCWSTR msg))
+{
+    (void)action;
+    char *u = msg ? aw_w2u(msg, -1) : NULL;
+    fatal_app_exit(u);
+    free(u);
+}
+
 API(kernel32, BOOL, TerminateProcess, (HANDLE h, UINT code))
 {
     /* Only the current process can be named: CreateProcess is not in Stage 1, so there are no

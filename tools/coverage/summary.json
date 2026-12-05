@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T02:59:19Z",
+ "generated": "2026-12-05T03:17:52Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,20 +10,20 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2060,
+  "implemented": 2071,
   "total": 18319,
-  "pct": 11.25
+  "pct": 11.31
  },
  "started_modules": {
-  "implemented": 2060,
+  "implemented": 2071,
   "total": 8977,
-  "pct": 22.95
+  "pct": 23.07
  },
  "runtime": {
-  "exports": 3569,
+  "exports": 3582,
   "modules": 46,
-  "matched": 2060,
-  "outside_inventory": 1509
+  "matched": 2071,
+  "outside_inventory": 1511
  },
  "sample_imports": {
   "covered": 2038,
@@ -35,8 +35,8 @@
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 551,
-   "pct": 34.76,
+   "implemented": 556,
+   "pct": 35.08,
    "started": true
   },
   {
@@ -63,8 +63,8 @@
   {
    "module": "advapi32",
    "apis": 624,
-   "implemented": 94,
-   "pct": 15.06,
+   "implemented": 100,
+   "pct": 16.03,
    "started": true
   },
   {
@@ -2932,6 +2932,8 @@
    "RegDeleteKeyA.part.0",
    "RegEnumKeyExA.part.0",
    "RegEnumValueA.part.0",
+   "RegOpenKeyExA.part.0",
+   "RegSetValueA.part.0",
    "RegSetValueExA.part.0",
    "ReportEventW.part.0"
   ],
