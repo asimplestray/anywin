@@ -42,6 +42,7 @@ run() {
 run no_overfit       -- "$root/tests/no_overfit.sh"
 run check_hooks_core -- "$root/tests/check_hooks_core.sh" "$build"
 run check_imports    -- "$root/tests/check_imports.sh" "$build"
+run preflight        --tool cargo -- "$root/tests/preflight.sh" "$build"
 run hello_console    --tool x86_64-w64-mingw32-gcc -- "$root/tests/hello_console.sh" "$build"
 run hello_gui        --tool Xvfb -- "$root/tests/hello_gui.sh" "$build"
 run todo_smoke       --tool Xvfb -- "$root/tests/todo_smoke.sh" "$build"

@@ -52,6 +52,10 @@ build/anywin app.exe -o app       # relink; DLLs next to the exe are bundled aut
 ./app
 ```
 
+For a game, [`tools/preflight`](tools/preflight/README.md) does this in a window: point it at the game
+folder and it says whether the game needs DXVK or `--steam`, which functions are missing (on a map,
+one square per function), and gives you the relink command (`cd tools/preflight && cargo run --release`).
+
 The output contains the program's own code, so it is for your own use. You can share a relinked
 commercial program no more than you can share the original.
 
