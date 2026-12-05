@@ -366,8 +366,16 @@ static int decode_code(const uint16_t *codes, uint32_t count, uint32_t i, uint32
  * entry: each piece undoes its own codes, then those of its parent, whose prolog has run in full.
  * As on Windows, the establisher frame and the handler come from the primary entry, the last one
  * of the chain. */
-static int unwind_frame(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, CONTEXT *c, uint64_t *est,
-                        uint64_t *handler, void **hdata, uint32_t *flags)
+/* KNONVOLATILE_CONTEXT_POINTERS: where each register restored by an unwind was saved. A runtime
+ * with a precise GC (CoreCLR) reports and updates object references held in callee-saved registers
+ * through these slots; entries for registers a frame does not save are left as they were. */
+typedef struct {
+    void *xmm[16];
+    uint64_t *reg[16];
+} CTXPTRS;
+
+static int unwind_frame_p(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, CONTEXT *c, uint64_t *est,
+                          uint64_t *handler, void **hdata, uint32_t *flags, CTXPTRS *cp)
 {
     uint32_t fl = 0, count = 0;
     const uint16_t *codes = NULL;
@@ -420,6 +428,8 @@ static int unwind_frame(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, 
             switch (k.op) {
             case 0: /* PUSH_NONVOL */
                 *reg_of(c, k.info) = *(const uint64_t *)sp;
+                if (cp)
+                    cp->reg[k.info] = (uint64_t *)sp;
                 sp += 8;
                 break;
             case 1: /* ALLOC_LARGE */
@@ -432,10 +442,14 @@ static int unwind_frame(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, 
             case 4: /* SAVE_NONVOL */
             case 5: /* SAVE_NONVOL_FAR */
                 *reg_of(c, k.info) = *(const uint64_t *)(F + k.val);
+                if (cp)
+                    cp->reg[k.info] = (uint64_t *)(F + k.val);
                 break;
             case 8: /* SAVE_XMM128 */
             case 9: /* SAVE_XMM128_FAR */
                 memcpy(xmm_of(c, k.info), (const void *)(F + k.val), 16);
+                if (cp)
+                    cp->xmm[k.info] = (void *)(F + k.val);
                 break;
             case 10: /* PUSH_MACHFRAME: [error code,] RIP, CS, EFLAGS, RSP, SS */
                 if (k.info)
@@ -466,6 +480,12 @@ static int unwind_frame(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, 
         *hdata = (void *)(codes + slots + 2);
     }
     return 1;
+}
+
+static int unwind_frame(uint64_t base, uint64_t pc, const RUNTIME_FUNCTION *rf, CONTEXT *c, uint64_t *est,
+                        uint64_t *handler, void **hdata, uint32_t *flags)
+{
+    return unwind_frame_p(base, pc, rf, c, est, handler, hdata, flags, NULL);
 }
 
 /* One step of the walk: the frame that *cur is in, and its caller in f->caller.
@@ -1421,12 +1441,11 @@ API(ntdll, void *, RtlVirtualUnwind, (uint32_t type, uint64_t imagebase, uint64_
                                      CONTEXT *ctx, void **hdata, uint64_t *est, void *ctxptrs))
 {
     (void)type;
-    (void)ctxptrs;
     uint64_t handler = 0;
     uint32_t fl = 0;
     void *hd = NULL;
     uint64_t e = 0;
-    if (!rf || !unwind_frame(imagebase, pc, rf, ctx, &e, &handler, &hd, &fl))
+    if (!rf || !unwind_frame_p(imagebase, pc, rf, ctx, &e, &handler, &hd, &fl, (CTXPTRS *)ctxptrs))
         return NULL;
     if (hdata)
         *hdata = hd;

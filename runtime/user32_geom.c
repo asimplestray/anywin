@@ -641,6 +641,8 @@ API(user32, BOOL, SetWindowPos, (HWND h, HWND after, int x, int y, int cx, int c
     w = from(h);
     if (!w)
         return FALSE;
+    TRACE("SetWindowPos(%p, after %p, %d,%d %dx%d, flags %#x) -> %d,%d %dx%d flags %#x", (void *)h, (void *)after, x,
+          y, cx, cy, flags, wp.x, wp.y, wp.cx, wp.cy, wp.flags);
     flags = wp.flags;
     RECT oldrect = w->rect;
     int old_vis = w->visible;

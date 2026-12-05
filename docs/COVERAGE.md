@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,171 | 18,319 | 11.85% |
-| Windows APIs in started modules | 2,171 | 9,082 | 23.90% |
-| Sample-program imports | 2,289 | 2,289 | 100.00% |
-| Runtime exports (including C runtime) | 3,884 | 3,884 | 100.00% |
+| Windows APIs | 2,188 | 18,319 | 11.94% |
+| Windows APIs in started modules | 2,188 | 9,082 | 24.09% |
+| Sample-program imports | 2,301 | 2,301 | 100.00% |
+| Runtime exports (including C runtime) | 3,903 | 3,903 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -17,7 +17,7 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 
 | Module | Windows APIs | Implemented | Coverage |
 |---|---:|---:|---:|
-| `kernel32` | 1585 | 599 | 37.8% |
+| `kernel32` | 1585 | 616 | 38.9% |
 | `user32` | 780 | 407 | 52.2% |
 | `opengl32` | 355 | 355 | 100.0% |
 | `gdi32` | 431 | 136 | 31.6% |
@@ -342,7 +342,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 |---|---:|---|
 | `advapi32` | 9 | `GetUserNameA.part.0`, `GetUserNameW.part.0`, `RegDeleteKeyA.part.0`, `RegEnumKeyExA.part.0`, `RegEnumValueA.part.0`, `RegOpenKeyExA.part.0`, `RegSetValueA.part.0`, `RegSetValueExA.part.0` … (+1) |
 | `bcrypt` | 1 | `BCryptDeriveKey.part.0` |
-| `combase` | 1 | `CoTaskMemFree` |
+| `combase` | 3 | `CoTaskMemFree`, `RoInitialize`, `RoUninitialize` |
 | `comdlg32` | 1 | `ChooseColorA.part.0` |
 | `dbghelp` | 2 | `SymFromAddr.part.0`, `SymGetSymFromAddr64.part.0` |
 | `ddraw` | 2 | `DllCanUnloadNow`, `DllGetClassObject` |
@@ -382,6 +382,8 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/advapi32_crypt_probe.exe` | 63 | 63 | 100.0% |
 | `build/bcrypt_probe.exe` | 74 | 74 | 100.0% |
 | `build/bench_cpu.exe` | 48 | 48 | 100.0% |
+| `build/clr_host_apis/x86_64/probe.exe` | 65 | 65 | 100.0% |
+| `build/clr_nls_probe.exe` | 11 | 11 | 100.0% |
 | `build/comctl32_subclass_work/ord.exe` | 54 | 54 | 100.0% |
 | `build/comctl32_subclass_work/probe.exe` | 60 | 60 | 100.0% |
 | `build/contract_file_sharing_probe.exe` | 8 | 8 | 100.0% |
@@ -447,7 +449,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/k32_fileex_probe.exe` | 61 | 61 | 100.0% |
 | `build/k32_fileinfo_x86_64/probe.exe` | 69 | 69 | 100.0% |
 | `build/k32_files_time_probe.exe` | 68 | 68 | 100.0% |
-| `build/k32_more_probe.exe` | 155 | 155 | 100.0% |
+| `build/k32_more_probe.exe` | 157 | 157 | 100.0% |
 | `build/k32_paths_x86_64/probe.exe` | 57 | 57 | 100.0% |
 | `build/k32_thread_context_x86_64/probe.exe` | 56 | 56 | 100.0% |
 | `build/k32_thread_priority_probe.exe` | 70 | 70 | 100.0% |
@@ -476,6 +478,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/reg_volume/fatal_appexit_x64.exe` | 48 | 48 | 100.0% |
 | `build/reg_volume/reg_volume_x64.exe` | 59 | 59 | 100.0% |
 | `build/schannel/schannel_probe.exe` | 57 | 57 | 100.0% |
+| `build/seh_dispatch/probe.exe` | 58 | 58 | 100.0% |
 | `build/shell32_fileop.x86_64/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/shell32_fileop/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/steam_api/game/probe.exe` | 60 | 60 | 100.0% |

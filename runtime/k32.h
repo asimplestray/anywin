@@ -18,7 +18,8 @@ char **aw_obj_path(aw_object *o);
 int *aw_obj_image(aw_object *o);
 DWORD aw_locale_canonical(DWORD lcid);          /* k32_localedata.c: 0x0409 / 0x0009 / 0x007F, 0 if unknown */
 DWORD aw_locale_from_name(const WCHAR *name);    /* k32_localedata.c: canonical LCID of a locale name */
-int aw_locale_info(DWORD lcid, DWORD type, WCHAR *buf, int cch); /* k32_localedata.c */                /* H_MAPPING: a SEC_IMAGE mapping */
+int aw_locale_info(DWORD lcid, DWORD type, WCHAR *buf, int cch); /* k32_localedata.c */
+WCHAR aw_nls_upper(WCHAR c);                     /* k32_locale.c: the case folding of CompareString */                /* H_MAPPING: a SEC_IMAGE mapping */
 uint64_t aw_image_mapping_size(int fd);          /* k32_mapimage.c: SizeOfImage, 0 when no PE image */
 void *aw_image_view(int fd, void *want, size_t *len); /* k32_mapimage.c: an image view */
 int *aw_obj_delete_on_close(aw_object *o);

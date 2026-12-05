@@ -173,6 +173,8 @@ static WCHAR fold_lower(WCHAR c)
     return c;
 }
 
+WCHAR aw_nls_upper(WCHAR c) { return fold_upper(c); }
+
 static size_t wlen_or(const WCHAR *s, int n)
 {
     return n < 0 ? aw_wcslen(s) : (size_t)n;

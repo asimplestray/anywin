@@ -1370,6 +1370,14 @@ static void dispatch(const uint8_t *p) {
                 e.x = vm_rvx(e.x), e.y = vm_rvy(e.y), e.w = vm_unscale(e.w), e.h = vm_unscale(e.h);
             }
         }
+        else if (w && w->fullscreen && w->kind != PLAT_WIN_POPUP) {
+            /* a window that asked for the fullscreen state keeps its rect over the whole screen while
+             * the window manager reports the sizes it had before (or passes through on the way):
+             * applying those would make the window leave fullscreen, and the program put it back */
+            e.x = 0, e.y = 0, e.w = (int)X.root_w, e.h = (int)X.root_h;
+        }
+        TRACE("x11: configure win 0x%x X %d,%d %dx%d%s -> %d,%d %dx%d\n", e.win, s16(p + 16), s16(p + 18),
+              (int)u16(p + 20), (int)u16(p + 22), synthetic ? " synthetic" : "", e.x, e.y, e.w, e.h);
         if (VM.on) TRACE("vm: configure win 0x%x X %d,%d %dx%d%s -> %d,%d %dx%d\n", e.win, s16(p + 16), s16(p + 18), (int)u16(p + 20), (int)u16(p + 22), synthetic ? " synthetic" : "", e.x, e.y, e.w, e.h);
         q_push(&e, !synthetic);
         break;
@@ -1921,6 +1929,7 @@ void plat_window_move(uint32_t win, int x, int y, int w, int h) {
     struct xwin *rec = win_find(win);
     int was_vfs = rec ? rec->vfs : 0;
     vm_place(rec, x, y, w, h, &x, &y, &w, &h);
+    TRACE("x11: move win 0x%x -> %d,%d %dx%d (mapped %d)\n", win, x, y, w, h, rec ? rec->mapped : -1);
     if (rec && rec->vfs != was_vfs) vm_background(rec);
     if (rec) {
         rec->x = x;
@@ -2042,6 +2051,8 @@ void plat_window_set_frame(uint32_t win, int decorated, int fullscreen) {
     decorated = decorated != 0;
     fullscreen = fullscreen != 0;
     int first = !r->frame_set;
+    TRACE("x11: set_frame win 0x%x decorated %d fullscreen %d (was %d/%d, mapped %d, wm %d)\n", win, decorated,
+          fullscreen, r->decorated, r->fullscreen, r->mapped, X.have_wm);
     if (first || r->decorated != decorated) {
         if (decorated) {
             if (!first) {

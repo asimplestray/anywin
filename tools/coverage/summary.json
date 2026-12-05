@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T18:43:31Z",
+ "generated": "2026-12-05T19:10:32Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,33 +10,33 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2171,
+  "implemented": 2188,
   "total": 18319,
-  "pct": 11.85
+  "pct": 11.94
  },
  "started_modules": {
-  "implemented": 2171,
+  "implemented": 2188,
   "total": 9082,
-  "pct": 23.9
+  "pct": 24.09
  },
  "runtime": {
-  "exports": 3884,
+  "exports": 3903,
   "modules": 50,
-  "matched": 2171,
-  "outside_inventory": 1713
+  "matched": 2188,
+  "outside_inventory": 1715
  },
  "sample_imports": {
-  "covered": 2289,
-  "total": 2289,
+  "covered": 2301,
+  "total": 2301,
   "pct": 100.0
  },
- "sample_programs": 144,
+ "sample_programs": 147,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 599,
-   "pct": 37.79,
+   "implemented": 616,
+   "pct": 38.86,
    "started": true
   },
   {
@@ -2289,6 +2289,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/clr_host_apis/x86_64/probe.exe",
+   "imports": 65,
+   "covered": 65,
+   "pct": 100.0
+  },
+  {
+   "program": "build/clr_nls_probe.exe",
+   "imports": 11,
+   "covered": 11,
+   "pct": 100.0
+  },
+  {
    "program": "build/comctl32_subclass_work/ord.exe",
    "imports": 54,
    "covered": 54,
@@ -2680,8 +2692,8 @@
   },
   {
    "program": "build/k32_more_probe.exe",
-   "imports": 155,
-   "covered": 155,
+   "imports": 157,
+   "covered": 157,
    "pct": 100.0
   },
   {
@@ -2850,6 +2862,12 @@
    "program": "build/schannel/schannel_probe.exe",
    "imports": 57,
    "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/seh_dispatch/probe.exe",
+   "imports": 58,
+   "covered": 58,
    "pct": 100.0
   },
   {
@@ -3127,7 +3145,9 @@
    "BCryptDeriveKey.part.0"
   ],
   "combase": [
-   "CoTaskMemFree"
+   "CoTaskMemFree",
+   "RoInitialize",
+   "RoUninitialize"
   ],
   "comdlg32": [
    "ChooseColorA.part.0"

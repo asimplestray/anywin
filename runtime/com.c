@@ -21,6 +21,17 @@ API(ole32, HRESULT, CoInitializeEx, (void *reserved, DWORD coinit))
 
 API(ole32, void, CoUninitialize, (void)) { }
 
+/* Windows Runtime initialization (combase; api-ms-win-core-winrt-l1-1-0 maps to kernel32). It sets up the
+ * thread's COM apartment like CoInitializeEx; no WinRT class is activatable here. */
+API(combase, HRESULT, RoInitialize, (DWORD type))
+{
+    (void)type;
+    return S_OK;
+}
+API(combase, void, RoUninitialize, (void)) { }
+ALIAS(kernel32, RoInitialize, __aw_combase_RoInitialize);
+ALIAS(kernel32, RoUninitialize, __aw_combase_RoUninitialize);
+
 HRESULT aw_mmdevapi_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 HRESULT aw_dsound_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 HRESULT aw_ddraw_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);

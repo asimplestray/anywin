@@ -903,6 +903,8 @@ static LONG_PTR set_wl(HWND h, int idx, LONG_PTR val, int size, int unicode)
         ss.styleOld = idx == -16 ? w->style : w->exstyle;
         ss.styleNew = (DWORD)val;
         aw_call_proc(w, WM_STYLECHANGING, (WPARAM)(LONG_PTR)idx, (LPARAM)&ss, w->unicode);
+        TRACE("SetWindowLong(%p, %d) %#lx -> %#lx", (void *)w->hwnd, idx, (unsigned long)ss.styleOld,
+              (unsigned long)ss.styleNew);
         if (idx == -16) w->style = ss.styleNew; else w->exstyle = ss.styleNew;
         aw_update_x_frame(w); /* a caption added or removed changes the window-manager frame */
         aw_call_proc(w, WM_STYLECHANGED, (WPARAM)(LONG_PTR)idx, (LPARAM)&ss, w->unicode);

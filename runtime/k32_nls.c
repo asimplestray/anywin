@@ -170,3 +170,265 @@ API(kernel32, int, LCMapStringA, (DWORD lcid, DWORD flags, const char *src, int 
     free(w);
     return ret;
 }
+
+/* ---- string search: FindNLSStringEx, FindNLSString, FindStringOrdinal ---------------------------------- */
+#define NORM_IGNORENONSPACE 0x2u
+#define NORM_IGNORESYMBOLS 0x4u
+#define LINGUISTIC_IGNORECASE 0x10u
+#define LINGUISTIC_IGNOREDIACRITIC 0x20u
+#define FIND_STARTSWITH 0x00100000u
+#define FIND_ENDSWITH 0x00200000u
+#define FIND_FROMSTART 0x00400000u
+#define FIND_FROMEND 0x00800000u
+#define FIND_ANY (FIND_STARTSWITH | FIND_ENDSWITH | FIND_FROMSTART | FIND_FROMEND)
+
+/* Characters a linguistic comparison passes over: combining marks under NORM_IGNORENONSPACE, punctuation
+ * and symbols under NORM_IGNORESYMBOLS, and the zero-width format characters always. */
+static int nls_ignorable(WCHAR c, DWORD flags)
+{
+    if (c == 0 || c == 0x200B || c == 0x200C || c == 0x200D || c == 0xFEFF || c == 0x00AD)
+        return 1;
+    if ((flags & (NORM_IGNORENONSPACE | LINGUISTIC_IGNOREDIACRITIC)) && c >= 0x300 && c <= 0x36F)
+        return 1;
+    if (flags & NORM_IGNORESYMBOLS) {
+        if (c < 0x80)
+            return (c > 0x20 && c < 0x30) || (c >= 0x3A && c <= 0x40) || (c >= 0x5B && c <= 0x60) ||
+                   (c >= 0x7B && c <= 0x7E) || c == ' ';
+        if ((c >= 0xA1 && c <= 0xBF && c != 0xAA && c != 0xB5 && c != 0xBA) || c == 0xD7 || c == 0xF7)
+            return 1;
+        if (c >= 0x2000 && c <= 0x2BFF)
+            return 1;
+    }
+    return 0;
+}
+
+/* Latin-1 letters with diacritics compare as their base letter under NORM_IGNORENONSPACE */
+static WCHAR nls_base(WCHAR c)
+{
+    static const char latin1[] = "AAAAAAACEEEEIIIIDNOOOOO*OUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+    if (c >= 0xC0 && c <= 0xFF && latin1[c - 0xC0] != '*' && latin1[c - 0xC0] != '/' && c != 0xC6 && c != 0xE6 &&
+        c != 0xDE && c != 0xFE && c != 0xDF)
+        return (WCHAR)latin1[c - 0xC0];
+    return c;
+}
+
+static WCHAR nls_key(WCHAR c, DWORD flags)
+{
+    if (flags & (NORM_IGNORENONSPACE | LINGUISTIC_IGNOREDIACRITIC))
+        c = nls_base(c);
+    if (flags & (NORM_IGNORECASE | LINGUISTIC_IGNORECASE))
+        c = aw_nls_upper(c);
+    return c;
+}
+
+/* Matches val[0..nv) at src[i..]: the source length consumed, or -1. Ignorable characters are skipped on both
+ * sides; ones that follow the last matched character belong to the match only when the value ends there. */
+static int nls_match_at(const WCHAR *src, int ns, int i, const WCHAR *val, int nv, DWORD flags)
+{
+    int j = 0, k = i;
+    for (;;) {
+        while (j < nv && nls_ignorable(val[j], flags))
+            j++;
+        if (j == nv)
+            break;
+        while (k < ns && nls_ignorable(src[k], flags))
+            k++;
+        if (k == ns || nls_key(src[k], flags) != nls_key(val[j], flags))
+            return -1;
+        k++, j++;
+        /* combining marks attached to the matched character go with it */
+        while (k < ns && src[k] >= 0x300 && src[k] <= 0x36F && (flags & (NORM_IGNORENONSPACE | LINGUISTIC_IGNOREDIACRITIC)))
+            k++;
+    }
+    return k - i;
+}
+
+static int nls_find(DWORD flags, const WCHAR *src, int ns, const WCHAR *val, int nv, int *found)
+{
+    if (!src || !val || ns < -1 || nv < -1 || (ns == 0 && nv == 0))
+        return aw_set_last_error(ERR_INVALID_PARAMETER), -1;
+    DWORD where = flags & FIND_ANY;
+    if (where & (where - 1)) /* more than one position flag */
+        return aw_set_last_error(1004), -1; /* ERROR_INVALID_FLAGS */
+    if (!where)
+        where = FIND_FROMSTART;
+    if (ns < 0)
+        ns = (int)aw_wcslen(src);
+    if (nv < 0)
+        nv = (int)aw_wcslen(val);
+    DWORD cmp = flags & ~FIND_ANY;
+    int r = -1, len = 0, m;
+    switch (where) {
+    case FIND_STARTSWITH:
+        if ((m = nls_match_at(src, ns, 0, val, nv, cmp)) >= 0)
+            r = 0, len = m;
+        break;
+    case FIND_FROMSTART:
+        for (int i = 0; i <= ns && r < 0; i++)
+            if ((m = nls_match_at(src, ns, i, val, nv, cmp)) >= 0)
+                r = i, len = m;
+        break;
+    case FIND_ENDSWITH:
+    case FIND_FROMEND:
+        for (int i = ns; i >= 0 && r < 0; i--) {
+            m = nls_match_at(src, ns, i, val, nv, cmp);
+            if (m < 0)
+                continue;
+            if (where == FIND_ENDSWITH) {
+                int e = i + m;
+                while (e < ns && nls_ignorable(src[e], cmp))
+                    e++;
+                if (e != ns)
+                    continue;
+            }
+            r = i, len = m;
+        }
+        break;
+    }
+    if (r < 0) {
+        aw_set_last_error(0);
+        return -1;
+    }
+    if (found)
+        *found = len;
+    aw_set_last_error(0);
+    return r;
+}
+
+API(kernel32, int, FindNLSStringEx,
+    (const WCHAR *locale, DWORD flags, const WCHAR *src, int ns, const WCHAR *val, int nv, int *found, void *ver,
+     void *res, LPARAM handle))
+{
+    (void)ver;
+    (void)res;
+    (void)handle;
+    if (locale && !aw_locale_from_name(locale))
+        return aw_set_last_error(ERR_INVALID_PARAMETER), -1;
+    return nls_find(flags, src, ns, val, nv, found);
+}
+
+API(kernel32, int, FindNLSString, (DWORD lcid, DWORD flags, const WCHAR *src, int ns, const WCHAR *val, int nv, int *found))
+{
+    (void)lcid;
+    return nls_find(flags, src, ns, val, nv, found);
+}
+
+/* FindStringOrdinal: ordinal (code unit) search, optionally with the simple uppercase folding */
+API(kernel32, int, FindStringOrdinal, (DWORD flags, const WCHAR *src, int ns, const WCHAR *val, int nv, BOOL ignore_case))
+{
+    if (!src || !val || ns < -1 || nv < -1)
+        return aw_set_last_error(ERR_INVALID_PARAMETER), -1;
+    DWORD where = flags & FIND_ANY;
+    if (!where || (where & (where - 1)))
+        return aw_set_last_error(1004), -1;
+    if (ns < 0)
+        ns = (int)aw_wcslen(src);
+    if (nv < 0)
+        nv = (int)aw_wcslen(val);
+    aw_set_last_error(0);
+    if (nv > ns)
+        return -1;
+    int lo = 0, hi = ns - nv, step = 1, i;
+    if (where == FIND_STARTSWITH)
+        hi = 0;
+    else if (where == FIND_ENDSWITH)
+        lo = hi;
+    if (where & (FIND_FROMEND | FIND_ENDSWITH))
+        i = hi, step = -1;
+    else
+        i = lo;
+    for (; i >= lo && i <= hi; i += step) {
+        int j = 0;
+        for (; j < nv; j++) {
+            WCHAR a = src[i + j], b = val[j];
+            if (ignore_case)
+                a = aw_nls_upper(a), b = aw_nls_upper(b);
+            if (a != b)
+                break;
+        }
+        if (j == nv)
+            return i;
+    }
+    return -1;
+}
+
+/* ---- version, names and normalization ----------------------------------------------------------------- */
+typedef struct {
+    DWORD size, nls_version, defined_version, effective_id;
+    uint8_t custom_version[16];
+} NLSVERSIONINFOEX;
+
+API(kernel32, BOOL, IsNLSDefinedString, (DWORD fn, DWORD flags, void *ver, const WCHAR *s, int n))
+{
+    (void)fn, (void)flags, (void)ver;
+    if (!s || n < -1)
+        return aw_set_last_error(ERR_INVALID_PARAMETER), FALSE;
+    size_t len = n < 0 ? aw_wcslen(s) : (size_t)n;
+    for (size_t i = 0; i < len; i++) /* unpaired surrogates and noncharacters are not defined */
+        if ((s[i] >= 0xD800 && s[i] <= 0xDBFF && (i + 1 >= len || s[i + 1] < 0xDC00 || s[i + 1] > 0xDFFF)) ||
+            (s[i] >= 0xDC00 && s[i] <= 0xDFFF && (i == 0 || s[i - 1] < 0xD800 || s[i - 1] > 0xDBFF)) ||
+            s[i] == 0xFFFE || s[i] == 0xFFFF)
+            return FALSE;
+    return TRUE;
+}
+
+API(kernel32, BOOL, GetNLSVersionEx, (DWORD fn, const WCHAR *locale, NLSVERSIONINFOEX *v))
+{
+    if (fn != 1 /* COMPARE_STRING */ || !v || v->size < sizeof(DWORD) * 2)
+        return aw_set_last_error(ERR_INVALID_PARAMETER), FALSE;
+    DWORD lcid = aw_locale_from_name(locale);
+    if (!lcid)
+        return aw_set_last_error(ERR_INVALID_PARAMETER), FALSE;
+    v->nls_version = 0x00060305; /* the sorting version of Windows 10 */
+    if (v->size >= sizeof *v) {
+        v->defined_version = 0x00060305;
+        v->effective_id = lcid;
+        memset(v->custom_version, 0, sizeof v->custom_version);
+    }
+    return TRUE;
+}
+
+API(kernel32, int, ResolveLocaleName, (const WCHAR *name, WCHAR *buf, int cch))
+{
+    DWORD lcid = aw_locale_from_name(name);
+    static const WCHAR enus[] = {'e', 'n', '-', 'U', 'S', 0}, en[] = {'e', 'n', 0};
+    const WCHAR *r = lcid == 0x0009 ? en : lcid == 0x007F ? (const WCHAR *)L"" : enus;
+    int n = (int)aw_wcslen(r) + 1;
+    if (!buf)
+        return n;
+    if (cch < n)
+        return fail(122);
+    memcpy(buf, r, (size_t)n * sizeof(WCHAR));
+    return n;
+}
+
+/* NormalizeString / IsNormalizedString: text without combining marks, Hangul, compatibility or other
+ * decomposable characters is in every normalization form; that text is copied unchanged. Other text is
+ * also returned as given (no decomposition tables). */
+
+API(kernel32, int, NormalizeString, (int form, const WCHAR *src, int ns, WCHAR *dst, int nd))
+{
+    (void)form;
+    if (!src || ns == 0 || ns < -1 || nd < 0)
+        return fail(ERR_INVALID_PARAMETER);
+    int n = ns < 0 ? (int)aw_wcslen(src) + 1 : ns;
+    if (!nd)
+        return n;
+    if (!dst || nd < n)
+        return fail(122);
+    memmove(dst, src, (size_t)n * sizeof(WCHAR));
+    aw_set_last_error(0);
+    return n;
+}
+
+API(kernel32, BOOL, IsNormalizedString, (int form, const WCHAR *s, int n))
+{
+    (void)form;
+    if (!s || n < -1)
+        return fail(ERR_INVALID_PARAMETER);
+    aw_set_last_error(0);
+    return TRUE; /* see above: text is taken as normalized */
+}
+
+DWORD WINAPI __aw_kernel32_GetTempPathW(DWORD len, WCHAR *buf);
+API(kernel32, DWORD, GetTempPath2W, (DWORD len, WCHAR *buf)) { return __aw_kernel32_GetTempPathW(len, buf); }
