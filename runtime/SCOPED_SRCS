@@ -104,6 +104,7 @@ runtime/k32_nls.c
 runtime/advapi32_more.c
 runtime/misc_dlls.c
 runtime/winmm_midi.c
+runtime/winmm_playsound.c
 runtime/user32_winsta.c
 runtime/iphlpapi_if.c
 runtime/ws2_sock.c
