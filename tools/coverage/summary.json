@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T01:32:50Z",
+ "generated": "2026-12-05T01:37:33Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 1999,
+  "implemented": 2060,
   "total": 18319,
-  "pct": 10.91
+  "pct": 11.25
  },
  "started_modules": {
-  "implemented": 1999,
+  "implemented": 2060,
   "total": 8977,
-  "pct": 22.27
+  "pct": 22.95
  },
  "runtime": {
-  "exports": 3534,
+  "exports": 3597,
   "modules": 46,
-  "matched": 1999,
-  "outside_inventory": 1535
+  "matched": 2060,
+  "outside_inventory": 1537
  },
  "sample_imports": {
-  "covered": 1976,
-  "total": 1976,
+  "covered": 2038,
+  "total": 2038,
   "pct": 100.0
  },
- "sample_programs": 93,
+ "sample_programs": 105,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 531,
-   "pct": 33.5,
+   "implemented": 551,
+   "pct": 34.76,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 395,
-   "pct": 50.64,
+   "implemented": 397,
+   "pct": 50.9,
    "started": true
   },
   {
@@ -56,8 +56,8 @@
   {
    "module": "gdi32",
    "apis": 431,
-   "implemented": 98,
-   "pct": 22.74,
+   "implemented": 136,
+   "pct": 31.55,
    "started": true
   },
   {
@@ -119,8 +119,8 @@
   {
    "module": "ole32",
    "apis": 319,
-   "implemented": 20,
-   "pct": 6.27,
+   "implemented": 21,
+   "pct": 6.58,
    "started": true
   },
   {
@@ -2289,6 +2289,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/contract_file_sharing_probe.exe",
+   "imports": 8,
+   "covered": 8,
+   "pct": 100.0
+  },
+  {
    "program": "build/controls_items/controls_items.exe",
    "imports": 59,
    "covered": 59,
@@ -2535,6 +2541,24 @@
    "pct": 100.0
   },
   {
+   "program": "build/gdi_objects/gdi_objects_x86_64.exe",
+   "imports": 76,
+   "covered": 76,
+   "pct": 100.0
+  },
+  {
+   "program": "build/gdi_shapes/gdi_shapes_x86_64.exe",
+   "imports": 95,
+   "covered": 95,
+   "pct": 100.0
+  },
+  {
+   "program": "build/gdi_stretch/gdi_stretch_x86_64.exe",
+   "imports": 70,
+   "covered": 70,
+   "pct": 100.0
+  },
+  {
    "program": "build/gdiplus_probe.exe",
    "imports": 148,
    "covered": 148,
@@ -2553,6 +2577,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_dll_reload/x86_64/probe.exe",
+   "imports": 48,
+   "covered": 48,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_files_time_probe.exe",
    "imports": 68,
    "covered": 68,
@@ -2562,6 +2592,12 @@
    "program": "build/k32_more_probe.exe",
    "imports": 155,
    "covered": 155,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_thread_priority_probe.exe",
+   "imports": 70,
+   "covered": 70,
    "pct": 100.0
   },
   {
@@ -2658,6 +2694,36 @@
    "program": "build/stk_gl_sdl.d/probe.exe",
    "imports": 380,
    "covered": 380,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_kernel_probe.exe",
+   "imports": 103,
+   "covered": 103,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_msvcrt_probe.exe",
+   "imports": 146,
+   "covered": 146,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_sdl_probe.exe",
+   "imports": 381,
+   "covered": 381,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_user_probe.exe",
+   "imports": 385,
+   "covered": 385,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_wav_probe.exe",
+   "imports": 383,
+   "covered": 383,
    "pct": 100.0
   },
   {
@@ -2760,6 +2826,12 @@
    "program": "build/win32_gaps3_probe.exe",
    "imports": 69,
    "covered": 69,
+   "pct": 100.0
+  },
+  {
+   "program": "build/win32_gaps4/x86_64/probe.exe",
+   "imports": 105,
+   "covered": 105,
    "pct": 100.0
   },
   {
@@ -3726,6 +3798,7 @@
    "fgetpos",
    "fgets",
    "fgetwc",
+   "fgetws",
    "first",
    "floor",
    "floorf",
@@ -3748,6 +3821,7 @@
    "fputc",
    "fputs",
    "fputwc",
+   "fputws",
    "fread",
    "free",
    "freopen",
