@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T19:10:32Z",
+ "generated": "2026-12-05T20:48:28Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2188,
+  "implemented": 2241,
   "total": 18319,
-  "pct": 11.94
+  "pct": 12.23
  },
  "started_modules": {
-  "implemented": 2188,
+  "implemented": 2241,
   "total": 9082,
-  "pct": 24.09
+  "pct": 24.68
  },
  "runtime": {
-  "exports": 3903,
+  "exports": 3961,
   "modules": 50,
-  "matched": 2188,
-  "outside_inventory": 1715
+  "matched": 2241,
+  "outside_inventory": 1720
  },
  "sample_imports": {
-  "covered": 2301,
-  "total": 2301,
+  "covered": 2334,
+  "total": 2334,
   "pct": 100.0
  },
- "sample_programs": 147,
+ "sample_programs": 154,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 616,
-   "pct": 38.86,
+   "implemented": 631,
+   "pct": 39.81,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 407,
-   "pct": 52.18,
+   "implemented": 415,
+   "pct": 53.21,
    "started": true
   },
   {
@@ -63,8 +63,8 @@
   {
    "module": "advapi32",
    "apis": 624,
-   "implemented": 110,
-   "pct": 17.63,
+   "implemented": 123,
+   "pct": 19.71,
    "started": true
   },
   {
@@ -110,17 +110,24 @@
    "started": true
   },
   {
-   "module": "hid",
-   "apis": 45,
-   "implemented": 22,
-   "pct": 48.89,
+   "module": "oleaut32",
+   "apis": 405,
+   "implemented": 24,
+   "pct": 5.93,
    "started": true
   },
   {
    "module": "ole32",
    "apis": 319,
-   "implemented": 21,
-   "pct": 6.58,
+   "implemented": 24,
+   "pct": 7.52,
+   "started": true
+  },
+  {
+   "module": "hid",
+   "apis": 45,
+   "implemented": 22,
+   "pct": 48.89,
    "started": true
   },
   {
@@ -156,13 +163,6 @@
    "apis": 82,
    "implemented": 13,
    "pct": 15.85,
-   "started": true
-  },
-  {
-   "module": "oleaut32",
-   "apis": 405,
-   "implemented": 10,
-   "pct": 2.47,
    "started": true
   },
   {
@@ -2374,8 +2374,8 @@
   },
   {
    "program": "build/core_iocp_probe.exe",
-   "imports": 85,
-   "covered": 85,
+   "imports": 86,
+   "covered": 86,
    "pct": 100.0
   },
   {
@@ -2583,6 +2583,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/dll_tls_late/x86_64/late.exe",
+   "imports": 53,
+   "covered": 53,
+   "pct": 100.0
+  },
+  {
    "program": "build/dll_wrong_arch/app.exe",
    "imports": 48,
    "covered": 48,
@@ -2667,6 +2673,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_cpu_info/x86_64/probe.exe",
+   "imports": 79,
+   "covered": 79,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_dll_reload/x86_64/probe.exe",
    "imports": 48,
    "covered": 48,
@@ -2691,6 +2703,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_mapimage/probe.exe",
+   "imports": 63,
+   "covered": 63,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_misc_gaps/x86_64/probe.exe",
+   "imports": 66,
+   "covered": 66,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_more_probe.exe",
    "imports": 157,
    "covered": 157,
@@ -2700,6 +2724,12 @@
    "program": "build/k32_paths_x86_64/probe.exe",
    "imports": 57,
    "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_pipe_overlapped/probe.exe",
+   "imports": 62,
+   "covered": 62,
    "pct": 100.0
   },
   {
@@ -2808,6 +2838,12 @@
    "program": "build/ntdll_ldr_probe.exe",
    "imports": 9,
    "covered": 9,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ntdll_sysinfo/x86_64/probe.exe",
+   "imports": 51,
+   "covered": 51,
    "pct": 100.0
   },
   {
@@ -2925,6 +2961,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/tests/wayland/wayland_gl.exe",
+   "imports": 63,
+   "covered": 63,
+   "pct": 100.0
+  },
+  {
    "program": "build/tuxkart/build-x86_64/bin/supertuxkart.exe",
    "imports": 618,
    "covered": 618,
@@ -3010,8 +3052,8 @@
   },
   {
    "program": "build/user32_rawinput_probe.exe",
-   "imports": 67,
-   "covered": 67,
+   "imports": 68,
+   "covered": 68,
    "pct": 100.0
   },
   {
@@ -3139,13 +3181,17 @@
    "RegOpenKeyExA.part.0",
    "RegSetValueA.part.0",
    "RegSetValueExA.part.0",
-   "ReportEventW.part.0"
+   "ReportEventW.part.0",
+   "SetEntriesInAclA.part.0"
   ],
   "bcrypt": [
    "BCryptDeriveKey.part.0"
   ],
   "combase": [
+   "CoGetApartmentType",
+   "CoGetObjectContext",
    "CoTaskMemFree",
+   "CoTaskMemRealloc",
    "RoInitialize",
    "RoUninitialize"
   ],
@@ -4563,6 +4609,9 @@
    "__chkstk",
    "_alloca_probe",
    "_chkstk"
+  ],
+  "oleaut32": [
+   "SafeArrayCreate.part.0"
   ],
   "opengl32": [
    "wglChoosePixelFormat",

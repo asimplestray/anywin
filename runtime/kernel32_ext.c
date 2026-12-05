@@ -74,6 +74,9 @@ API(kernel32, BOOL, SetConsoleMode, (HANDLE h, DWORD mode))
 
 API(kernel32, UINT, GetConsoleOutputCP, (void)) { return 437; }
 API(kernel32, UINT, GetConsoleCP, (void)) { return 437; }
+API(kernel32, BOOL, SetConsoleOutputCP, (UINT cp)) { (void)cp; return TRUE; }
+API(kernel32, BOOL, SetConsoleCP, (UINT cp)) { (void)cp; return TRUE; }
+API(kernel32, BOOL, FreeConsole, (void)) { return TRUE; } /* the terminal stays attached */
 
 API(kernel32, BOOL, WriteConsoleW, (HANDLE h, const WCHAR *buf, DWORD n, DWORD *written, void *reserved))
 {

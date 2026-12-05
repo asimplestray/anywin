@@ -80,10 +80,16 @@ struct synth_rec {
 static struct synth_rec *synth_head, *synth_tail;
 static DWORD synth_count;
 
+/* records PeekConsoleInputA has read from the terminal but not consumed: ReadConsoleInputA
+ * returns them before reading new ones, so a peeked event is not lost */
+static struct synth_rec *peek_head, *peek_tail;
+
 DWORD aw_console_input_events(void)
 {
     pthread_mutex_lock(&in_lock);
     DWORD n = synth_count + (have_up ? 1 : 0);
+    for (const struct synth_rec *s = peek_head; s; s = s->next)
+        n++;
     pthread_mutex_unlock(&in_lock);
     return n;
 }
@@ -210,6 +216,14 @@ API(kernel32, BOOL, ReadConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD
         return fail(ERR_INVALID_PARAMETER), FALSE;
     DWORD n = 0;
     pthread_mutex_lock(&in_lock);
+    while (n < len && peek_head) { /* what a peek read but the caller did not consume */
+        struct synth_rec *s = peek_head;
+        peek_head = s->next;
+        if (!peek_head)
+            peek_tail = NULL;
+        buf[n++] = s->rec;
+        free(s);
+    }
     while (n < len && synth_head) {
         struct synth_rec *s = synth_head;
         synth_head = s->next;
@@ -237,6 +251,63 @@ API(kernel32, BOOL, ReadConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD
         pending_up = buf[n++];
         pending_up.down = 0;
         have_up = 1;
+    }
+    pthread_mutex_unlock(&in_lock);
+    *nread = n;
+    return TRUE;
+}
+
+/* Like ReadConsoleInputA without consuming: the terminal is read only while bytes are available
+ * (FIONREAD), and every event read is put back on the peek queue for the next read. */
+API(kernel32, BOOL, PeekConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD *nread))
+{
+    if (nread)
+        *nread = 0;
+    int fd = console_in_fd(h);
+    if (fd < 0)
+        return FALSE;
+    if (!buf || !nread)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    DWORD n = 0;
+    pthread_mutex_lock(&in_lock);
+    for (struct synth_rec *s = peek_head; s && n < len; s = s->next)
+        buf[n++] = s->rec;
+    for (struct synth_rec *s = synth_head; s && n < len; s = s->next)
+        buf[n++] = s->rec;
+    while (n < len && have_up) {
+        buf[n++] = pending_up;
+        have_up = 0;
+        struct synth_rec *s = malloc(sizeof *s);
+        if (s) {
+            s->rec = pending_up; /* back up, but the next read must see it */
+            s->next = NULL;
+            if (peek_tail)
+                peek_tail->next = s;
+            else
+                peek_head = s;
+            peek_tail = s;
+        }
+    }
+    while (n < len) {
+        int c = next_byte(fd, 0);
+        if (c < 0)
+            break;
+        KEY_REC r;
+        key_from_byte(fd, c, &r);
+        pending_up = r;
+        pending_up.down = 0;
+        buf[n++] = r;
+        have_up = 1;
+        struct synth_rec *s = malloc(sizeof *s);
+        if (s) {
+            s->rec = r;
+            s->next = NULL;
+            if (peek_tail)
+                peek_tail->next = s;
+            else
+                peek_head = s;
+            peek_tail = s;
+        }
     }
     pthread_mutex_unlock(&in_lock);
     *nread = n;

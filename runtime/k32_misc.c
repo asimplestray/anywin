@@ -384,6 +384,50 @@ API(kernel32, BOOL, SystemTimeToTzSpecificLocalTime, (const void *tz, const SYST
     return TRUE;
 }
 
+/* local calendar fields to UTC fields with the zone given (NULL = the process zone); the inverse of
+ * SystemTimeToTzSpecificLocalTime */
+API(kernel32, BOOL, TzSpecificLocalTimeToSystemTime,
+    (const void *tz, const SYSTEMTIME *local, SYSTEMTIME *utc))
+{
+    if (!local || !utc)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct tm t = {0};
+    t.tm_year = local->wYear - 1900;
+    t.tm_mon = local->wMonth - 1;
+    t.tm_mday = local->wDay;
+    t.tm_hour = local->wHour;
+    t.tm_min = local->wMinute;
+    t.tm_sec = local->wSecond;
+    t.tm_isdst = -1;
+    time_t secs;
+    struct tm ut;
+    if (tz) {
+        const tz_info_l *z = tz;
+        secs = timegm(&t);
+        if (secs == (time_t)-1 && t.tm_year + 1900 <= 1970)
+            return fail(ERR_INVALID_PARAMETER), FALSE;
+        secs += (time_t)z->Bias * 60; /* Windows Bias: local = UTC - Bias, so UTC = local + Bias */
+        if (!gmtime_r(&secs, &ut))
+            return fail(ERR_INVALID_PARAMETER), FALSE;
+    } else {
+        secs = mktime(&t);
+        if (secs == (time_t)-1 && local->wYear <= 1970)
+            return fail(ERR_INVALID_PARAMETER), FALSE;
+        if (!gmtime_r(&secs, &ut))
+            return fail(ERR_INVALID_PARAMETER), FALSE;
+    }
+    memset(utc, 0, sizeof *utc);
+    utc->wYear = (WORD)(ut.tm_year + 1900);
+    utc->wMonth = (WORD)(ut.tm_mon + 1);
+    utc->wDayOfWeek = (WORD)ut.tm_wday;
+    utc->wDay = (WORD)ut.tm_mday;
+    utc->wHour = (WORD)ut.tm_hour;
+    utc->wMinute = (WORD)ut.tm_min;
+    utc->wSecond = (WORD)ut.tm_sec;
+    utc->wMilliseconds = local->wMilliseconds;
+    return TRUE;
+}
+
 /* DYNAMIC_TIME_ZONE_INFORMATION is TIME_ZONE_INFORMATION plus the key name and the disabled flag */
 API(kernel32, DWORD, GetDynamicTimeZoneInformation, (void *dtzi))
 {
@@ -404,6 +448,76 @@ API(kernel32, DWORD, GetDynamicTimeZoneInformation, (void *dtzi))
 }
 
 /* local time to UTC with the UTC offset in force at that instant */
+/* The working set is the host's concern: the sizes are recorded and reported, the trim is not
+ * honored (there is no Windows working-set manager to ask). */
+API(kernel32, BOOL, GetProcessWorkingSetSize, (HANDLE process, SIZE_T *min, SIZE_T *max))
+{
+    if (process != (HANDLE)(intptr_t)-1 && !aw_handle_object(process))
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (!min || !max)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    *min = 1u << 20;
+    *max = 256u << 20;
+    return TRUE;
+}
+
+API(kernel32, BOOL, SetProcessWorkingSetSize, (HANDLE process, SIZE_T min, SIZE_T max))
+{
+    if (process != (HANDLE)(intptr_t)-1 && !aw_handle_object(process))
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (min == (SIZE_T)-1 && max == (SIZE_T)-1) /* ( -1, -1 ) trims; accepted, nothing to trim */
+        return TRUE;
+    if (min > max)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    return TRUE;
+}
+
+/* The language names of VerLanguageName (a few common ones; other IDs report English (United
+ * States), which is what the runtime's locale is) */
+static const struct { WORD id; const char *name; } ver_languages[] = {
+    {0x0000, "Language Neutral"}, {0x0403, "Catalan"},           {0x0405, "Czech"},
+    {0x0407, "German (Standard)"}, {0x0409, "English (United States)"}, {0x040a, "Spanish (Traditional Sort)"},
+    {0x040c, "French (Standard)"}, {0x0410, "Italian (Standard)"}, {0x0411, "Japanese"},
+    {0x0412, "Korean"},           {0x0413, "Dutch (Standard)"},    {0x0415, "Polish"},
+    {0x0416, "Portuguese (Brazil)"}, {0x0418, "Romanian"},         {0x0419, "Russian"},
+    {0x041d, "Swedish"},          {0x041f, "Turkish"},            {0x0404, "Chinese (Taiwan)"},
+    {0x0804, "Chinese (PRC)"},    {0x0809, "English (United Kingdom)"}, {0x0c0a, "Spanish (International Sort)"},
+};
+
+API(kernel32, DWORD, VerLanguageNameW, (WORD lang, WCHAR *buf, DWORD cch))
+{
+    const char *n = "English (United States)";
+    for (size_t i = 0; i < sizeof ver_languages / sizeof ver_languages[0]; i++)
+        if (ver_languages[i].id == lang) {
+            n = ver_languages[i].name;
+            break;
+        }
+    if (!buf || !cch)
+        return 0;
+    int need = aw_u2w_buf(n, -1, buf, (int)cch - 1);
+    if (need < 0)
+        return 0;
+    buf[need] = 0;
+    return (DWORD)need; /* like Windows: characters copied, without the terminator */
+}
+
+API(kernel32, DWORD, VerLanguageNameA, (WORD lang, char *buf, DWORD cch))
+{
+    const char *n = "English (United States)";
+    for (size_t i = 0; i < sizeof ver_languages / sizeof ver_languages[0]; i++)
+        if (ver_languages[i].id == lang) {
+            n = ver_languages[i].name;
+            break;
+        }
+    if (!buf || !cch)
+        return 0;
+    size_t len = strlen(n);
+    if ((DWORD)len + 1 > cch)
+        return 0;
+    memcpy(buf, n, len + 1);
+    return (DWORD)len;
+}
+
 API(kernel32, BOOL, LocalFileTimeToFileTime, (const FILETIME *local, FILETIME *utc))
 {
     uint64_t v = ft_value(*local);

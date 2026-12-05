@@ -13,6 +13,7 @@ extern BOOL WINAPI __aw_user32_PeekMessageW(MSG *m, HWND h, UINT min, UINT max, 
 #define AW_INFINITE 0xFFFFFFFFu
 #endif
 #define AW_ERROR_INVALID_PARAMETER 87
+#define AW_ERROR_INVALID_HANDLE 6
 #define AW_WAIT_OBJECT_0 0u
 #define AW_WAIT_TIMEOUT 258u
 #define AW_MWMO_WAITALL 0x1u
@@ -838,4 +839,62 @@ API(user32, BOOL, SetWindowPlacement, (HWND h, const WINDOWPLACEMENT *wp))
         __aw_user32_SetWindowPos(h, NULL, r->left, r->top, w, hgt, AW_SWP_NOZORDER | AW_SWP_NOACTIVATE);
     }
     return TRUE;
+}
+
+/* ---------------------------------------------------------------------- */
+/* process input idle, touch input, accessibility events                    */
+/* ---------------------------------------------------------------------- */
+
+/* WaitForInputIdle: the caller waits until a freshly started GUI process has its message queue
+ * idle, or the timeout runs out. There is no cross-process input state to observe, so the call
+ * waits the whole timeout and reports WAIT_TIMEOUT, which every caller must already handle. */
+extern void WINAPI __aw_kernel32_Sleep(DWORD ms);
+API(user32, DWORD, WaitForInputIdle, (HANDLE process, DWORD ms))
+{
+    (void)process;
+    __aw_kernel32_Sleep(ms);
+    return AW_WAIT_TIMEOUT;
+}
+
+/* Touch input: no source of touch input exists, so a window registers fine and there is never a
+ * touch input handle to query. */
+API(user32, BOOL, RegisterTouchWindow, (HWND h, DWORD flags))
+{
+    (void)h;
+    (void)flags;
+    return TRUE;
+}
+
+API(user32, BOOL, UnregisterTouchWindow, (HWND h))
+{
+    (void)h;
+    return TRUE;
+}
+
+API(user32, BOOL, CloseTouchInputHandle, (HANDLE h))
+{
+    if (!h) {
+        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+API(user32, BOOL, GetTouchInputInfo, (HANDLE h, UINT count, void *inputs, int cb))
+{
+    (void)count;
+    (void)inputs;
+    if (!h) {
+        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    return TRUE; /* no touch inputs to fill in */
+}
+
+API(user32, void, NotifyWinEvent, (DWORD event, HWND h, LONG object, LONG child))
+{
+    (void)event;
+    (void)h;
+    (void)object;
+    (void)child;
 }

@@ -19,3 +19,6 @@ docs/PLAN_MULTIPROCESS.md
 
 # per-game analysis notes (local, not part of the project)
 per_game_analysis/
+
+# proprietary programs kept out of the repository entirely (DMCA): the game folder is local only
+game/

@@ -147,7 +147,11 @@ void aw_activate_top(aw_win *top, int active)
                     if (of) aw_call_proc(of, WM_KILLFOCUS, 0, 0, of->unicode);
                 }
                 aw_win *o2 = from(oldh);
-                if (o2) aw_call_proc(o2, WM_ACTIVATE, 0, 0, o2->unicode);
+                if (o2) {
+                    /* activation is crossing the process boundary: the app was not active */
+                    aw_call_proc(o2, WM_ACTIVATEAPP, 0, 0, o2->unicode);
+                    aw_call_proc(o2, WM_ACTIVATE, 0, 0, o2->unicode);
+                }
             }
         }
         q->active = top->hwnd;
@@ -155,7 +159,11 @@ void aw_activate_top(aw_win *top, int active)
         HWND f = (top->last_focus && from(top->last_focus)) ? top->last_focus : top->hwnd;
         q->focus = f;
         aw_win *t2 = from(top->hwnd);
-        if (t2) aw_call_proc(t2, WM_ACTIVATE, 1 /* WA_ACTIVE */, 0, t2->unicode);
+        if (t2) {
+            if (!oldh) /* the first activation comes from outside the process, as on Windows */
+                aw_call_proc(t2, WM_ACTIVATEAPP, 1, 0, t2->unicode);
+            aw_call_proc(t2, WM_ACTIVATE, 1 /* WA_ACTIVE */, 0, t2->unicode);
+        }
         aw_win *fw = from(f);
         if (fw) aw_call_proc(fw, WM_SETFOCUS, 0, 0, fw->unicode);
         return;
@@ -171,7 +179,10 @@ void aw_activate_top(aw_win *top, int active)
     q->active = NULL;
     top->active = 0;
     aw_win *t2 = from(top->hwnd);
-    if (t2) aw_call_proc(t2, WM_ACTIVATE, 0 /* WA_INACTIVE */, 0, t2->unicode);
+    if (t2) {
+        aw_call_proc(t2, WM_ACTIVATEAPP, 0, 0, t2->unicode);
+        aw_call_proc(t2, WM_ACTIVATE, 0 /* WA_INACTIVE */, 0, t2->unicode);
+    }
 }
 
 /* X focus loss is applied after a short delay: window managers move the focus away and back
@@ -255,6 +266,7 @@ API(user32, HWND, SetFocus, (HWND h))
 API(user32, HWND, GetFocus, (void))
 {
     aw_queue *q = cur_q();
+    ITRACE("focus: GetFocus -> %p (active %p)", (void *)q->focus, (void *)q->active);
     return q->active ? q->focus : NULL;
 }
 
@@ -271,7 +283,11 @@ API(user32, HWND, SetActiveWindow, (HWND h))
     return prev;
 }
 
-API(user32, HWND, GetForegroundWindow, (void)) { return cur_q()->active; }
+API(user32, HWND, GetForegroundWindow, (void))
+{
+    ITRACE("focus: GetForegroundWindow -> %p", (void *)cur_q()->active);
+    return cur_q()->active;
+}
 
 API(user32, BOOL, SetForegroundWindow, (HWND h))
 {
@@ -355,6 +371,7 @@ static int is_toggle_vk(int vk) { return vk == 0x14 || vk == 0x90 || vk == 0x91;
 
 API(user32, SHORT, GetAsyncKeyState, (int vk))
 {
+    ITRACE("keystate: GetAsyncKeyState vk=%#x -> %04x", vk, vk >= 0 && vk <= 255 ? (aw_key_live[vk] & 0x80 ? 0x8000 : 0) : 0);
     if (vk < 0 || vk > 255) return 0;
     return (aw_key_live[vk] & 0x80) ? (SHORT)0x8000 : 0;
 }
@@ -498,6 +515,7 @@ static void key_message(aw_plat_event *ev, int down)
     if (!down) lp |= ((LPARAM)1 << 30) | ((LPARAM)1 << 31);
     else if (ev->is_repeat) lp |= (LPARAM)1 << 30;
     aw_key_set(ev->vk, down, 0);
+    ITRACE("key: %s vk=%#x scan=%#x to %p", down ? "down" : "up", ev->vk, ev->scancode, (void *)target);
     if (ev->vk == 0x14 || ev->vk == 0x90 || ev->vk == 0x91) {
         int tog = (ev->vk == 0x14) ? (ev->mods & AW_MOD_CAPSLOCK) != 0
                 : (ev->vk == 0x90) ? (ev->mods & AW_MOD_NUMLOCK) != 0 : 0;

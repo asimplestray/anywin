@@ -398,3 +398,215 @@ API(advapi32, DWORD, SetEntriesInAclA,
     *new_acl = acl;
     return ERROR_SUCCESS;
 }
+
+/* ---- trustees, named security, tokens -------------------------------------------------------- */
+
+/* TRUSTEE_W / TRUSTEE_A: pMultipleTrustee, operation, form, type, ptstrName (the layouts of the
+ * A and W forms are the same; with TRUSTEE_IS_SID the name field holds the SID in both) */
+typedef struct {
+    void *multiple;
+    DWORD operation, form, type;
+    AW_PAD64(pad)
+    void *name;
+} TRUSTEE_L;
+
+#define TRUSTEE_IS_SID 0
+#define TRUSTEE_IS_UNKNOWN 0
+
+API(advapi32, DWORD, SetEntriesInAclW,
+    (DWORD count, const EXPLICIT_ACCESS_A_L *entries, const void *old_acl, void **new_acl))
+{
+    return __aw_advapi32_SetEntriesInAclA(count, entries, old_acl, new_acl);
+}
+
+API(advapi32, void, BuildTrusteeWithSidW, (TRUSTEE_L *t, void *sid))
+{
+    if (!t)
+        return;
+    t->multiple = NULL;
+    t->operation = 0; /* NO_MULTIPLE_TRUSTEE */
+    t->form = TRUSTEE_IS_SID;
+    t->type = TRUSTEE_IS_UNKNOWN;
+    t->name = sid;
+}
+
+API(advapi32, void, BuildTrusteeWithSidA, (TRUSTEE_L *t, void *sid))
+{
+    __aw_advapi32_BuildTrusteeWithSidW(t, sid);
+}
+
+/* The one SID this runtime hands out is the effective user's: it maps to the Unix account. Every
+ * other SID is not mapped, as Windows reports for a SID with no account. */
+API(advapi32, BOOL, LookupAccountSidW, (const WCHAR *system, const void *sid, WCHAR *name, DWORD *cch_name,
+                                        WCHAR *domain, DWORD *cch_domain, DWORD *use))
+{
+    (void)system;
+    const SID_L *u = effective_user_sid();
+    if (!sid || sid_length(sid) != sid_length(u) || memcmp(sid, u, sid_length(u)) != 0) {
+        aw_set_last_error(1332); /* ERROR_NONE_MAPPED */
+        return FALSE;
+    }
+    aw_passwd pw;
+    const char *acct = aw_getpwuid(getuid(), &pw) == 0 ? pw.name : getenv("USER");
+    if (!acct)
+        acct = "";
+    char host[64];
+    host[0] = 0;
+    gethostname(host, sizeof host - 1);
+    if (!host[0])
+        snprintf(host, sizeof host, "WORKGROUP");
+    /* each string result: *cch set to the length without the terminator, 0 stored when the buffer
+     * is missing, ERROR_INSUFFICIENT_BUFFER when it is too small */
+    DWORD nl = (DWORD)strlen(acct), dl = (DWORD)strlen(host);
+    BOOL ok = TRUE;
+    if (cch_name) {
+        if (name && *cch_name > nl) {
+            aw_u2w_buf(acct, -1, name, (int)*cch_name - 1);
+            *cch_name = nl;
+        } else {
+            *cch_name = nl + 1;
+            ok = FALSE;
+        }
+    }
+    if (cch_domain) {
+        if (domain && *cch_domain > dl) {
+            aw_u2w_buf(host, -1, domain, (int)*cch_domain - 1);
+            *cch_domain = dl;
+        } else {
+            *cch_domain = dl + 1;
+            ok = FALSE;
+        }
+    }
+    if (use)
+        *use = 1; /* SidTypeUser */
+    if (!ok)
+        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
+    return ok;
+}
+
+API(advapi32, BOOL, LookupAccountSidA, (const char *system, const void *sid, char *name, DWORD *cch_name,
+                                        char *domain, DWORD *cch_domain, DWORD *use))
+{
+    (void)system;
+    const SID_L *u = effective_user_sid();
+    if (!sid || sid_length(sid) != sid_length(u) || memcmp(sid, u, sid_length(u)) != 0) {
+        aw_set_last_error(1332);
+        return FALSE;
+    }
+    aw_passwd pw;
+    const char *acct = aw_getpwuid(getuid(), &pw) == 0 ? pw.name : getenv("USER");
+    if (!acct)
+        acct = "";
+    char host[64];
+    host[0] = 0;
+    gethostname(host, sizeof host - 1);
+    if (!host[0])
+        snprintf(host, sizeof host, "WORKGROUP");
+    DWORD nl = (DWORD)strlen(acct), dl = (DWORD)strlen(host);
+    BOOL ok = TRUE;
+    if (cch_name) {
+        if (name && *cch_name > nl) {
+            memcpy(name, acct, nl + 1);
+            *cch_name = nl;
+        } else {
+            *cch_name = nl + 1;
+            ok = FALSE;
+        }
+    }
+    if (cch_domain) {
+        if (domain && *cch_domain > dl) {
+            memcpy(domain, host, dl + 1);
+            *cch_domain = dl;
+        } else {
+            *cch_domain = dl + 1;
+            ok = FALSE;
+        }
+    }
+    if (use)
+        *use = 1;
+    if (!ok)
+        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
+    return ok;
+}
+
+/* Tokens are pseudo handles (OpenProcessToken); duplicating one makes another like it. There is no
+ * impersonation to model, so ImpersonateLoggedOnUser accepts the token and RevertToSelf reports
+ * that nothing is in force any more. */
+API(advapi32, BOOL, DuplicateToken, (HANDLE token, int level, HANDLE *out))
+{
+    (void)level;
+    if (!aw_handle_object(token) || !out) {
+        aw_set_last_error(token ? ERR_INVALID_PARAMETER : ERR_INVALID_HANDLE);
+        return FALSE;
+    }
+    aw_object *o = aw_object_new(H_FILE);
+    HANDLE h = aw_handle_alloc(H_FILE, o);
+    if (!h) {
+        free(o);
+        aw_set_last_error(8);
+        return FALSE;
+    }
+    *out = h;
+    aw_set_last_error(0);
+    return TRUE;
+}
+
+API(advapi32, BOOL, ImpersonateLoggedOnUser, (HANDLE token))
+{
+    if (!aw_handle_object(token)) {
+        aw_set_last_error(ERR_INVALID_HANDLE);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+API(advapi32, BOOL, RevertToSelf, (void)) { return TRUE; }
+
+/* Named security info over the same descriptors GetSecurityInfo builds: every name answers as the
+ * effective user's own object would. */
+API(advapi32, DWORD, GetNamedSecurityInfoW, (const WCHAR *name, int object_type, DWORD info, void **owner,
+                                             void **group, void **dacl, void **sacl, void **sd_out))
+{
+    (void)name;
+    return __aw_advapi32_GetSecurityInfo((HANDLE)(intptr_t)-1, object_type, info, owner, group, dacl, sacl,
+                                         sd_out);
+}
+
+API(advapi32, DWORD, SetNamedSecurityInfoW, (const WCHAR *name, int object_type, DWORD info, const void *owner,
+                                             const void *group, const void *dacl, const void *sacl))
+{
+    (void)name;
+    return __aw_advapi32_SetSecurityInfo((HANDLE)(intptr_t)-1, object_type, info, owner, group, dacl, sacl);
+}
+
+/* The rights of the effective user on the ACL's own object: full access, which is what the DACL
+ * GetSecurityInfo builds grants. */
+API(advapi32, DWORD, GetEffectiveRightsFromAclW, (const void *acl, const TRUSTEE_L *trustee, DWORD *mask))
+{
+    (void)acl;
+    (void)trustee;
+    if (!mask)
+        return ERR_INVALID_PARAMETER;
+    *mask = GENERIC_ALL | FILE_ALL_ACCESS;
+    return ERROR_SUCCESS;
+}
+
+API(advapi32, BOOL, CreateProcessWithLogonW,
+    (const WCHAR *user, const WCHAR *domain, const WCHAR *password, DWORD flags, const WCHAR *program,
+     WCHAR *cmdline, DWORD cflags, void *env, const WCHAR *dir, const void *si, void *pi))
+{
+    (void)user;
+    (void)domain;
+    (void)password;
+    (void)flags;
+    (void)program;
+    (void)cmdline;
+    (void)cflags;
+    (void)env;
+    (void)dir;
+    (void)si;
+    (void)pi;
+    /* logon sessions do not exist here; callers that ask for one get the call-not-implemented error */
+    aw_set_last_error(120);
+    return FALSE;
+}

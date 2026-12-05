@@ -95,3 +95,7 @@ API(user32, DWORD, CharLowerBuffW, (WCHAR *s, DWORD len))
     __aw_kernel32_LCMapStringW(LCID_EN_US_, LCMAP_LOWERCASE_, s, (int)len, s, (int)len);
     return len;
 }
+
+/* CharNextW steps one wide character (there are no surrogate pairs to compose here) */
+API(user32, WCHAR *, CharNextW, (const WCHAR *s)) { return s && *s ? (WCHAR *)s + 1 : (WCHAR *)s; }
+API(user32, char *, CharNextA, (const char *s)) { return s && *s ? (char *)s + 1 : (char *)s; }

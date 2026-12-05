@@ -170,6 +170,16 @@ API(advapi32, LONG, RegCreateKeyW, (HKEY hkey, LPCWSTR sub, HKEY *out))
     return __aw_advapi32_RegCreateKeyExW(hkey, sub, 0, NULL, 0, 0xF003F, NULL, out, NULL);
 }
 
+/* the transacted forms: the transaction argument is ignored (there is no KTM to join) */
+API(advapi32, LONG, RegCreateKeyTransactedW,
+    (HKEY hkey, LPCWSTR sub, DWORD reserved, WCHAR *cls, DWORD opts, DWORD sam, const void *sa, HKEY *out,
+     DWORD *disposition, const void *transaction, void *attrs))
+{
+    (void)transaction;
+    (void)attrs;
+    return __aw_advapi32_RegCreateKeyExW(hkey, sub, reserved, cls, opts, sam, sa, out, disposition);
+}
+
 API(advapi32, LONG, RegCreateKeyA, (HKEY hkey, LPCSTR sub, HKEY *out))
 {
     return __aw_advapi32_RegCreateKeyExA(hkey, sub, 0, NULL, 0, 0xF003F, NULL, out, NULL);

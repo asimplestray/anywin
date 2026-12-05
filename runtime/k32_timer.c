@@ -595,6 +595,19 @@ API(kernel32, void, SubmitThreadpoolWork, (void *work)) { pool_enqueue(work, 0);
 API(kernel32, void, WaitForThreadpoolWorkCallbacks, (void *work, BOOL cancel)) { pool_wait_obj(work, cancel); }
 API(kernel32, void, CloseThreadpoolWork, (void *work)) { pool_close_obj(work); }
 
+/* TrySubmitThreadpoolCallback: the same callback shape as a work object's, submitted at once */
+API(kernel32, BOOL, TrySubmitThreadpoolCallback, (void *cb, void *ctx, void *env))
+{
+    (void)env;
+    if (!cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    void *w = new_obj(T_WORK, sizeof(struct tp_obj), cb, ctx);
+    if (!w)
+        return FALSE;
+    pool_enqueue(w, 0);
+    return TRUE;
+}
+
 /* ---- timers ---- */
 static void tp_enqueue_timer(void *tpt)
 {

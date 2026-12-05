@@ -497,6 +497,7 @@ API(userenv, BOOL, GetUserProfileDirectoryW, (HANDLE token, WCHAR *path, DWORD *
 #define DISP_E_OVERFLOW ((HRESULT)0x8002000Au)
 
 extern WCHAR *WINAPI __aw_oleaut32_SysAllocStringLen(const WCHAR *s, UINT n);
+extern WCHAR *WINAPI __aw_oleaut32_SysAllocString(const WCHAR *s);
 extern UINT WINAPI __aw_oleaut32_SysStringLen(WCHAR *bstr);
 
 static HRESULT vct_to_ld(const uint8_t *p, unsigned vt, long double *out)
@@ -676,5 +677,253 @@ API(oleaut32, HRESULT, VariantChangeType, (void *dest, const void *src, WORD fla
     *(uint16_t *)out = (uint16_t)vt;
     __aw_oleaut32_VariantClear(d); /* what dest held (it may be src: the value is in `out` by now) */
     memcpy(d, out, AW_VARIANT_SIZE);
+    return S_OK;
+}
+
+/* ---- SAFEARRAY ------------------------------------------------------------------------------
+ * One flat block: the SAFEARRAY header, then the elements. Bounds are stored the way Windows does
+ * (rgsabound[0] is the last dimension), and an index vector is applied the same way, so element
+ * offsets come out right for both orders a caller uses. Ownership of pvData is ours (both
+ * SafeArrayCreate and SafeArrayCreateVector allocate it). */
+#define E_UNEXPECTED ((HRESULT)0x8000FFFFu)
+#define DISP_E_ARRAYISLOCKED ((HRESULT)0x8002000Du)
+#define FADF_HAVEVARTYPE 0x0080u
+#define FADF_FIXEDSIZE 0x0010u
+
+typedef struct { uint32_t cElements; int32_t lLbound; } SAFEBOUND_L;
+
+typedef struct {
+    uint16_t cDims, fFeatures;
+    uint32_t cbElements, cLocks;
+    void *pvData;
+    SAFEBOUND_L bound[]; /* cDims entries, last dimension first */
+} SAFEARRAY_L;
+
+static HRESULT sa_check(const SAFEARRAY_L *sa)
+{
+    if (!sa || !sa->cDims || sa->cDims > 64)
+        return E_INVALIDARG;
+    return S_OK;
+}
+
+static size_t sa_total(const SAFEARRAY_L *sa)
+{
+    size_t n = 1;
+    for (uint16_t i = 0; i < sa->cDims; i++)
+        n *= sa->bound[i].cElements;
+    return n;
+}
+
+API(oleaut32, SAFEARRAY_L *, SafeArrayCreate, (WORD vt, UINT dims, const uint32_t (*bounds)[2]))
+{
+    if (!dims || dims > 64 || !bounds)
+        return NULL;
+    SAFEARRAY_L *sa = calloc(1, sizeof(SAFEARRAY_L) + (size_t)dims * 8);
+    if (!sa)
+        return NULL;
+    sa->cDims = (uint16_t)dims;
+    sa->fFeatures = (uint16_t)(FADF_HAVEVARTYPE | FADF_FIXEDSIZE);
+    sa->cbElements = (vt == VT_R8 || vt == VT_I8 || vt == VT_UI8 || vt == VT_CY || vt == VT_DATE) ? 8
+                     : vt == VT_VARIANT ? AW_VARIANT_SIZE
+                     : 4;
+    /* bounds come last dimension first */
+    for (UINT i = 0; i < dims; i++) {
+        sa->bound[i].cElements = bounds[dims - 1 - i][0];
+        sa->bound[i].lLbound = (int32_t)bounds[dims - 1 - i][1];
+    }
+    size_t total = sa_total(sa);
+    if (total > (size_t)1 << 26) { /* like Windows, refuse absurd element counts */
+        free(sa);
+        return NULL;
+    }
+    sa->pvData = calloc(total ? total : 1, sa->cbElements);
+    if (!sa->pvData) {
+        free(sa);
+        return NULL;
+    }
+    return sa;
+}
+
+API(oleaut32, SAFEARRAY_L *, SafeArrayCreateVector, (WORD vt, LONG lower, ULONG count))
+{
+    if (!count)
+        return NULL;
+    uint32_t b[1][2] = {{count, (uint32_t)lower}};
+    return __aw_oleaut32_SafeArrayCreate(vt, 1, b);
+}
+
+API(oleaut32, HRESULT, SafeArrayDestroy, (SAFEARRAY_L *sa))
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (sa->cLocks)
+        return DISP_E_ARRAYISLOCKED;
+    free(sa->pvData);
+    free(sa);
+    return S_OK;
+}
+
+API(oleaut32, UINT, SafeArrayGetDim, (const SAFEARRAY_L *sa)) { return sa && sa->cDims ? sa->cDims : 0; }
+
+static HRESULT sa_bound(const SAFEARRAY_L *sa, UINT dim, int32_t *out, int upper)
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (!out || !dim || dim > sa->cDims)
+        return E_INVALIDARG;
+    const SAFEBOUND_L *b = &sa->bound[dim - 1];
+    *out = upper ? (int32_t)(b->lLbound + (int64_t)b->cElements - 1) : b->lLbound;
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayGetLBound, (const SAFEARRAY_L *sa, UINT dim, int32_t *out))
+{
+    return sa_bound(sa, dim, out, 0);
+}
+
+API(oleaut32, HRESULT, SafeArrayGetUBound, (const SAFEARRAY_L *sa, UINT dim, int32_t *out))
+{
+    return sa_bound(sa, dim, out, 1);
+}
+
+API(oleaut32, HRESULT, SafeArrayAccessData, (SAFEARRAY_L *sa, void **data))
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (!data)
+        return E_INVALIDARG;
+    sa->cLocks++;
+    *data = sa->pvData;
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayUnaccessData, (SAFEARRAY_L *sa))
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (!sa->cLocks)
+        return E_UNEXPECTED;
+    sa->cLocks--;
+    return S_OK;
+}
+
+/* the flat element index of an index vector (rgsabound[0] is the last dimension) */
+static uint8_t *sa_element(SAFEARRAY_L *sa, const int32_t *idx)
+{
+    size_t off = 0;
+    for (uint16_t i = 0; i < sa->cDims; i++) {
+        const SAFEBOUND_L *b = &sa->bound[i];
+        int64_t k = (int64_t)idx[sa->cDims - 1 - i] - b->lLbound;
+        if (k < 0 || k >= (int64_t)b->cElements)
+            return NULL;
+        off = off * b->cElements + (size_t)k;
+    }
+    return (uint8_t *)sa->pvData + off * sa->cbElements;
+}
+
+API(oleaut32, HRESULT, SafeArrayPutElement, (SAFEARRAY_L *sa, int32_t *idx, void *value))
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (!idx || !value)
+        return E_INVALIDARG;
+    uint8_t *p = sa_element(sa, idx);
+    if (!p)
+        return E_INVALIDARG;
+    memcpy(p, value, sa->cbElements);
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayPtrOfIndex, (SAFEARRAY_L *sa, int32_t *idx, void **out))
+{
+    HRESULT hr = sa_check(sa);
+    if (hr != S_OK)
+        return hr;
+    if (!idx || !out)
+        return E_INVALIDARG;
+    uint8_t *p = sa_element(sa, idx);
+    if (!p)
+        return E_INVALIDARG;
+    *out = p;
+    return S_OK;
+}
+
+/* ---- VariantCopy: the value is copied, a BSTR is duplicated, a COM reference is AddRef'd ------- */
+API(oleaut32, HRESULT, VariantCopy, (void *dest, const void *src))
+{
+    if (!dest || !src)
+        return E_INVALIDARG;
+    const uint8_t *s = src;
+    uint16_t vt = *(const uint16_t *)s;
+    if (!variant_type_ok(vt))
+        return DISP_E_BADVARTYPE;
+    if (dest != src)
+        __aw_oleaut32_VariantClear(dest);
+    if (vt == VT_BSTR) {
+        const WCHAR *b = *(WCHAR *const *)(s + 8);
+        WCHAR *copy = b ? __aw_oleaut32_SysAllocString(b) : NULL;
+        if (b && !copy)
+            return E_OUTOFMEMORY;
+        memcpy(dest, src, 8);
+        *(WCHAR **)((uint8_t *)dest + 8) = copy;
+        return S_OK;
+    }
+    unsigned base = vt & ~(VT_BYREF | VT_ARRAY);
+    if ((base == VT_UNKNOWN || base == VT_DISPATCH) && !(vt & (VT_BYREF | VT_ARRAY))) {
+        void *p = *(void *const *)(s + 8);
+        if (p) {
+            void **vtbl = *(void ***)p;
+            ((ULONG(WINAPI *)(void *))vtbl[1])(p); /* IUnknown::AddRef */
+        }
+    }
+    memcpy(dest, src, AW_VARIANT_SIZE);
+    return S_OK;
+}
+
+/* ---- type libraries: none exist to load ------------------------------------------------------ */
+#define TYPE_E_CANTLOADLIBRARY ((HRESULT)0x80029c4Au)
+#define TYPE_E_LIBNOTREGISTERED ((HRESULT)0x80028018u)
+
+API(oleaut32, HRESULT, LoadTypeLib, (const WCHAR *path, void **out))
+{
+    (void)path;
+    if (out)
+        *out = NULL;
+    return TYPE_E_CANTLOADLIBRARY;
+}
+
+API(oleaut32, HRESULT, LoadRegTypeLib, (const GUID_L *libid, WORD major, WORD minor, DWORD lcid, void **out))
+{
+    (void)libid;
+    (void)major;
+    (void)minor;
+    (void)lcid;
+    if (out)
+        *out = NULL;
+    return TYPE_E_LIBNOTREGISTERED;
+}
+
+API(oleaut32, HRESULT, VarUI4FromStr, (const WCHAR *str, DWORD lcid, DWORD flags, uint32_t *out))
+{
+    (void)lcid;
+    (void)flags;
+    if (!str || !out)
+        return E_INVALIDARG;
+    char *n = aw_w2u(str, -1);
+    if (!n)
+        return E_OUTOFMEMORY;
+    char *end;
+    unsigned long long v = strtoull(n, &end, 10);
+    free(n);
+    while (*end == ' ' || *end == '\t')
+        end++;
+    if (end == n || (*end && *end != ' ' && *end != '\t') || v > 0xffffffffull)
+        return DISP_E_TYPEMISMATCH;
+    *out = (uint32_t)v;
     return S_OK;
 }

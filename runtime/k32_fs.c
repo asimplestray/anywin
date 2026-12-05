@@ -177,6 +177,25 @@ API(kernel32, DWORD, GetFinalPathNameByHandleW, (HANDLE h, WCHAR *buf, DWORD cch
     return put_wide(out, buf, cch);
 }
 
+API(kernel32, DWORD, GetFinalPathNameByHandleA, (HANDLE h, char *buf, DWORD cch, DWORD flags))
+{
+    WCHAR wbuf[4400 / 2];
+    DWORD n = __aw_kernel32_GetFinalPathNameByHandleW(h, wbuf, (DWORD)(sizeof wbuf / sizeof wbuf[0]), flags);
+    if (!n || n > sizeof wbuf / sizeof wbuf[0])
+        return n; /* 0 (error, code set) or the needed size */
+    if (!buf || !cch) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return 0;
+    }
+    int len = aw_w2u_buf(wbuf, (int)n, buf, (int)cch - 1);
+    if (len < 0) {
+        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
+        return 0;
+    }
+    buf[len] = 0;
+    return (DWORD)len;
+}
+
 /* ---- attributes, copy, links ---- */
 BOOL WINAPI __aw_kernel32_SetFileAttributesW(const WCHAR *path, DWORD attrs);
 

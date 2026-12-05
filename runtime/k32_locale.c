@@ -77,6 +77,40 @@ API(kernel32, BOOL, GetCPInfo, (UINT cp, CPINFO_L *info))
     return TRUE;
 }
 
+/* CPINFOEXW: the CPINFO fields, the wide default char, the code page and its name */
+API(kernel32, BOOL, GetCPInfoExW, (UINT cp, DWORD flags, void *info))
+{
+    (void)flags;
+    if (!info || !code_page_known(cp))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    CPINFO_L ci;
+    if (!__aw_kernel32_GetCPInfo(cp, &ci))
+        return FALSE;
+    uint8_t *p = info;
+    memset(p, 0, 24 + MAX_PATH * sizeof(WCHAR));
+    memcpy(p, &ci, sizeof ci); /* CPINFO: 18 bytes (MaxCharSize, DefaultChar[2], LeadByte[12]) */
+    *(WCHAR *)(p + 18) = '?';  /* UnicodeDefaultChar */
+    *(UINT *)(p + 20) = cp;    /* CodePage */
+    static const struct { UINT cp; const char *name; } names[] = {
+        {437, "OEM United States"},     {850, "OEM Multilingual Latin I"}, {1252, "Windows-1252"},
+        {932, "ANSI/OEM Japanese (Shift-JIS)"}, {936, "ANSI/OEM Simplified Chinese (GBK)"},
+        {949, "ANSI/OEM Korean"},      {950, "ANSI/OEM Traditional Chinese (Big5)"},
+        {1251, "Windows-1251 (Cyrillic)"}, {1250, "Windows-1250 (Central European)"},
+        {1253, "Windows-1253 (Greek)"}, {1254, "Windows-1254 (Turkish)"}, {1255, "Windows-1255 (Hebrew)"},
+        {1256, "Windows-1256 (Arabic)"}, {1257, "Windows-1257 (Baltic)"}, {1258, "Windows-1258 (Vietnamese)"},
+        {28591, "ISO-8859-1 (Latin-1)"}, {65000, "Unicode (UTF-7)"},     {65001, "Unicode (UTF-8)"},
+    };
+    const char *n = "ANSI/OEM";
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (names[i].cp == cp) {
+            n = names[i].name;
+            break;
+        }
+    if (aw_u2w_buf(n, -1, (WCHAR *)(p + 24), MAX_PATH - 1) < 0)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    return TRUE;
+}
+
 /* ---- locale data ------------------------------------------------------------------ */
 static int locale_known(DWORD lcid)
 {

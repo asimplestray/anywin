@@ -68,6 +68,87 @@ API(ole32, HRESULT, CoCreateGuid, (void *out))
 }
 
 API(ole32, void *, CoTaskMemAlloc, (SIZE_T n)) { return malloc(n ? n : 1); }
+API(combase, void *, CoTaskMemRealloc, (void *p, SIZE_T n)) { return realloc(p, n ? n : 1); }
+API(ole32, void *, CoTaskMemRealloc, (void *p, SIZE_T n)) { return realloc(p, n ? n : 1); }
+
+/* One apartment exists (ole32_marshal.c): every caller is on it, and its type is the multi-threaded
+ * one, since the runtime's threads are plain pthreads with no message filter between them. */
+#define APTTYPE_CURRENT 0xffffffffu
+#define APTTYPE_STA 0
+#define APTTYPE_MTA 1
+#define APTTYPE_NA 2
+#define APTTYPE_MAINSTA 3
+
+API(combase, HRESULT, CoGetApartmentType, (DWORD *type, DWORD *qualifier))
+{
+    if (!type || !qualifier)
+        return E_INVALIDARG;
+    *type = APTTYPE_MTA;
+    *qualifier = 0; /* APTTYPEQUALIFIER_NONE */
+    return S_OK;
+}
+API(ole32, HRESULT, CoGetApartmentType, (DWORD *type, DWORD *qualifier))
+{
+    return __aw_combase_CoGetApartmentType(type, qualifier);
+}
+
+/* IComThreadingInfo on the one apartment: a static object whose vtable answers the apartment type
+ * and fails the calls that would need a real per-thread context (thread id, context token). */
+static int32_t WINAPI ctx_qi(void *self, const void *iid, void **out)
+{
+    (void)self;
+    (void)iid;
+    if (out)
+        *out = NULL;
+    return (HRESULT)0x80004002u; /* E_NOINTERFACE */
+}
+static uint32_t WINAPI ctx_addrel(void *self)
+{
+    (void)self;
+    return 1;
+}
+static int32_t WINAPI ctx_apttype(void *self, DWORD *type)
+{
+    (void)self;
+    if (!type)
+        return E_INVALIDARG;
+    *type = APTTYPE_MTA;
+    return S_OK;
+}
+static int32_t WINAPI ctx_notimpl(void *self, void *a, void *b)
+{
+    (void)self;
+    (void)a;
+    (void)b;
+    return (HRESULT)0x80004001u; /* E_NOTIMPL */
+}
+static int32_t WINAPI ctx_notimpl1(void *self, void *a)
+{
+    (void)self;
+    (void)a;
+    return (HRESULT)0x80004001u;
+}
+/* IID_IComThreadingInfo {0000017E-0000-0000-C000-000000000046} */
+static const uint8_t ctx_iid[16] = {0x7e, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                    0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46};
+static void *ctx_vt[7] = {(void *)ctx_qi, (void *)ctx_addrel, (void *)ctx_addrel, (void *)ctx_apttype,
+                          (void *)ctx_notimpl1, (void *)ctx_notimpl, (void *)ctx_notimpl1};
+static struct { void **vt; } ctx_obj = {ctx_vt};
+
+API(combase, HRESULT, CoGetObjectContext, (const void *iid, void **out))
+{
+    if (!iid || !out)
+        return E_INVALIDARG;
+    *out = NULL;
+    if (memcmp(iid, ctx_iid, sizeof ctx_iid) != 0)
+        return (HRESULT)0x80004002u; /* E_NOINTERFACE */
+    *out = &ctx_obj;
+    return S_OK;
+}
+API(ole32, HRESULT, CoGetObjectContext, (const void *iid, void **out))
+{
+    return __aw_combase_CoGetObjectContext(iid, out);
+}
 
 API(oleaut32, WCHAR *, SysAllocStringLen, (const WCHAR *s, UINT n))
 {

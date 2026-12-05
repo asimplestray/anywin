@@ -1380,6 +1380,15 @@ API(kernel32, HANDLE, CreateSemaphoreExW,
 {
     return __aw_kernel32_CreateSemaphoreW(sa, initial, max, name);
 }
+API(kernel32, HANDLE, OpenSemaphoreW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = find_named(H_SEM, n);
+    free(n);
+    if (!h)
+        aw_set_last_error(2);
+    return h;
+}
 API(kernel32, BOOL, ReleaseSemaphore, (HANDLE h, LONG n, LONG *prev))
 {
     aw_object *o = aw_handle_get(h, H_SEM);

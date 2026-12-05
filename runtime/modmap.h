@@ -66,6 +66,15 @@ static const aw_ordinal_entry aw_ordinals[] = {
     {"oleaut32", 6, "SysFreeString"}, {"oleaut32", 7, "SysStringLen"},
     {"oleaut32", 8, "VariantInit"}, {"oleaut32", 9, "VariantClear"},
     {"oleaut32", 12, "VariantChangeType"},
+    /* the stable oleaut32 ordinals Windows has kept since the 95 era (verified against the export
+     * tables; Wine's copies keep the same numbers) */
+    {"oleaut32", 10, "VariantCopy"}, {"oleaut32", 15, "SafeArrayCreate"},
+    {"oleaut32", 16, "SafeArrayDestroy"}, {"oleaut32", 17, "SafeArrayGetDim"},
+    {"oleaut32", 19, "SafeArrayGetUBound"}, {"oleaut32", 20, "SafeArrayGetLBound"},
+    {"oleaut32", 23, "SafeArrayAccessData"}, {"oleaut32", 24, "SafeArrayUnaccessData"},
+    {"oleaut32", 26, "SafeArrayPutElement"}, {"oleaut32", 148, "SafeArrayPtrOfIndex"},
+    {"oleaut32", 161, "LoadTypeLib"}, {"oleaut32", 162, "LoadRegTypeLib"},
+    {"oleaut32", 277, "VarUI4FromStr"}, {"oleaut32", 411, "SafeArrayCreateVector"},
     {"ws2_32", 53, "getprotobyname"}, {"ws2_32", 54, "getprotobynumber"}, {"ws2_32", 55, "getservbyname"},
     {"ws2_32", 56, "getservbyport"}, {"oleaut32", 200, "GetErrorInfo"},
     {"oleaut32", 201, "SetErrorInfo"}, {"oleaut32", 202, "CreateErrorInfo"},
