@@ -8,8 +8,9 @@ which are uint64_t on 32-bit) to 8, the i386 SysV ABI to 4.  A structure that ho
 structure that embeds it.  The model computes both layouts from the registry and decides per structure:
 
     layout_diff   a member offset or the size differs between the two ABIs
-    D             the structure must be converted: layout_diff, or a member (by value or through a pointer)
-                  of a type that must be
+    D             the structure must be converted: layout_diff, a callback pointer (the program's is stdcall:
+                  a host-callable wrapper replaces it), or a member (by value or through a pointer) of a
+                  type that must be
     W             the structure must be walked: D, or it can reach a pNext chain (whose nodes are only
                   known at run time) through itself, a by-value member or a pointer member
     unsupported   the structure holds something this converter does not handle (a union whose members need
@@ -47,7 +48,9 @@ class Struct:
 
 
 class Model:
-    def __init__(self, path):
+    def __init__(self, path, supported_callbacks=()):
+        """supported_callbacks: structures holding callback pointers that the runtime wraps"""
+        self.supported_callbacks = set(supported_callbacks)
         self.root = ET.parse(path).getroot()
         r = self.root
         self.types = {}
@@ -315,9 +318,15 @@ class Model:
         for n in self.structs:
             ld(n)
         # D / W / unsupported: fixed point over pointer members (cycles through pointers are possible)
+        # structures with callbacks (not VkAllocationCallbacks, which the commands take as a parameter)
+        self.cb = set()
+        for n, s in self.structs.items():
+            if n != "VkAllocationCallbacks" and any(
+                    self.cat(x.type) == "funcpointer" and not x.stars for x in s.members):
+                self.cb.add(n)
         for n in self.structs:
-            self.D[n] = self.layout_diff[n]
-            self.W[n] = self.layout_diff[n] or self.structs[n].has_pnext
+            self.D[n] = self.layout_diff[n] or n in self.cb
+            self.W[n] = self.D[n] or self.structs[n].has_pnext
         changed = True
         while changed:
             changed = False
@@ -340,6 +349,8 @@ class Model:
         for n, s in self.structs.items():
             if s.union and (self.W[n] or self.D[n] and False):
                 self.bad[n] = "union with members that need conversion"
+        for n in self.cb - self.supported_callbacks:
+            self.bad[n] = "callback not converted"
         # members this converter does not handle
         for n, s in self.structs.items():
             for x in s.members:

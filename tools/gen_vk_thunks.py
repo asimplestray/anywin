@@ -158,7 +158,7 @@ for n in names:
     if n in CUSTOM:
         w("extern char __aw_vulkan_1_%s[];" % n)
 w("")
-model = vk_model.Model(REG)
+model = vk_model.Model(REG, vk_x86gen.SUPPORTED_CALLBACKS)
 x86_cmds, x86_aliases = vk_model.parse_commands(model)
 x86 = vk_x86gen.X86Gen(model, x86_cmds, x86_aliases, names, exported, known_ext, callback_ext, CUSTOM)
 w("#if AW_X86")

@@ -119,6 +119,7 @@ extern const char *const vk_ext_names[];
 #if AW_X86
 extern const unsigned char vk_cmd_ok[];                 /* commands that can be converted */
 extern const char *const vk_x86_hidden_ext[];           /* extensions that cannot */
+extern const char *const vk_x86_extra_ext[];            /* callback extensions that can */
 #endif
 
 /* ------------------------------------------------------------------ host side (SysV) */
@@ -163,8 +164,11 @@ static const char *const blocked_cmds[] = {
     "vkCreateXlibSurfaceKHR", "vkGetPhysicalDeviceXlibPresentationSupportKHR", "vkCreateXcbSurfaceKHR",
     "vkGetPhysicalDeviceXcbPresentationSupportKHR", "vkCreateWaylandSurfaceKHR",
     "vkGetPhysicalDeviceWaylandPresentationSupportKHR", "vkAcquireXlibDisplayEXT", "vkGetRandROutputDisplayEXT",
+#if !AW_X86 /* x86 wraps the callbacks (vulkan_x86.c) */
     "vkCreateDebugUtilsMessengerEXT", "vkDestroyDebugUtilsMessengerEXT", "vkSubmitDebugUtilsMessageEXT",
-    "vkCreateDebugReportCallbackEXT", "vkDestroyDebugReportCallbackEXT", "vkDebugReportMessageEXT", NULL};
+    "vkCreateDebugReportCallbackEXT", "vkDestroyDebugReportCallbackEXT", "vkDebugReportMessageEXT",
+#endif
+    NULL};
 
 static int in_list(const char *const *l, const char *s)
 {
@@ -208,6 +212,10 @@ static int ext_visible(const char *name)
 #if AW_X86
     if (in_list(vk_x86_hidden_ext, name))
         return 0;
+#endif
+#if AW_X86
+    if (in_list(vk_x86_extra_ext, name))
+        return 1;
 #endif
     return sorted_index(vk_ext_names, vk_next, name) >= 0 && !in_list(hidden_ext, name);
 }
@@ -594,10 +602,14 @@ static VkResult create_instance(const VkInstanceCreateInfo *ci, const void *allo
         ext[i] = e;
     }
     c.ppEnabledExtensionNames = ext;
+#if AW_X86 /* the debug callbacks are wrapped; the host would call a driver loading callback with cdecl */
+    static const int32_t drop[] = {ST_DIRECT_DRIVER_LOADING_LIST};
+#else
     static const int32_t drop[] = {ST_DEBUG_REPORT_CALLBACK_CREATE_INFO, ST_DEBUG_UTILS_MESSENGER_CREATE_INFO,
                                    ST_DIRECT_DRIVER_LOADING_LIST};
+#endif
     struct unlinked u[8];
-    int nu = chain_strip(&c, drop, 3, u, 8);
+    int nu = chain_strip(&c, drop, (int)(sizeof drop / sizeof *drop), u, 8);
     VkResult r = V.create_instance(&c, host_alloc, out);
     chain_restore(u, nu);
     free(ext);

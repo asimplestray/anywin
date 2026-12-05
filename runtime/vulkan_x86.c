@@ -359,3 +359,159 @@ VKT_EXPORT(vkDestroyDescriptorUpdateTemplate)
 VKT_EXPORT(vkUpdateDescriptorSetWithTemplate)
 VKT_EXPORT(vkCmdPushDescriptorSetWithTemplate)
 VKT_EXPORT(vkCmdPushDescriptorSetWithTemplate2)
+
+/* ------------------------------------------------------------------ debug callbacks */
+/* VK_EXT_debug_utils, VK_EXT_debug_report and VK_EXT_device_memory_report hand the host a function
+ * pointer and a user pointer.  The program's function is stdcall and takes structures in the Win32 layout;
+ * the host calls a cdecl one with the host layout.  The structure that carries the pair is converted
+ * (vkc_cb_fixup): the host gets one of the functions below and a wrapper of the program's pair as user
+ * data.  The wrapper of a messenger / callback object lives until it is destroyed; one in the pNext chain of
+ * vkCreateInstance / vkCreateDevice (eight bytes) is not freed. */
+struct cbw {
+    void *pfn, *user;
+};
+
+static uint32_t dbg_utils_cb(uint32_t severity, uint32_t types, const void *data, void *ud)
+{
+    struct cbw *w = ud;
+    struct vkc_arena A;
+    vkc_init(&A);
+    const struct vkc_desc *d = vkc_find(1000128003); /* VkDebugUtilsMessengerCallbackDataEXT */
+    const void *wd = d && data ? vkc_to_win(&A, d - vkc_descs, data, 1) : data;
+    uint32_t r = ((uint32_t(WINAPI *)(uint32_t, uint32_t, const void *, void *))w->pfn)(severity, types, wd, w->user);
+    vkc_done(&A);
+    return r;
+}
+
+static uint32_t dbg_report_cb(uint32_t flags, uint32_t objtype, uint64_t object, size_t location, int32_t code,
+                              const char *prefix, const char *msg, void *ud)
+{
+    struct cbw *w = ud;
+    return ((uint32_t(WINAPI *)(uint32_t, uint32_t, uint64_t, size_t, int32_t, const char *, const char *,
+                                void *))w->pfn)(flags, objtype, object, location, code, prefix, msg, w->user);
+}
+
+static void mem_report_cb(const void *data, void *ud)
+{
+    struct cbw *w = ud;
+    struct vkc_arena A;
+    vkc_init(&A);
+    const struct vkc_desc *d = vkc_find(1000284002); /* VkDeviceMemoryReportCallbackDataEXT */
+    const void *wd = d && data ? vkc_to_win(&A, d - vkc_descs, data, 1) : data;
+    ((void(WINAPI *)(const void *, void *))w->pfn)(wd, w->user);
+    vkc_done(&A);
+}
+
+/* the pair at host offsets (pfn, user) of a converted structure */
+static void wrap_cb(void *host, unsigned pfn_off, void *tramp)
+{
+    void **pfn = (void **)((char *)host + pfn_off), **user = pfn + 1;
+    if (!*pfn)
+        return;
+    struct cbw *w = malloc(sizeof *w);
+    if (!w)
+        aw_fatal("vulkan: out of memory");
+    w->pfn = *pfn;
+    w->user = *user;
+    *pfn = tramp;
+    *user = w;
+}
+
+void vkc_cb_fixup(uint32_t stype, void *host)
+{
+    switch (stype) {
+    case 1000128004: /* VkDebugUtilsMessengerCreateInfoEXT: pfnUserCallback at 20, pUserData at 24 */
+        wrap_cb(host, 20, (void *)dbg_utils_cb);
+        break;
+    case 1000011000: /* VkDebugReportCallbackCreateInfoEXT: pfnCallback at 12, pUserData at 16 */
+        wrap_cb(host, 12, (void *)dbg_report_cb);
+        break;
+    case 1000284001: /* VkDeviceDeviceMemoryReportCreateInfoEXT: pfnUserCallback at 12, pUserData at 16 */
+        wrap_cb(host, 12, (void *)mem_report_cb);
+        break;
+    }
+}
+
+/* objects made with a callback: handle -> wrapper to free with it */
+struct cbobj {
+    struct cbobj *next;
+    uint64_t handle;
+    struct cbw *w;
+};
+static struct cbobj *g_cbobjs;
+static pthread_mutex_t g_cbobj_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static void cbobj_add(uint64_t h, struct cbw *w)
+{
+    struct cbobj *o = calloc(1, sizeof *o);
+    if (!o)
+        return;
+    o->handle = h;
+    o->w = w;
+    pthread_mutex_lock(&g_cbobj_mu);
+    o->next = g_cbobjs;
+    g_cbobjs = o;
+    pthread_mutex_unlock(&g_cbobj_mu);
+}
+
+static void cbobj_free(uint64_t h)
+{
+    pthread_mutex_lock(&g_cbobj_mu);
+    for (struct cbobj **pp = &g_cbobjs; *pp; pp = &(*pp)->next)
+        if ((*pp)->handle == h) {
+            struct cbobj *o = *pp;
+            *pp = o->next;
+            free(o->w);
+            free(o);
+            break;
+        }
+    pthread_mutex_unlock(&g_cbobj_mu);
+}
+
+/* vkCreateDebugUtilsMessengerEXT / vkCreateDebugReportCallbackEXT: the converted create info carries the
+ * wrapper in pUserData (host offset `user_off`) */
+static VkResult create_cb_object(const char *name, uint32_t stype, unsigned user_off, void *inst, const void *ci,
+                                 const void *alloc, uint64_t *out)
+{
+    VkResult (*fn)(void *, const void *, const void *, uint64_t *) = host_fn(name);
+    if (!fn || !ci || !out)
+        return -3; /* VK_ERROR_INITIALIZATION_FAILED */
+    struct vkc_arena A;
+    vkc_init(&A);
+    const struct vkc_desc *d = vkc_find(stype);
+    const void *h = d ? vkc_in(&A, d - vkc_descs, ci, 1) : ci;
+    struct cbw *w = h != ci ? *(struct cbw *const *)((const char *)h + user_off) : NULL;
+    VkResult r = fn(inst, h, aw_vk_alloc_conv(alloc), out);
+    vkc_done(&A);
+    if (r == 0 && w)
+        cbobj_add(*out, w);
+    else
+        free(w);
+    return r;
+}
+
+VKT_API(VkResult, vkCreateDebugUtilsMessengerEXT, (void *inst, const void *ci, const void *alloc, uint64_t *out))
+{
+    return create_cb_object("vkCreateDebugUtilsMessengerEXT", 1000128004, 24, inst, ci, alloc, out);
+}
+
+VKT_API(void, vkDestroyDebugUtilsMessengerEXT, (void *inst, uint64_t h, const void *alloc))
+{
+    void (*fn)(void *, uint64_t, const void *) = host_fn("vkDestroyDebugUtilsMessengerEXT");
+    if (fn)
+        fn(inst, h, aw_vk_alloc_conv(alloc));
+    cbobj_free(h);
+}
+
+VKT_API(VkResult, vkCreateDebugReportCallbackEXT, (void *inst, const void *ci, const void *alloc, uint64_t *out))
+{
+    return create_cb_object("vkCreateDebugReportCallbackEXT", 1000011000, 16, inst, ci, alloc, out);
+}
+
+VKT_API(void, vkDestroyDebugReportCallbackEXT, (void *inst, uint64_t h, const void *alloc))
+{
+    void (*fn)(void *, uint64_t, const void *) = host_fn("vkDestroyDebugReportCallbackEXT");
+    if (fn)
+        fn(inst, h, aw_vk_alloc_conv(alloc));
+    cbobj_free(h);
+}

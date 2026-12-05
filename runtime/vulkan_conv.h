@@ -37,6 +37,7 @@ struct vkc_cond {
 #define VKC_D 1   /* the layouts differ (or contain something that does): convert member by member */
 #define VKC_W 2   /* has pointers or a pNext chain that may need conversion */
 #define VKC_BAD 4 /* cannot be converted: dropped from pNext chains */
+#define VKC_CB 8  /* holds a callback: vkc_cb_fixup replaces it with a host-callable wrapper */
 struct vkc_desc {
     uint16_t wsize, hsize;
     uint16_t first, nfields;
@@ -67,6 +68,9 @@ void *vkc_out_pre(struct vkc_arena *a, unsigned di, void *win, size_t n);
 void vkc_out_post(unsigned di, void *host, void *win, size_t n);
 /* host layout -> Win32 layout (data the host hands to a callback) */
 const void *vkc_to_win(struct vkc_arena *a, unsigned di, const void *host, size_t n);
+
+/* called with the converted copy (direction 0) of a structure with VKC_CB; vulkan_x86.c */
+void vkc_cb_fixup(uint32_t stype, void *host);
 
 /* the descriptor of a structure type by sType (NULL when unknown) */
 const struct vkc_desc *vkc_find(uint32_t stype);

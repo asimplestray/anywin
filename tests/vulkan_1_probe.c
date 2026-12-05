@@ -8,7 +8,14 @@
  * Win32 surface on a window, a swap chain on it, clears and presents images, resizes the window and checks
  * that the surface follows the client area.  Prints "ok" / "FAIL" lines and a summary; driven by
  * tests/vulkan_1.sh.  The few Vulkan types used are declared here (mingw has no Vulkan headers); their
- * layout is the same on Windows and Linux. */
+ * layout is the same on Windows x64 and Linux.
+ *
+ * Built for x86-64 and for x86 (PE32, i686 MinGW).  On x86 the Vulkan calls are stdcall and the callbacks
+ * are stdcall too, the host calls the program's allocation callbacks (the runtime wraps them; on x86-64
+ * pAllocator is not passed on), and the debug extensions are offered; the structures used here have the same
+ * layout in both ABIs (tests/vulkan_conv_probe.c covers those that do not).  ANYWIN_VK_NEED_PRESENT=1: the
+ * display must present (an X server without DRI3 cannot): otherwise the swap chain checks are skipped when
+ * the driver says so. */
 #include <windows.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -34,7 +41,7 @@ typedef uint32_t VkBool32, VkFlags;
 typedef void *VkInstance, *VkPhysicalDevice, *VkDevice, *VkQueue, *VkCommandBuffer;
 typedef uint64_t VkImage, VkBuffer, VkDeviceMemory, VkCommandPool, VkFence, VkSemaphore, VkSurfaceKHR, VkSwapchainKHR;
 typedef void (*PFN_vkVoidFunction)(void);
-typedef PFN_vkVoidFunction (*PFN_gipa)(VkInstance, const char *);
+typedef PFN_vkVoidFunction(WINAPI *PFN_gipa)(VkInstance, const char *);
 
 typedef struct { uint32_t width, height; } VkExtent2D;
 typedef struct { uint32_t width, height, depth; } VkExtent3D;
@@ -156,29 +163,42 @@ FN(VkResult, vkGetSwapchainImagesKHR, (VkDevice, VkSwapchainKHR, uint32_t *, VkI
 FN(VkResult, vkAcquireNextImageKHR, (VkDevice, VkSwapchainKHR, uint64_t, VkSemaphore, VkFence, uint32_t *));
 FN(VkResult, vkQueuePresentKHR, (VkQueue, const VkPresentInfoKHR *));
 
-/* ------------------------------------------------------------------ allocator the host must never call */
-static volatile LONG alloc_calls;
+/* ------------------------------------------------------------------ allocation callbacks */
+/* x86-64: the host cannot call ms_abi callbacks, the runtime passes NULL and they are never called.
+ * x86: the runtime wraps them as cdecl functions and the host does call them (with the program's user data) */
+#ifdef _WIN64
+#define IS_X86 0
+#else
+#define IS_X86 1
+#endif
+static volatile LONG alloc_calls, alloc_bad_user;
 static void *WINAPI a_alloc(void *u, size_t n, size_t al, int scope)
 {
-    (void)u; (void)al; (void)scope;
+    (void)scope;
     InterlockedIncrement(&alloc_calls);
-    return malloc(n);
+    if (u != (void *)0x1234)
+        InterlockedIncrement(&alloc_bad_user);
+    return _aligned_malloc(n, al < 16 ? 16 : al);
 }
 static void *WINAPI a_realloc(void *u, void *p, size_t n, size_t al, int scope)
 {
-    (void)u; (void)al; (void)scope;
+    (void)scope;
     InterlockedIncrement(&alloc_calls);
-    return realloc(p, n);
+    if (u != (void *)0x1234)
+        InterlockedIncrement(&alloc_bad_user);
+    return _aligned_realloc(p, n, al < 16 ? 16 : al);
 }
 static void WINAPI a_free(void *u, void *p)
 {
-    (void)u;
     InterlockedIncrement(&alloc_calls);
-    free(p);
+    if (u != (void *)0x1234)
+        InterlockedIncrement(&alloc_bad_user);
+    _aligned_free(p);
 }
 static const VkAllocationCallbacks ALLOC = {(void *)0x1234, a_alloc, a_realloc, a_free, NULL, NULL};
 
 /* ------------------------------------------------------------------ callee-saved registers across a call */
+#ifdef _WIN64
 /* calls fn(a1, a2) with patterns in every register the Windows ABI says the callee keeps (rbx, rbp, rsi,
  * rdi, r12-r15, xmm6-xmm15) and returns how many of them changed */
 int regs_check(void *a1, void *a2, void *fn);
@@ -223,6 +243,29 @@ __asm__(".text\n"
         "    add $200, %rsp\n"
         "    pop %r15\n pop %r14\n pop %r13\n pop %r12\n pop %rdi\n pop %rsi\n pop %rbp\n pop %rbx\n"
         "    ret\n");
+
+#else
+/* calls fn(a1, a2) (stdcall) with patterns in the registers every x86 callee keeps (ebx, ebp, esi, edi) and
+ * returns a bit for each that changed, plus 1 when the stack pointer is not what a stdcall callee leaves */
+int regs_check(void *a1, void *a2, void *fn);
+__asm__(".text\n"
+        ".globl _regs_check\n"
+        "_regs_check:\n"
+        "    push %ebx\n push %ebp\n push %esi\n push %edi\n"
+        "    mov 28(%esp), %eax\n"
+        "    push $0xdeadbeef\n push 28(%esp)\n push 28(%esp)\n" /* sentinel, a2, a1 */
+        "    mov $0x11111111, %ebx\n mov $0x22222222, %ebp\n mov $0x33333333, %esi\n mov $0x44444444, %edi\n"
+        "    call *%eax\n"
+        "    xor %eax, %eax\n"
+        "    cmpl $0xdeadbeef, (%esp)\n je 1f\n add $1, %eax\n1:\n"
+        "    cmp $0x11111111, %ebx\n je 2f\n add $2, %eax\n2:\n"
+        "    cmp $0x22222222, %ebp\n je 3f\n add $4, %eax\n3:\n"
+        "    cmp $0x33333333, %esi\n je 4f\n add $8, %eax\n4:\n"
+        "    cmp $0x44444444, %edi\n je 5f\n add $16, %eax\n5:\n"
+        "    add $4, %esp\n"
+        "    pop %edi\n pop %esi\n pop %ebp\n pop %ebx\n"
+        "    ret\n");
+#endif
 
 /* ------------------------------------------------------------------ helpers */
 static VkInstance inst;
@@ -335,8 +378,13 @@ int main(int argc, char **argv)
     CHECK(has_ext(ext, n, "VK_KHR_surface") && has_ext(ext, n, "VK_KHR_win32_surface"),
           "VK_KHR_surface and VK_KHR_win32_surface offered");
     CHECK(!has_ext(ext, n, "VK_KHR_xcb_surface") && !has_ext(ext, n, "VK_KHR_xlib_surface") &&
-              !has_ext(ext, n, "VK_KHR_wayland_surface") && !has_ext(ext, n, "VK_EXT_debug_utils"),
-          "Linux window systems and callback extensions hidden");
+              !has_ext(ext, n, "VK_KHR_wayland_surface"),
+          "Linux window systems hidden");
+    if (IS_X86)
+        CHECK(has_ext(ext, n, "VK_EXT_debug_utils") && has_ext(ext, n, "VK_EXT_debug_report"),
+              "debug extensions offered (x86 wraps their callbacks)");
+    else
+        CHECK(!has_ext(ext, n, "VK_EXT_debug_utils"), "callback extensions hidden (x86-64)");
     uint32_t one = 1;
     VkExtensionProperties first;
     CHECK(vkEnumerateInstanceExtensionProperties(NULL, &one, &first) == 5 /* VK_INCOMPLETE */ && one == 1,
@@ -354,7 +402,7 @@ int main(int argc, char **argv)
         printf("vulkan_probe: %d checks, %d failures\n", checks, failures);
         return 1;
     }
-    CHECK(gipa(inst, "vkCreateXcbSurfaceKHR") == NULL && gipa(inst, "vkCreateDebugUtilsMessengerEXT") == NULL,
+    CHECK(gipa(inst, "vkCreateXcbSurfaceKHR") == NULL && (IS_X86 || gipa(inst, "vkCreateDebugUtilsMessengerEXT") == NULL),
           "commands of hidden extensions are NULL");
     CHECK(gipa(inst, "vkNoSuchCommand") == NULL, "unknown command is NULL");
     LOADI(vkDestroyInstance);
@@ -387,7 +435,8 @@ int main(int argc, char **argv)
     vkGetPhysicalDeviceProperties(pd, props);
     printf("     device: %s\n", (const char *)props + 20);
     CHECK(regs_check(pd, props, (void *)vkGetPhysicalDeviceProperties) == 0,
-          "callee-saved registers (rbx rbp rsi rdi r12-r15 xmm6-15) kept across a call");
+          IS_X86 ? "callee-saved registers (ebx ebp esi edi) and the stack kept across a call"
+                 : "callee-saved registers (rbx rbp rsi rdi r12-r15 xmm6-15) kept across a call");
     vkGetPhysicalDeviceMemoryProperties(pd, &memprops);
     VkQueueFamilyProperties qf[16];
     n = 16;
@@ -397,8 +446,11 @@ int main(int argc, char **argv)
         if (qf[i].queueFlags & 1)
             qfam = i;
     CHECK(qfam != ~0u, "graphics queue family %u", qfam);
-    CHECK(vkGetPhysicalDeviceWin32PresentationSupportKHR && vkGetPhysicalDeviceWin32PresentationSupportKHR(pd, qfam),
-          "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+    VkBool32 psup = vkGetPhysicalDeviceWin32PresentationSupportKHR && vkGetPhysicalDeviceWin32PresentationSupportKHR(pd, qfam);
+    if (!psup && !(getenv("ANYWIN_VK_NEED_PRESENT") && *getenv("ANYWIN_VK_NEED_PRESENT") == '1'))
+        printf("skip vkGetPhysicalDeviceWin32PresentationSupportKHR: this display cannot present\n");
+    else
+        CHECK(psup, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
 
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = {2, NULL, 0, qfam, 1, &prio};
@@ -508,6 +560,14 @@ int main(int argc, char **argv)
     CHECK(r == 0 && surf, "vkCreateWin32SurfaceKHR -> %d", r);
     VkBool32 sup = 0;
     vkGetPhysicalDeviceSurfaceSupportKHR(pd, qfam, surf, &sup);
+    const char *need = getenv("ANYWIN_VK_NEED_PRESENT");
+    if (!sup && !(need && *need == '1')) {
+        /* an X server without DRI3 (a private Xvfb) cannot present: the rest needs a real display */
+        printf("skip swap chain checks: the queue family cannot present to the surface on this display\n");
+        vkDestroySurfaceKHR(inst, surf, &ALLOC);
+        DestroyWindow(hwnd);
+        goto teardown;
+    }
     CHECK(sup, "queue family can present to the surface");
     VkSurfaceCapabilitiesKHR caps;
     r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pd, surf, &caps);
@@ -531,8 +591,10 @@ int main(int argc, char **argv)
         CHECK(r == 0, "swap chain %ux%u -> %d", w, h, r);
         if (old)
             vkDestroySwapchainKHR(dev, old, &ALLOC);
-        if (r)
+        if (r) {
+            sc = 0;
             break;
+        }
         VkImage simg[8];
         uint32_t ni = 8;
         vkGetSwapchainImagesKHR(dev, sc, &ni, simg);
@@ -583,6 +645,8 @@ int main(int argc, char **argv)
     vkDestroySurfaceKHR(inst, surf, &ALLOC);
     DestroyWindow(hwnd);
     vkDestroySemaphore(dev, acq, &ALLOC);
+teardown:
+    vkDeviceWaitIdle(dev);
     vkDestroyFence(dev, fence, &ALLOC);
     vkDestroyCommandPool(dev, pool, &ALLOC);
     vkDestroyBuffer(dev, buf, &ALLOC);
@@ -593,7 +657,11 @@ int main(int argc, char **argv)
     }
     vkDestroyDevice(dev, &ALLOC);
     vkDestroyInstance(inst, &ALLOC);
-    CHECK(alloc_calls == 0, "the host never called the program's allocation callbacks (%ld calls)", alloc_calls);
+    if (IS_X86)
+        CHECK(alloc_calls > 0 && alloc_bad_user == 0,
+              "the host called the program's stdcall allocation callbacks (%ld calls) with its user data", (long)alloc_calls);
+    else
+        CHECK(alloc_calls == 0, "the host never called the program's allocation callbacks (%ld calls)", (long)alloc_calls);
     printf("vulkan_probe: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

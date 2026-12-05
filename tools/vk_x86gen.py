@@ -23,7 +23,14 @@ CUSTOM_X86 = {
     "vkUpdateDescriptorSetWithTemplate", "vkUpdateDescriptorSetWithTemplateKHR",
     "vkCmdPushDescriptorSetWithTemplate", "vkCmdPushDescriptorSetWithTemplateKHR",
     "vkCmdPushDescriptorSetWithTemplate2", "vkCmdPushDescriptorSetWithTemplate2KHR",
+    # the wrappers of these messengers / callbacks live until the object is destroyed
+    "vkCreateDebugUtilsMessengerEXT", "vkDestroyDebugUtilsMessengerEXT",
+    "vkCreateDebugReportCallbackEXT", "vkDestroyDebugReportCallbackEXT",
 }
+
+# structures with callbacks that vulkan_x86.c wraps (the program's are stdcall, the host calls cdecl)
+SUPPORTED_CALLBACKS = {"VkDebugUtilsMessengerCreateInfoEXT", "VkDebugReportCallbackCreateInfoEXT",
+                       "VkDeviceDeviceMemoryReportCreateInfoEXT"}
 
 # pointers that are only read for some values of a selector member of the same structure
 IMAGE_DESCRIPTORS = [0, 1, 2, 3, 10, 1000440000, 1000440001]
@@ -84,7 +91,8 @@ class X86Gen:
         m = self.m
         s = m.structs[n]
         L = m.lay[n]
-        flags = (1 if m.D[n] else 0) | (2 if m.W[n] else 0) | (4 if n in m.bad else 0)
+        flags = (1 if m.D[n] else 0) | (2 if m.W[n] else 0) | (4 if n in m.bad else 0) | \
+            (8 if n in m.cb and n not in m.bad else 0)
         first = len(self.fields)
         fl = []
         if n not in m.bad and (m.W[n] or m.D[n]):
@@ -220,7 +228,10 @@ class X86Gen:
         m = self.m
         ext_el = {e.get("name"): e for e in m.root.find("extensions")}
         hidden = {}
-        for name in self.known_ext:
+        # extensions that x64 hides because of callbacks: offered when all their callbacks are wrapped
+        self.extra_ext = sorted(n for n in self.callback_ext
+                                if not any(m.real(t.get("name")) in m.bad for t in ext_el[n].iter("type")))
+        for name in self.known_ext + self.extra_ext:
             e = ext_el[name]
             why = None
             for r in e.iter("command"):
@@ -237,7 +248,7 @@ class X86Gen:
             if why:
                 hidden[name] = why
         for _ in range(8):  # extensions that require a hidden one
-            for name in self.known_ext:
+            for name in self.known_ext + self.extra_ext:
                 if name in hidden:
                     continue
                 req = ext_el[name].get("depends") or ext_el[name].get("requires") or ""
@@ -262,6 +273,13 @@ class X86Gen:
         for i in range(0, len(ok), 40):
             w("    " + ", ".join(str(x) for x in ok[i:i + 40]) + ",")
         w("};")
+        w("")
+        extra = [n for n in self.extra_ext if n not in self.hidden_ext]
+        w("/* extensions that x64 hides because of the callbacks in their structures and that x86 offers */")
+        w("const char *const vk_x86_extra_ext[%d] = {" % (len(extra) + 1))
+        for e in extra:
+            w("    \"%s\"," % e)
+        w("    0};")
         w("")
         hid = sorted(self.hidden_ext)
         w("/* extensions of the list above that x86 does not offer */")

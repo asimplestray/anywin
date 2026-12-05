@@ -202,6 +202,8 @@ static void conv_one(struct vkc_arena *a, const struct vkc_desc *d, const char *
             break;
         }
     }
+    if ((d->flags & VKC_CB) && !dir)
+        vkc_cb_fixup(*(const uint32_t *)t, t);
 }
 
 const void *vkc_in(struct vkc_arena *a, unsigned di, const void *win, size_t n)
