@@ -386,8 +386,8 @@ static void *async_thread(void *arg)
      * `active` to drop and the program may then free the OVERLAPPED and close the event, and a new
      * request on the handle (which takes the lock) must find this one finished */
     pthread_mutex_lock(&dw_lock);
-    __atomic_store_n((uint64_t *)(r.ov + 8), (uint64_t)(rc == 0 ? bytes : 0), __ATOMIC_RELAXED);
-    __atomic_store_n((uint64_t *)(r.ov + 0), status, __ATOMIC_RELEASE);
+    __atomic_store_n(&AW_OV_BYTES(r.ov), (ULONG_PTR)(rc == 0 ? bytes : 0), __ATOMIC_RELAXED);
+    __atomic_store_n(&AW_OV_STATUS(r.ov), (ULONG_PTR)status, __ATOMIC_RELEASE);
     if (r.ev)
         aw_obj_signal(r.ev);
     r.w->active = 0;
@@ -479,7 +479,7 @@ API(kernel32, BOOL, ReadDirectoryChangesW,
         pthread_mutex_unlock(&dw_lock);
         return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
     }
-    HANDLE hev = *(HANDLE *)((char *)ov + 24);
+    HANDLE hev = AW_OV_EVENT(ov);
     r->w = w;
     r->buf = buffer;
     r->cap = len;
@@ -487,8 +487,8 @@ API(kernel32, BOOL, ReadDirectoryChangesW,
     r->ev = aw_handle_get((HANDLE)((uintptr_t)hev & ~(uintptr_t)1), H_EVENT);
     if (r->ev)
         aw_obj_reset(r->ev);
-    *(uint64_t *)((char *)ov + 8) = 0;
-    *(volatile uint64_t *)((char *)ov + 0) = STATUS_PENDING;
+    AW_OV_BYTES(ov) = 0;
+    AW_OV_STATUS(ov) = STATUS_PENDING;
     w->active = 1;
     w->ov = ov;
     pthread_t t;
@@ -501,7 +501,7 @@ API(kernel32, BOOL, ReadDirectoryChangesW,
         w->active = 0;
         pthread_mutex_unlock(&dw_lock);
         free(r);
-        *(uint64_t *)((char *)ov + 0) = 0;
+        AW_OV_STATUS(ov) = 0;
         return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
     }
     pthread_mutex_unlock(&dw_lock);

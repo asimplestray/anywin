@@ -1,0 +1,17 @@
+/* a 2 ms silent WAVE (8 kHz, 8-bit mono, 16 samples) by name and by number, for
+ * tests/winmm_playsound_probe.c. Bare numbers are WORDs, an L suffix makes a DWORD. */
+TONE WAVE
+BEGIN
+    0x46464952L, 52L, 0x45564157L,           /* "RIFF", size, "WAVE" */
+    0x20746d66L, 16L, 1, 1, 8000L, 8000L, 1, 8, /* "fmt ": PCM, mono, 8000 Hz, 8 bits */
+    0x61746164L, 16L,                        /* "data" */
+    0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080
+END
+
+7 WAVE
+BEGIN
+    0x46464952L, 52L, 0x45564157L,
+    0x20746d66L, 16L, 1, 1, 8000L, 8000L, 1, 8,
+    0x61746164L, 16L,
+    0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080, 0x8080
+END

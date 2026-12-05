@@ -3,7 +3,9 @@
  * variables, module/proc lookups, a VirtualQuery/VirtualProtect round trip on its own data and
  * code, code-page conversion, CreateDirectoryA under APPDATA. Exit code 0 = every check passed;
  * otherwise a bit per failed group (1 env, 2 modules, 4 vmem, 8 conversion, 16 directory,
- * 32 last-error/MulDiv/tick). */
+ * 32 last-error/MulDiv/tick). The module group also starts the probe again through the path
+ * GetModuleFileName gives (the PE's name, which must run the relinked program): the child sees
+ * "--child" on its command line and exits 42 at once. */
 #include <windows.h>
 
 static HANDLE out;
@@ -65,8 +67,22 @@ static LONG WINAPI filt(EXCEPTION_POINTERS *p)
     return 0;
 }
 
+static int has_child_flag(const char *s)
+{
+    for (; *s; s++) {
+        const char *a = s, *b = "--child";
+        while (*b && *a == *b)
+            a++, b++;
+        if (!*b)
+            return 1;
+    }
+    return 0;
+}
+
 int entry(void)
 {
+    if (has_child_flag(GetCommandLineA()))
+        ExitProcess(42);
     char buf[512], dir[600];
     MEMORY_BASIC_INFORMATION mbi;
     DWORD old, old2;
@@ -137,6 +153,21 @@ int entry(void)
         put("module=");
         put(pn ? path : "<none>");
         put("\n");
+        /* the program started again by its own module path */
+        STARTUPINFOA csi = {sizeof csi};
+        PROCESS_INFORMATION cpi;
+        char cl[] = "child --child";
+        DWORD code = 0;
+        int ok_self = pn && CreateProcessA(path, cl, NULL, NULL, FALSE, 0, NULL, NULL, &csi, &cpi);
+        if (ok_self) {
+            ok_self = WaitForSingleObject(cpi.hProcess, 30000) == WAIT_OBJECT_0 &&
+                      GetExitCodeProcess(cpi.hProcess, &code) && code == 42;
+            CloseHandle(cpi.hThread);
+            CloseHandle(cpi.hProcess);
+        }
+        put_ok("self-spawn", ok_self);
+        if (!ok_self)
+            fails |= 2;
         if (!ok_k || !u || !ok_perr || !own || own != GetModuleHandleA(path))
             fails |= 2;
     }

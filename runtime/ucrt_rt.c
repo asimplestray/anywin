@@ -25,9 +25,9 @@ extern BOOL WINAPI __aw_kernel32_GetExitCodeProcess(HANDLE h, DWORD *code);
 extern BOOL WINAPI __aw_kernel32_CloseHandle(HANDLE h);
 extern BOOL WINAPI __aw_kernel32_CreateProcessA(const char *app, char *cmdline, void *pattr, void *tattr, BOOL inherit,
                                                 DWORD flags, void *env, const char *cwd, void *si, void *pi);
-extern int WINAPI __aw_msvcrt__putenv(const char *s);
-extern void *WINAPI __aw_msvcrt__set_invalid_parameter_handler(void *fn);
-extern void WINAPI __aw_msvcrt_abort(void);
+extern int AWCDECL __aw_msvcrt__putenv(const char *s);
+extern void *AWCDECL __aw_msvcrt__set_invalid_parameter_handler(void *fn);
+extern void AWCDECL __aw_msvcrt_abort(void);
 extern int __aw_msvcrt__sys_nerr;
 extern char *__aw_msvcrt__sys_errlist[];
 
@@ -179,7 +179,7 @@ API(msvcrt, int, __wgetmainargs, (int *pargc, WCHAR ***pargv, WCHAR ***penv, int
     (void)expand;
     (void)startinfo;
     init_wide_argv();
-    extern WCHAR ***WINAPI __aw_msvcrt___p__wenviron(void);
+    extern WCHAR ***AWCDECL __aw_msvcrt___p__wenviron(void);
     *pargc = wargc_v;
     *pargv = wargv_v;
     *penv = *__aw_msvcrt___p__wenviron();
@@ -353,7 +353,7 @@ API(msvcrt, void, _c_exit, (void))
 {
 }
 
-typedef void(AWCALL *QEXITPROC)(void);
+typedef void(AWCDECL *QEXITPROC)(void);
 static QEXITPROC qexit_fns[64];
 static int qexit_n;
 
@@ -447,7 +447,7 @@ API(msvcrt, unsigned, _set_abort_behavior, (unsigned flags, unsigned mask))
     return old;
 }
 
-typedef int(AWCALL *NEWHANDLER)(size_t);
+typedef int(AWCDECL *NEWHANDLER)(size_t);
 static NEWHANDLER new_handler;
 
 API(msvcrt, NEWHANDLER, _set_new_handler, (NEWHANDLER fn))
@@ -494,7 +494,7 @@ API(msvcrt, int, _set_errno, (int value))
 
 /* ---- invalid parameter / fatal errors -------------------------------------------------- */
 
-typedef void(AWCALL *IPHANDLER)(const WCHAR *, const WCHAR *, const WCHAR *, unsigned, uintptr_t);
+typedef void(AWCDECL *IPHANDLER)(const WCHAR *, const WCHAR *, const WCHAR *, unsigned, uintptr_t);
 static __thread IPHANDLER tl_ip_handler;
 
 API(msvcrt, IPHANDLER, _set_thread_local_invalid_parameter_handler, (IPHANDLER fn))
@@ -558,7 +558,7 @@ API(msvcrt, void, _invalid_parameter_noinfo_noreturn, (void))
     fatal_exit("Fatal error: invalid parameter passed to a C runtime function.");
 }
 
-typedef void(AWCALL *PURECALLHANDLER)(void);
+typedef void(AWCDECL *PURECALLHANDLER)(void);
 static PURECALLHANDLER purecall_handler;
 
 API(msvcrt, PURECALLHANDLER, _set_purecall_handler, (PURECALLHANDLER fn))
@@ -586,27 +586,19 @@ API(msvcrt, void, _purecall, (void))
     fatal_exit("R6025\n- pure virtual function call");
 }
 
+/* std::terminate: the thread's terminate handler (set_terminate, cxx_except.c), then abort */
+extern void cxx_terminate(void) __attribute__((noreturn));
 API(msvcrt, void, __std_terminate, (void))
 {
-    fatal_exit("terminate called");
+    cxx_terminate();
 }
 
 API(msvcrt, void, terminate, (void))
 {
-    fatal_exit("terminate called");
+    cxx_terminate();
 }
 
-API(msvcrt, int, __uncaught_exception, (void))
-{
-    return 0;
-}
-
-API(msvcrt, int, __uncaught_exceptions, (void))
-{
-    return 0;
-}
-
-extern void WINAPI __aw_msvcrt__assert(const char *msg, const char *file, unsigned line);
+extern void AWCDECL __aw_msvcrt__assert(const char *msg, const char *file, unsigned line);
 
 API(msvcrt, void, _wassert, (const WCHAR *msg, const WCHAR *file, unsigned line))
 {
@@ -631,6 +623,7 @@ API(msvcrt, void, __std_type_info_destroy_list, (void *root))
 
 /* MSVC's setjmp intrinsics take (buf) or (buf, frame); both are _setjmp from msvcrt_jmp.c, with a
  * null frame when the compiler passes none (the frame only matters for SEH unwinding). */
+#if !AW_X86 /* x64 only: x86 programs call _setjmp3 */
 void __aw_msvcrt___intrinsic_setjmp(void);
 void __aw_msvcrt___intrinsic_setjmpex(void);
 AW_EXPORT_ENTRY(msvcrt, "__intrinsic_setjmp", __aw_msvcrt___intrinsic_setjmp)
@@ -650,6 +643,7 @@ __asm__(".text\n"
         "__aw_msvcrt___intrinsic_setjmpex:\n"
         "    jmp __aw_msvcrt__setjmp\n"
         ".size __aw_msvcrt___intrinsic_setjmpex, .-__aw_msvcrt___intrinsic_setjmpex\n");
+#endif
 
 /* ---- processes ------------------------------------------------------------------------- */
 
@@ -800,7 +794,7 @@ static intptr_t spawn_wide(int mode, const WCHAR *cmd, const WCHAR *const *argv,
             errno = (e == 2 || e == 3) ? ENOENT : ENOEXEC;
             goto out;
         }
-        HANDLE hp = *(HANDLE *)pi, ht = *(HANDLE *)(pi + 8);
+        HANDLE hp = *(HANDLE *)pi, ht = *(HANDLE *)(pi + sizeof(HANDLE));
         __aw_kernel32_CloseHandle(ht);
         if (mode == P_NOWAIT || mode == P_NOWAITO) {
             result = (intptr_t)hp;
@@ -865,8 +859,8 @@ API(msvcrt, intptr_t, _cwait, (int *termstat, intptr_t handle, int action))
 /* ---- _popen / _pclose ------------------------------------------------------------------ */
 
 extern BOOL WINAPI __aw_kernel32_CreatePipe(HANDLE *rd, HANDLE *wr, void *sa, DWORD size);
-extern void *WINAPI __aw_msvcrt__fdopen(int fd, const char *mode);
-extern int WINAPI __aw_msvcrt_fclose(void *f);
+extern void *AWCDECL __aw_msvcrt__fdopen(int fd, const char *mode);
+extern int AWCDECL __aw_msvcrt_fclose(void *f);
 extern HANDLE aw_std_handle(int which);
 
 struct popen_rec {
@@ -933,7 +927,7 @@ static int popen_start(const char *cmd, int want_read, void **stream, const char
     HANDLE child_end = want_read ? wr : rd, parent_end = want_read ? rd : wr;
 
     const char *app = NULL, *rest = cmd;
-    char *tok = first_token(cmd, &rest), *tokpath = tok && *tok ? aw_unix_path(tok) : NULL;
+    char *tok = first_token(cmd, &rest), *tokpath = tok && *tok ? aw_exe_unix_path(tok) : NULL;
     struct sbuf cl = {0}, sh = {0};
     int exe = is_exe_file(tokpath);
     int shell = needs_shell(cmd) || !exe;
@@ -968,17 +962,19 @@ static int popen_start(const char *cmd, int want_read, void **stream, const char
     memset(si, 0, sizeof si);
     memset(pi, 0, sizeof pi);
     *(uint32_t *)si = sizeof si;
-    *(uint32_t *)(si + 60) = 0x100; /* STARTF_USESTDHANDLES */
-    *(HANDLE *)(si + 80) = want_read ? aw_std_handle(0) : child_end;
-    *(HANDLE *)(si + 88) = want_read ? child_end : aw_std_handle(1);
-    *(HANDLE *)(si + 96) = aw_std_handle(2);
+    /* STARTUPINFOA: dwFlags at 60 and hStdInput at 80 (x86: 44 and 56) */
+    const size_t si_flags = AW_X86 ? 44 : 60, si_std = AW_X86 ? 56 : 80;
+    *(uint32_t *)(si + si_flags) = 0x100; /* STARTF_USESTDHANDLES */
+    *(HANDLE *)(si + si_std) = want_read ? aw_std_handle(0) : child_end;
+    *(HANDLE *)(si + si_std + sizeof(HANDLE)) = want_read ? child_end : aw_std_handle(1);
+    *(HANDLE *)(si + si_std + 2 * sizeof(HANDLE)) = aw_std_handle(2);
     fflush(NULL);
     if (!__aw_kernel32_CreateProcessA(app, cl.p, NULL, NULL, TRUE, 0, NULL, NULL, si, pi)) {
         DWORD e = aw_get_last_error();
         errno = (e == 2 || e == 3) ? ENOENT : ENOEXEC;
         goto fail;
     }
-    __aw_kernel32_CloseHandle(*(HANDLE *)(pi + 8));
+    __aw_kernel32_CloseHandle(*(HANDLE *)(pi + sizeof(HANDLE)));
     __aw_kernel32_CloseHandle(child_end); /* the parent must not hold the child's end, or EOF never comes */
 
     int fd = fcntl(aw_handle_fd(parent_end), F_DUPFD_CLOEXEC, 3);

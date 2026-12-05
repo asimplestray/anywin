@@ -71,6 +71,48 @@ static DWORD put_wide(const char *s, WCHAR *buf, DWORD cch)
     return r;
 }
 
+/* the A forms of GetShortPathName / GetLongPathName: the W function on converted strings */
+typedef DWORD(WINAPI *PATHFN_W)(const WCHAR *, WCHAR *, DWORD);
+static DWORD path_a(PATHFN_W fn, const char *in, char *out, DWORD cch)
+{
+    if (!in)
+        return fail(ERR_INVALID_PARAMETER);
+    WCHAR *w = aw_u2w(in, -1);
+    if (!w)
+        return fail(ERR_INVALID_PARAMETER);
+    DWORD need = fn(w, NULL, 0);
+    WCHAR *r = need ? malloc((size_t)need * sizeof(WCHAR)) : NULL;
+    DWORD got = r ? fn(w, r, need) : 0;
+    free(w);
+    if (!got) {
+        free(r);
+        return 0;
+    }
+    char *u = aw_w2u(r, -1);
+    free(r);
+    if (!u)
+        return fail(ERR_INVALID_PARAMETER);
+    DWORD len = (DWORD)strlen(u);
+    if (!out || cch <= len) {
+        free(u);
+        return len + 1; /* the size the buffer needs, with the terminator */
+    }
+    memcpy(out, u, len + 1);
+    free(u);
+    return len;
+}
+
+extern DWORD WINAPI __aw_kernel32_GetShortPathNameW(const WCHAR *name, WCHAR *buf, DWORD len);
+DWORD WINAPI __aw_kernel32_GetLongPathNameW(const WCHAR *path, WCHAR *buf, DWORD cch);
+API(kernel32, DWORD, GetShortPathNameA, (const char *in, char *out, DWORD cch))
+{
+    return path_a(__aw_kernel32_GetShortPathNameW, in, out, cch);
+}
+API(kernel32, DWORD, GetLongPathNameA, (const char *in, char *out, DWORD cch))
+{
+    return path_a(__aw_kernel32_GetLongPathNameW, in, out, cch);
+}
+
 /* ---- long and final path names ---- */
 API(kernel32, DWORD, GetLongPathNameW, (const WCHAR *path, WCHAR *buf, DWORD cch))
 {

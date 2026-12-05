@@ -91,9 +91,9 @@ static void set_overlapped(void *ov, uint32_t status, uint64_t bytes)
 {
     if (!ov)
         return;
-    __atomic_store_n((uint64_t *)((char *)ov + 0), status, __ATOMIC_RELEASE);
-    __atomic_store_n((uint64_t *)((char *)ov + 8), bytes, __ATOMIC_RELEASE);
-    HANDLE ev = *(HANDLE *)((char *)ov + 24);
+    __atomic_store_n(&AW_OV_STATUS(ov), (ULONG_PTR)status, __ATOMIC_RELEASE);
+    __atomic_store_n(&AW_OV_BYTES(ov), (ULONG_PTR)bytes, __ATOMIC_RELEASE);
+    HANDLE ev = AW_OV_EVENT(ov);
     if (ev)
         __aw_kernel32_SetEvent((HANDLE)((uintptr_t)ev & ~(uintptr_t)1));
 }
@@ -174,9 +174,11 @@ void aw_iocp_close(aw_object *o)
 API(kernel32, HANDLE, CreateIoCompletionPort, (HANDLE file, HANDLE existing, ULONG_PTR key, DWORD threads))
 {
     (void)threads;
-    if (file == INVALID_HANDLE_VALUE) {
-        if (existing)
-            return (aw_set_last_error(ERR_INVALID_PARAMETER), NULL);
+    if (file == INVALID_HANDLE_VALUE && existing)
+        return (aw_set_last_error(ERR_INVALID_PARAMETER), NULL);
+    if (file != INVALID_HANDLE_VALUE && !io_handle_valid(file))
+        return (aw_set_last_error(ERR_INVALID_HANDLE), NULL);
+    if (!existing) { /* a new port; with a file, the file is associated with it too */
         struct iocp *q = calloc(1, sizeof *q);
         if (!q)
             return (aw_set_last_error(ERR_NOT_ENOUGH_MEMORY), NULL);
@@ -194,9 +196,11 @@ API(kernel32, HANDLE, CreateIoCompletionPort, (HANDLE file, HANDLE existing, ULO
             free(o);
             return (aw_set_last_error(ERR_NOT_ENOUGH_MEMORY), NULL);
         }
+        if (file != INVALID_HANDLE_VALUE)
+            aw_iocp_associate(file, h, (uint64_t)key);
         return h;
     }
-    if (!existing || !iocp_get(existing) || !io_handle_valid(file))
+    if (!iocp_get(existing))
         return (aw_set_last_error(ERR_INVALID_HANDLE), NULL);
     aw_iocp_associate(file, existing, (uint64_t)key);
     return existing;

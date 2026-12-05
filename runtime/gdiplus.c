@@ -838,7 +838,7 @@ static int stream_read_all(void *s, uint8_t **out, size_t *len)
     ULONGLONG pos = 0;
     if (seek(s, 0, 1 /* STREAM_SEEK_CUR */, &pos) >= 0 && stat(s, statbuf, 1 /* STATFLAG_NONAME */) >= 0) {
         ULONGLONG size;
-        memcpy(&size, statbuf + 16, 8); /* STATSTG.cbSize */
+        memcpy(&size, statbuf + (AW_X86 ? 8 : 16), 8); /* STATSTG.cbSize */
         if (size > pos && size - pos < IMG_MAX_BYTES)
             cap = (size_t)(size - pos) + 1;
     }

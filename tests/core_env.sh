@@ -71,6 +71,9 @@ ANYWIN_LDFLAGS=-Wl,--unresolved-symbols=ignore-all "$bin" "$exe" -o "$work" -r "
     || { cat "$work.relink.log" >&2; fail "relink failed (log $work.relink.log)"; }
 grep -qE ', 0 unimplemented[,)]' "$work.relink.log" || fail "relink left unimplemented imports: $(cat "$work.relink.log")"
 echo "core_env: relink ok, 0 unimplemented imports"
+# the PE is not needed at run time; removing it makes the self-spawn check run the ELF (a host
+# binfmt handler for .exe files, e.g. Wine, would otherwise run the PE and pass the check)
+rm -f "$exe"
 
 # 3. runs
 rm -rf "$home" "$cfg"
@@ -89,7 +92,12 @@ expect_line() { grep -qxF "$2" "$1" || fail "expected line not found: $2 (log $1
 
 logA=$build/core_env.A.log
 run A "$logA" HOME="$home" XDG_CONFIG_HOME="$cfg" ANYWIN_STRICT=1 "$work" "a b" 'c"d'
-expect_line "$logA" "cmdline=Z:$(winof "$work") \"a b\" \"c\\\"d\""
+# the program is named by its PE file (core_env.exe) in the ELF's folder, not by the ELF itself:
+# argv[0] of the command line and GetModuleFileName(NULL)
+pe_win="Z:$(winof "$(dirname "$work")")\\$(basename "$exe")"
+expect_line "$logA" "cmdline=$pe_win \"a b\" \"c\\\"d\""
+expect_line "$logA" "module=$pe_win"
+expect_line "$logA" "self-spawn=ok"   # CreateProcess of that path runs the relinked program
 expect_line "$logA" "APPDATA=Z:$(winof "$cfg")"
 expect_line "$logA" 'TEMP=Z:\tmp'
 expect_line "$logA" 'OS=Windows_NT'

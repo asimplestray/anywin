@@ -15,11 +15,11 @@
 #define TRUNCATE ((size_t)-1)
 
 /* implemented in msvcrt.c / msvcrt2.c */
-extern unsigned WINAPI __aw_msvcrt_towlower(unsigned c);
-extern unsigned WINAPI __aw_msvcrt_towupper(unsigned c);
+extern unsigned AWCDECL __aw_msvcrt_towlower(unsigned c);
+extern unsigned AWCDECL __aw_msvcrt_towupper(unsigned c);
 struct win_tm;
-extern size_t WINAPI __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
-extern size_t WINAPI __aw_msvcrt_wcsftime(WCHAR *s, size_t max, const WCHAR *fmt, const struct win_tm *w);
+extern size_t AWCDECL __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
+extern size_t AWCDECL __aw_msvcrt_wcsftime(WCHAR *s, size_t max, const WCHAR *fmt, const struct win_tm *w);
 
 static size_t wnlen(const WCHAR *s, size_t n)
 {

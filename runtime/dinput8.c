@@ -636,7 +636,8 @@ static HRESULT WINAPI dev_GetDeviceState(DEV *d, DWORD size, uint8_t *data)
  * the DirectInput 3 layout (16 bytes) has no uAppData. */
 static HRESULT WINAPI dev_GetDeviceData(DEV *d, DWORD objsize, uint8_t *out, DWORD *inout, DWORD flags)
 {
-    if (!inout || (objsize != 24 && objsize != 16))
+    /* DIDEVICEOBJECTDATA (24 bytes, x86 20: a UINT_PTR uAppData ends it) or the 16-byte DX3 one */
+    if (!inout || (objsize != (DWORD)(16 + sizeof(void *) + (sizeof(void *) == 8 ? 4 : 0)) && objsize != 16))
         return E_INVALIDARG;
     pthread_mutex_lock(&g_mu);
     if (!d->acquired) {
@@ -675,13 +676,14 @@ static HRESULT WINAPI dev_GetDeviceData(DEV *d, DWORD objsize, uint8_t *out, DWO
 /* DIDATAFORMAT (x64): dwSize, dwObjSize, dwFlags, dwDataSize, dwNumObjs, rgodf;
  * DIOBJECTDATAFORMAT: const GUID *pguid, dwOfs, dwType, dwFlags (24 bytes) */
 typedef struct {
-    DWORD size, objsize, flags, datasize, numobjs, pad;
+    DWORD size, objsize, flags, datasize, numobjs;
+    AW_PAD64(pad)
     const uint8_t *objs;
 } DATAFORMAT_L;
 
 static HRESULT WINAPI dev_SetDataFormat(DEV *d, const DATAFORMAT_L *f)
 {
-    if (!f || f->size != sizeof *f || f->objsize != 24 || (f->numobjs && !f->objs))
+    if (!f || f->size != sizeof *f || f->objsize != (sizeof(void *) == 8 ? 24 : 16) || (f->numobjs && !f->objs))
         return E_INVALIDARG;
     pthread_mutex_lock(&g_mu);
     if (d->acquired) {
@@ -693,9 +695,10 @@ static HRESULT WINAPI dev_SetDataFormat(DEV *d, const DATAFORMAT_L *f)
     for (int i = 0; i < MAX_OBJS; i++)
         d->map[i] = -1;
     for (DWORD k = 0; k < f->numobjs; k++) {
-        const uint8_t *e = f->objs + (size_t)k * 24;
+        /* DIOBJECTDATAFORMAT {const GUID *pguid; DWORD dwOfs, dwType, dwFlags}: 24 bytes (x86: 16) */
+        const uint8_t *e = f->objs + (size_t)k * (sizeof(void *) == 8 ? 24 : 16);
         const GUID_S *g = *(const GUID_S *const *)e;
-        DWORD ofs = *(const DWORD *)(e + 8), type = *(const DWORD *)(e + 12);
+        DWORD ofs = *(const DWORD *)(e + sizeof(void *)), type = *(const DWORD *)(e + sizeof(void *) + 4);
         uint32_t inst = DIDFT_INSTANCE(type);
         for (int i = 0; i < n; i++) {
             if (d->map[i] >= 0)

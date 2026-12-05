@@ -381,8 +381,15 @@ API(advapi32, BOOL, QueryServiceConfigW, (HANDLE h, BYTE *buf, DWORD cb, DWORD *
     if (!s)
         return FALSE;
     char *cmd = strdup(s->cmd);
-    /* QUERY_SERVICE_CONFIGW: type, start, error control, binary path, group, tag, deps, start name, display */
-    size_t total = 64 + wstr_bytes(cmd) + 2 + 2 + wstr_bytes("LocalSystem") + wstr_bytes(s->name) + 2;
+    /* QUERY_SERVICE_CONFIGW: type, start, error control, binary path, group, tag, deps, start name, display
+     * (64 bytes on x64, 36 on x86), then the strings */
+    struct qsc {
+        DWORD type, start, err;
+        WCHAR *bin, *group;
+        DWORD tag;
+        WCHAR *deps, *start_name, *display;
+    } *q = (struct qsc *)buf;
+    size_t total = sizeof *q + wstr_bytes(cmd) + 2 + 2 + wstr_bytes("LocalSystem") + wstr_bytes(s->name) + 2;
     if (needed)
         *needed = (DWORD)total;
     if (!buf || cb < total) {
@@ -390,24 +397,22 @@ API(advapi32, BOOL, QueryServiceConfigW, (HANDLE h, BYTE *buf, DWORD cb, DWORD *
         aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
         return FALSE;
     }
-    memset(buf, 0, 64);
-    uint32_t *hdr = (uint32_t *)buf;
-    hdr[0] = SERVICE_WIN32_OWN_PROCESS;
-    hdr[1] = (uint32_t)s->start;
-    hdr[2] = 1; /* SERVICE_ERROR_NORMAL */
-    size_t off = 64;
-    uint64_t p;
-    p = (uint64_t)(uintptr_t)(buf + off); memcpy(buf + 16, &p, 8);
+    memset(buf, 0, sizeof *q);
+    q->type = SERVICE_WIN32_OWN_PROCESS;
+    q->start = (DWORD)s->start;
+    q->err = 1; /* SERVICE_ERROR_NORMAL */
+    size_t off = sizeof *q;
+    q->bin = (WCHAR *)(buf + off);
     put_wstr(buf, &off, cmd);
-    p = (uint64_t)(uintptr_t)(buf + off); memcpy(buf + 24, &p, 8);
+    q->group = (WCHAR *)(buf + off);
     put_wstr(buf, &off, "");                     /* load order group */
-    p = (uint64_t)(uintptr_t)(buf + off); memcpy(buf + 40, &p, 8);
+    q->deps = (WCHAR *)(buf + off);
     put_wstr(buf, &off, "");                     /* dependencies: empty list */
     buf[off++] = 0;
     buf[off++] = 0;
-    p = (uint64_t)(uintptr_t)(buf + off); memcpy(buf + 48, &p, 8);
+    q->start_name = (WCHAR *)(buf + off);
     put_wstr(buf, &off, "LocalSystem");
-    p = (uint64_t)(uintptr_t)(buf + off); memcpy(buf + 56, &p, 8);
+    q->display = (WCHAR *)(buf + off);
     put_wstr(buf, &off, s->name);
     free(cmd);
     aw_set_last_error(0);
@@ -490,8 +495,8 @@ API(advapi32, BOOL, GetTokenInformation, (HANDLE token, DWORD cls, void *buf, DW
     uint8_t tmp[64];
     DWORD size;
     if (cls == TOKEN_USER_CLASS || cls == TOKEN_OWNER_CLASS || cls == TOKEN_PRIMARY_GROUP_CLASS) {
-        /* SID_AND_ATTRIBUTES for TokenUser (16 bytes), a bare pointer for the other two */
-        size = (cls == TOKEN_USER_CLASS ? 16 : sizeof(void *)) + sizeof(user_sid);
+        /* SID_AND_ATTRIBUTES for TokenUser (2 pointers' worth), a bare pointer for the other two */
+        size = (cls == TOKEN_USER_CLASS ? 2 * sizeof(void *) : sizeof(void *)) + sizeof(user_sid);
     } else if (cls == TOKEN_STATISTICS_CLASS) {
         size = 56;
     } else if (cls == TOKEN_ELEVATION_TYPE_CLASS || cls == TOKEN_ELEVATION_CLASS) {
@@ -499,7 +504,7 @@ API(advapi32, BOOL, GetTokenInformation, (HANDLE token, DWORD cls, void *buf, DW
         memcpy(tmp, &v, 4);
         size = 4;
     } else if (cls == TOKEN_INTEGRITY_LEVEL_CLASS) {
-        size = 28; /* TOKEN_MANDATORY_LABEL followed by its SID, sized up front */
+        size = 2 * sizeof(void *) + 12; /* TOKEN_MANDATORY_LABEL followed by its SID, sized up front */
     } else {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return FALSE;
@@ -513,10 +518,10 @@ API(advapi32, BOOL, GetTokenInformation, (HANDLE token, DWORD cls, void *buf, DW
     if (cls == TOKEN_USER_CLASS || cls == TOKEN_OWNER_CLASS || cls == TOKEN_PRIMARY_GROUP_CLASS) {
         /* the SID pointer must refer to the caller's buffer, so the record is built in place */
         uint8_t *out = buf;
-        size_t off = cls == TOKEN_USER_CLASS ? 16 : sizeof(void *);
-        uint64_t sp = (uint64_t)(uintptr_t)(out + off);
+        size_t off = cls == TOKEN_USER_CLASS ? 2 * sizeof(void *) : sizeof(void *);
+        void *sp = out + off;
         memset(out, 0, size);
-        memcpy(out, &sp, 8);
+        memcpy(out, &sp, sizeof sp);
         memcpy(out + off, current_user_sid(), sizeof(user_sid));
     } else if (cls == TOKEN_STATISTICS_CLASS) {
         uint8_t *out = buf;
@@ -529,12 +534,12 @@ API(advapi32, BOOL, GetTokenInformation, (HANDLE token, DWORD cls, void *buf, DW
     } else if (cls == TOKEN_INTEGRITY_LEVEL_CLASS) {
         /* the label's SID pointer must refer to the caller's buffer, so the record is built in place */
         uint8_t *out = buf;
-        uint8_t *sid = out + 16;
-        uint64_t sp = (uint64_t)(uintptr_t)sid;
-        memset(out, 0, 28);
-        memcpy(out, &sp, 8);
+        uint8_t *sid = out + 2 * sizeof(void *);
+        void *sp = sid;
+        memset(out, 0, size);
+        memcpy(out, &sp, sizeof sp);
         uint32_t attr = SE_GROUP_INTEGRITY;
-        memcpy(out + 8, &attr, 4);
+        memcpy(out + sizeof(void *), &attr, 4);
         sid[0] = 1;  /* revision */
         sid[1] = 1;  /* one sub-authority */
         sid[7] = 16; /* mandatory label authority 0x10 */

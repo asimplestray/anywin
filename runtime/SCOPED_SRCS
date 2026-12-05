@@ -59,6 +59,7 @@ runtime/toolhelp.c
 runtime/k32_file.c
 runtime/k32_misc.c
 runtime/k32_locale.c
+runtime/k32_locale_enum.c
 runtime/k32_proc.c
 runtime/k32_pipe.c
 runtime/k32_comm.c
@@ -74,6 +75,7 @@ runtime/user32_clip.c
 runtime/user32_misc.c
 runtime/controls/treeview.c
 runtime/controls/listbox.c
+runtime/controls/tab.c
 runtime/winspool.c
 # SuperTuxKart bring-up
 runtime/msvcrt2.c
@@ -93,6 +95,9 @@ runtime/vulkan_thunks.c
 runtime/gdi_d3dkmt.c
 runtime/callcount.c
 runtime/cxx_eh.c
+runtime/cxx_except.c
+runtime/cxx_exception_ptr.c
+runtime/cxx_frame_x64.c
 runtime/ucrt_math.c
 runtime/k32_mem.c
 runtime/k32_sysinfo.c
@@ -102,6 +107,7 @@ runtime/k32_fiber.c
 runtime/ucrt_scanf.c
 runtime/ucrt_stdio.c
 runtime/ucrt_io.c
+runtime/msvcrt_time_abi.c
 runtime/k32_fs.c
 runtime/ucrt_rt.c
 runtime/k32_procx.c
@@ -110,10 +116,16 @@ runtime/k32_nls.c
 runtime/advapi32_more.c
 runtime/misc_dlls.c
 runtime/winmm_midi.c
+runtime/winmm_playsound.c
 runtime/user32_winsta.c
 runtime/iphlpapi_if.c
 runtime/ws2_sock.c
 runtime/gdi_fontres.c
+runtime/gdi_rgn.c
+runtime/gdi_path.c
+runtime/gdi_stretch.c
+runtime/gdi_dib.c
+runtime/gdi_fontenum.c
 runtime/usp10.c
 runtime/font_list.c
 runtime/k32_hwinfo.c
@@ -142,6 +154,9 @@ runtime/shlwapi.c
 runtime/user32_hook.c
 runtime/user32_string.c
 runtime/user32_layered.c
+runtime/user32_menures.c
+runtime/user32_accel.c
+runtime/user32_wndrgn.c
 runtime/winmm_volume.c
 # UCRT / msvcrt.dll gap closing (locale, undecorator, C++ support, stdlib extras)
 runtime/ucrt_locale.c
@@ -179,3 +194,4 @@ runtime/k32_psapi.c
 runtime/dinput8.c
 # Name, service, protocol and user lookups without glibc NSS
 runtime/net_resolv.c
+# runtime/steamclient.c is not listed: it is libanywin_steam.o, linked only with --steam (Makefile)

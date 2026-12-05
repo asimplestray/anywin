@@ -944,14 +944,14 @@ API(kernel32, void, Sleep, (DWORD ms))
     while (nanosleep(&ts, &ts) == -1 && errno == EINTR)
         ;
 }
+static DWORD wait_alertable(DWORD n, const HANDLE *hs, BOOL all, DWORD ms);
 API(kernel32, DWORD, SleepEx, (DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192; /* WAIT_IO_COMPLETION */
-    __aw_kernel32_Sleep(ms);
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    return 0;
+    if (!alertable) {
+        __aw_kernel32_Sleep(ms);
+        return 0;
+    }
+    return wait_alertable(0, NULL, FALSE, ms) == 192 ? 192 : 0; /* WAIT_IO_COMPLETION */
 }
 
 /* ---- waitable objects ------------------------------------------------------ */
@@ -1203,10 +1203,75 @@ static int64_t mono_ns(void)
     return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
-DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
+/* ---- APCs (QueueUserAPC) ---------------------------------------------------
+ * One FIFO per target thread id, under wait_lock: an alertable wait checks it in its loop, and
+ * QueueUserAPC wakes every waiter so that the target sees its APC. */
+typedef void(WINAPI *APCPROC)(ULONG_PTR);
+struct apc {
+    DWORD tid;
+    APCPROC fn;
+    ULONG_PTR arg;
+    struct apc *next;
+};
+static struct apc *apc_head, **apc_tail = &apc_head;
+
+static int apc_pending_locked(DWORD tid)
+{
+    for (struct apc *a = apc_head; a; a = a->next)
+        if (a->tid == tid)
+            return 1;
+    return 0;
+}
+
+/* runs the APCs queued for thread `tid` (the calling thread), in order; returns how many ran */
+int aw_apc_run(DWORD tid)
+{
+    struct apc *mine = NULL, **mt = &mine;
+    pthread_mutex_lock(&wait_lock);
+    for (struct apc **pp = &apc_head; *pp;) {
+        struct apc *a = *pp;
+        if (a->tid == tid) {
+            *pp = a->next;
+            a->next = NULL;
+            *mt = a;
+            mt = &a->next;
+        } else
+            pp = &a->next;
+    }
+    apc_tail = &apc_head;
+    while (*apc_tail)
+        apc_tail = &(*apc_tail)->next;
+    pthread_mutex_unlock(&wait_lock);
+    int n = 0;
+    while (mine) {
+        struct apc *a = mine;
+        mine = a->next;
+        a->fn(a->arg);
+        free(a);
+        n++;
+    }
+    return n;
+}
+
+static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alertable);
+
+DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms) { return wait_core(n, hs, all, ms, 0); }
+
+/* alertable waits: WAIT_IO_COMPLETION (192) after running the APCs that ended the wait. With n == 0
+ * it is an alertable sleep (SleepEx). */
+static DWORD wait_alertable(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
+{
+    DWORD r = wait_core(n, hs, all, ms, 1);
+    if (r == 192)
+        aw_apc_run(aw_current_tid());
+    return r;
+}
+
+static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alertable)
 {
     aw_object *objs[64];
-    if (n == 0 || n > 64) {
+    DWORD self = alertable ? aw_current_tid() : 0;
+    if ((n == 0 && !alertable) || n > 64) {
         aw_set_last_error(87);
         return (DWORD)-1;
     }
@@ -1229,11 +1294,15 @@ DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
     DWORD ret = 258; /* WAIT_TIMEOUT */
     pthread_mutex_lock(&wait_lock);
     for (;;) {
+        if (alertable && apc_pending_locked(self)) {
+            ret = 192; /* WAIT_IO_COMPLETION */
+            break;
+        }
         if (has_proc)
             for (DWORD i = 0; i < n; i++)
                 if (objs[i]->type == H_PROCESS && !objs[i]->finished)
                     aw_process_poll(objs[i]);
-        if (all) {
+        if (n && all) {
             DWORD ok = 0;
             for (DWORD i = 0; i < n; i++)
                 ok += check_obj(objs[i], 0);
@@ -1263,7 +1332,7 @@ DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
         if (has_proc && (rel < 0 || rel > 10000000))
             rel = 10000000; /* child processes are polled every 10 ms */
         if (!registered) {
-            for (DWORD i = 0; i < n; i++) {
+            for (DWORD i = 0; i < n; i++) { /* none for an alertable sleep: all_waiters wakes it */
                 nodes[i].w = &me;
                 nodes[i].prev = NULL;
                 nodes[i].next = objs[i]->wq;
@@ -1324,12 +1393,7 @@ int aw_obj_finished(aw_object *o) { return o->finished; }
 API(kernel32, DWORD, WaitForSingleObject, (HANDLE h, DWORD ms)) { return aw_wait_multiple(1, &h, FALSE, ms); }
 API(kernel32, DWORD, WaitForSingleObjectEx, (HANDLE h, DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(1, &h, FALSE, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
-    return r;
+    return alertable ? wait_alertable(1, &h, FALSE, ms) : aw_wait_multiple(1, &h, FALSE, ms);
 }
 API(kernel32, DWORD, WaitForMultipleObjects, (DWORD n, const HANDLE *h, BOOL all, DWORD ms))
 {
@@ -1337,12 +1401,38 @@ API(kernel32, DWORD, WaitForMultipleObjects, (DWORD n, const HANDLE *h, BOOL all
 }
 API(kernel32, DWORD, WaitForMultipleObjectsEx, (DWORD n, const HANDLE *h, BOOL all, DWORD ms, BOOL alertable))
 {
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(n, h, all, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
-    return r;
+    if (alertable && n == 0) /* an alertable sleep is SleepEx's job; with no handles this is invalid */
+        return aw_set_last_error(87), (DWORD)-1;
+    return alertable ? wait_alertable(n, h, all, ms) : aw_wait_multiple(n, h, all, ms);
+}
+
+API(kernel32, DWORD, QueueUserAPC, (APCPROC fn, HANDLE thread, ULONG_PTR arg))
+{
+    DWORD tid;
+    if (thread == (HANDLE)-2)
+        tid = aw_current_tid();
+    else {
+        aw_object *o = aw_handle_get(thread, H_THREAD);
+        if (!o)
+            return aw_set_last_error(6), 0;
+        if (o->finished)
+            return aw_set_last_error(31 /* ERROR_GEN_FAILURE */), 0;
+        tid = o->tid;
+    }
+    if (!fn)
+        return aw_set_last_error(87), 0;
+    struct apc *a = calloc(1, sizeof *a);
+    if (!a)
+        return aw_set_last_error(8), 0;
+    a->tid = tid;
+    a->fn = fn;
+    a->arg = arg;
+    pthread_mutex_lock(&wait_lock);
+    *apc_tail = a;
+    apc_tail = &a->next;
+    signal_all(); /* an alertable waiter re-checks its queue */
+    pthread_mutex_unlock(&wait_lock);
+    return 1;
 }
 API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BOOL alertable))
 {
@@ -1353,11 +1443,7 @@ API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BO
         __aw_kernel32_ReleaseMutex(sig);
     else if (o && o->type == H_SEM)
         __aw_kernel32_ReleaseSemaphore(sig, 1, NULL);
-    if (alertable && aw_apc_run(aw_current_tid()))
-        return 192;
-    DWORD r = aw_wait_multiple(1, &wait, FALSE, ms);
-    if (alertable && r == 258 && aw_apc_run(aw_current_tid()))
-        return 192;
+    DWORD r = alertable ? wait_alertable(1, &wait, FALSE, ms) : aw_wait_multiple(1, &wait, FALSE, ms);
     return r;
 }
 
@@ -1453,13 +1539,32 @@ API(kernel32, void, LeaveCriticalSection, (CRITICAL_SECTION * cs))
     }
 }
 
-/* SRW locks: one pointer-sized word = {word, seq}.
+/* SRW locks: one pointer-sized word.  x86-64 (8 bytes) = {word, seq}.
  * word: bit 0 exclusive owner, bits 1..30 reader count * 2, bit 31 "a thread may be sleeping".
  * Sleepers wait on seq; a release only bumps seq and makes the futex call when bit 31 is set,
- * so uncontended acquire/release stays in user space. */
+ * so uncontended acquire/release stays in user space.
+ * x86 (4 bytes, and the next word of a structure is another object): the word alone, sleepers wait
+ * on it expecting the value they saw with bit 31 set; every release clears bit 31 and wakes them. */
+#if AW_X86
+typedef struct { volatile int word; } SRW;
+#else
 typedef struct { volatile int word; volatile int seq; } SRW;
+#endif
 #define SRW_WAITERS ((int)0x80000000u)
 
+#if AW_X86
+#define SRW_SEQ(s) 0
+static void srw_sleep(SRW *s, int w, int seq)
+{
+    (void)seq;
+    /* publish that we sleep; if the word moved meanwhile, retry instead */
+    if (!(w & SRW_WAITERS) && !__sync_bool_compare_and_swap(&s->word, w, w | SRW_WAITERS))
+        return;
+    futex_wait(&s->word, w | SRW_WAITERS, NULL);
+}
+static void srw_wake(SRW *s) { futex_wake(&s->word, 0x7fffffff); }
+#else
+#define SRW_SEQ(s) __atomic_load_n(&(s)->seq, __ATOMIC_SEQ_CST)
 static void srw_sleep(SRW *s, int w, int seq)
 {
     /* publish that we sleep; if the word moved meanwhile, retry instead */
@@ -1472,6 +1577,7 @@ static void srw_wake(SRW *s)
     __sync_fetch_and_add(&s->seq, 1);
     futex_wake(&s->seq, 0x7fffffff);
 }
+#endif
 
 API(kernel32, void, InitializeSRWLock, (void **l)) { *l = NULL; }
 API(kernel32, void, AcquireSRWLockExclusive, (void **l))
@@ -1480,7 +1586,7 @@ API(kernel32, void, AcquireSRWLockExclusive, (void **l))
     if (__sync_bool_compare_and_swap(&s->word, 0, 1))
         return;
     for (;;) {
-        int seq = __atomic_load_n(&s->seq, __ATOMIC_SEQ_CST); /* before the word (see srw_sleep) */
+        int seq = SRW_SEQ(s); /* before the word (see srw_sleep) */
         int w = __atomic_load_n(&s->word, __ATOMIC_SEQ_CST);
         if (!(w & ~SRW_WAITERS)) {
             if (__sync_bool_compare_and_swap(&s->word, w, w | 1))
@@ -1506,7 +1612,7 @@ API(kernel32, void, AcquireSRWLockShared, (void **l))
 {
     SRW *s = (SRW *)l;
     for (;;) {
-        int seq = __atomic_load_n(&s->seq, __ATOMIC_SEQ_CST);
+        int seq = SRW_SEQ(s);
         int w = __atomic_load_n(&s->word, __ATOMIC_SEQ_CST);
         if (!(w & 1)) {
             if (__sync_bool_compare_and_swap(&s->word, w, w + 2))
@@ -1530,29 +1636,46 @@ API(kernel32, void, ReleaseSRWLockShared, (void **l))
         srw_wake(s);
 }
 
-/* condition variables: pointer-sized word = {seq, sleepers}; a wake makes the futex call only
- * when a thread sleeps (sleepers is raised before seq is read, both sequentially consistent). */
+/* condition variables: pointer-sized word; a wake makes the futex call only when a thread sleeps
+ * (sleepers is raised before seq is read, both sequentially consistent).
+ * x86-64 (8 bytes) = {seq, sleepers}.  x86 (4 bytes): one word, sleepers in the low 16 bits, seq in the
+ * high 16; a sleeper waits expecting the word it saw (a thread joining the sleepers in between only
+ * makes the call return early: a spurious wake-up, which condition variables allow). */
+#if AW_X86
+typedef struct { volatile unsigned w; } CV;
+#define CV_SEQ(c) (&(c)->w)
+#define CV_SEQ_ADD(c) __atomic_add_fetch(&(c)->w, 0x10000u, __ATOMIC_SEQ_CST)
+#define CV_SLEEPERS(c) (__atomic_load_n(&(c)->w, __ATOMIC_SEQ_CST) & 0xffffu)
+#define CV_SLEEP_ADD(c, d) __atomic_add_fetch(&(c)->w, (unsigned)(d), __ATOMIC_SEQ_CST)
+#define CV_SNAPSHOT(c) ((int)__atomic_load_n(&(c)->w, __ATOMIC_SEQ_CST))
+#else
 typedef struct { volatile int seq; volatile int sleepers; } CV;
+#define CV_SEQ(c) (&(c)->seq)
+#define CV_SEQ_ADD(c) __atomic_add_fetch(&(c)->seq, 1, __ATOMIC_SEQ_CST)
+#define CV_SLEEPERS(c) __atomic_load_n(&(c)->sleepers, __ATOMIC_SEQ_CST)
+#define CV_SLEEP_ADD(c, d) __atomic_add_fetch(&(c)->sleepers, (d), __ATOMIC_SEQ_CST)
+#define CV_SNAPSHOT(c) __atomic_load_n(&(c)->seq, __ATOMIC_SEQ_CST)
+#endif
 API(kernel32, void, InitializeConditionVariable, (void **cv)) { *cv = NULL; }
 API(kernel32, void, WakeConditionVariable, (void **cv))
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->seq, 1, __ATOMIC_SEQ_CST);
-    if (__atomic_load_n(&c->sleepers, __ATOMIC_SEQ_CST))
-        futex_wake(&c->seq, 1);
+    CV_SEQ_ADD(c);
+    if (CV_SLEEPERS(c))
+        futex_wake((volatile int *)CV_SEQ(c), 1);
 }
 API(kernel32, void, WakeAllConditionVariable, (void **cv))
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->seq, 1, __ATOMIC_SEQ_CST);
-    if (__atomic_load_n(&c->sleepers, __ATOMIC_SEQ_CST))
-        futex_wake(&c->seq, 0x7fffffff);
+    CV_SEQ_ADD(c);
+    if (CV_SLEEPERS(c))
+        futex_wake((volatile int *)CV_SEQ(c), 0x7fffffff);
 }
 static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(void *), void *arg)
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->sleepers, 1, __ATOMIC_SEQ_CST);
-    int seq = __atomic_load_n(&c->seq, __ATOMIC_SEQ_CST);
+    CV_SLEEP_ADD(c, 1);
+    int seq = CV_SNAPSHOT(c);
     unlock(arg);
     struct timespec ts, *pts = NULL;
     if (ms != 0xffffffff) {
@@ -1560,9 +1683,9 @@ static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(vo
         ts.tv_nsec = (long)(ms % 1000) * 1000000;
         pts = &ts;
     }
-    long r = syscall(SYS_futex, &c->seq, FUTEX_WAIT_PRIVATE, seq, pts, NULL, 0);
+    long r = syscall(SYS_futex, CV_SEQ(c), FUTEX_WAIT_PRIVATE, seq, pts, NULL, 0);
     int timedout = r == -1 && errno == ETIMEDOUT;
-    __atomic_sub_fetch(&c->sleepers, 1, __ATOMIC_SEQ_CST);
+    CV_SLEEP_ADD(c, -1);
     lock(arg);
     if (timedout) {
         aw_set_last_error(1460); /* ERROR_TIMEOUT */
@@ -1701,8 +1824,12 @@ API(kernel32, void *, TlsGetValue, (DWORD i))
 {
     if (__builtin_expect(i < 64, 1)) { /* TEB TlsSlots at 0x1480; success clears the last error */
         void *v;
+#if AW_X86
+        __asm__ volatile("movl %%fs:0xe10(,%1,4), %0\n\tmovl $0, %%fs:0x34" : "=r"(v) : "r"(i) : "memory");
+#else
         __asm__ volatile("movq %%gs:0x1480(,%1,8), %0\n\tmovl $0, %%gs:0x68"
                          : "=r"(v) : "r"((uint64_t)i) : "memory");
+#endif
         return v;
     }
     if (i >= 1088) {
@@ -1781,7 +1908,11 @@ void aw_fls_thread_exit(void)
 
 /* ---- Interlocked SList ------------------------------------------------------ */
 typedef struct SLIST_ENTRY { struct SLIST_ENTRY *Next; } SLIST_ENTRY;
+#if AW_X86 /* 8 bytes: Next, Depth, Sequence */
+typedef struct { SLIST_ENTRY *head; uint16_t depth, seq; } __attribute__((aligned(8))) SLIST_HEADER;
+#else
 typedef struct { SLIST_ENTRY *head; uint64_t depth; } __attribute__((aligned(16))) SLIST_HEADER;
+#endif
 static pthread_mutex_t slist_lock = PTHREAD_MUTEX_INITIALIZER;
 API(kernel32, void, InitializeSListHead, (SLIST_HEADER * h)) { memset(h, 0, sizeof *h); }
 API(kernel32, SLIST_ENTRY *, InterlockedPushEntrySList, (SLIST_HEADER * h, SLIST_ENTRY *e))

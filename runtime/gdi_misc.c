@@ -110,57 +110,114 @@ API(gdi32, HBITMAP, CreateBitmap, (int w, int h, UINT planes, UINT bpp, const vo
     return (HBITMAP)gdi_obj_handle(o);
 }
 
-API(gdi32, int, GetObjectA, (HGDIOBJ h, int count, void *buf))
+/* DIBSECTION layout (Win32 ABI): BITMAP holds a pointer, so 84 bytes on x86 and 96 on x64 */
+typedef struct {
+    aw_bitmap dsBm;
+    aw_bmi_header dsBmih;
+    DWORD dsBitfields[3];
+    HANDLE dshSection;
+    DWORD dsOffset;
+} aw_dibsection;
+
+/* copy what an object reports into buf: at most count bytes, the size reported when buf is NULL */
+static int put_obj(void *buf, int count, const void *data, int size)
+{
+    if (!buf)
+        return size;
+    if (count <= 0)
+        return 0;
+    int n = count < size ? count : size;
+    memcpy(buf, data, (size_t)n);
+    return n;
+}
+
+static void font_logfont(const gdi_obj *o, aw_logfontw *lf)
+{
+    if (o->ext) {
+        *lf = *(const aw_logfontw *)o->ext;
+        return;
+    }
+    /* a font made without a LOGFONT: describe it from its metrics */
+    memset(lf, 0, sizeof *lf);
+    const aw_font_metrics *m = font_metrics(o->u.font);
+    lf->lfHeight = m->height;
+    lf->lfWeight = m->weight;
+    lf->lfItalic = (BYTE)(m->italic != 0);
+    lf->lfUnderline = (BYTE)(m->underline != 0);
+    lf->lfStrikeOut = (BYTE)(m->strikeout != 0);
+    lf->lfCharSet = 1; /* DEFAULT_CHARSET */
+    lf->lfPitchAndFamily = (BYTE)(m->fixed_pitch ? 1 : 2);
+    WCHAR *w = aw_u2w(m->face, -1);
+    for (int i = 0; w && i < 31 && w[i]; i++)
+        lf->lfFaceName[i] = w[i];
+    free(w);
+}
+
+static int get_object(HGDIOBJ h, int count, void *buf, int wide)
 {
     gdi_obj *o = gdi_get(h, 0);
     if (!o) {
         aw_set_last_error(AW_ERR_INVALID_PARAMETER);
         return 0;
     }
-    /* sizes of what each object type reports (GetObject semantics) */
     switch (o->type) {
     case GDI_OBJ_PEN: {
         aw_logpen p = {o->u.pen.style, {o->u.pen.width, 0}, o->u.pen.color};
-        if (!buf) return sizeof p;
-        memcpy(buf, &p, count < (int)sizeof p ? (size_t)count : sizeof p);
-        return count < (int)sizeof p ? count : (int)sizeof p;
+        return put_obj(buf, count, &p, sizeof p);
     }
     case GDI_OBJ_BRUSH: {
-        aw_logbrush b = {(UINT)o->u.brush.style, o->u.brush.color, 0};
-        if (!buf) return sizeof b;
-        memcpy(buf, &b, count < (int)sizeof b ? (size_t)count : sizeof b);
-        return count < (int)sizeof b ? count : (int)sizeof b;
+        aw_logbrush b = {(UINT)o->u.brush.style, o->u.brush.color,
+                         o->u.brush.style == BS_HATCHED ? (ULONG_PTR)o->u.brush.hatch : 0};
+        return put_obj(buf, count, &b, sizeof b);
     }
     case GDI_OBJ_FONT: {
-        LOGFONTA lf;
-        memset(&lf, 0, sizeof lf);
-        const aw_font_metrics *m = font_metrics(o->u.font);
-        lf.lfHeight = m->height;
-        lf.lfWeight = m->weight;
-        lf.lfItalic = (BYTE)(m->italic != 0);
-        lf.lfUnderline = (BYTE)(m->underline != 0);
-        lf.lfStrikeOut = (BYTE)(m->strikeout != 0);
-        lf.lfCharSet = 1; /* DEFAULT_CHARSET */
-        lf.lfOutPrecision = 0;
-        lf.lfClipPrecision = 0;
-        lf.lfQuality = 0;
-        lf.lfPitchAndFamily = (BYTE)(m->fixed_pitch ? 1 : 2);
-        memcpy(lf.lfFaceName, m->face, sizeof lf.lfFaceName - 1);
-        if (!buf) return sizeof lf;
-        memcpy(buf, &lf, count < (int)sizeof lf ? (size_t)count : sizeof lf);
-        return count < (int)sizeof lf ? count : (int)sizeof lf;
+        aw_logfontw lw;
+        font_logfont(o, &lw);
+        if (wide)
+            return put_obj(buf, count, &lw, sizeof lw);
+        LOGFONTA la;
+        memcpy(&la, &lw, offsetof(LOGFONTA, lfFaceName));
+        memset(la.lfFaceName, 0, sizeof la.lfFaceName);
+        int n = aw_w2u_buf(lw.lfFaceName, -1, la.lfFaceName, (int)sizeof la.lfFaceName - 1);
+        if (n < 0)
+            la.lfFaceName[0] = 0;
+        la.lfFaceName[sizeof la.lfFaceName - 1] = 0;
+        return put_obj(buf, count, &la, sizeof la);
     }
     case GDI_OBJ_BITMAP: {
-        aw_bitmap bm;
-        memset(&bm, 0, sizeof bm);
-        bm.bmWidth = o->u.bmp->w;
-        bm.bmHeight = o->u.bmp->h;
-        bm.bmWidthBytes = o->u.bmp->w * 4;
-        bm.bmPlanes = 1;
-        bm.bmBitsPixel = 32;
-        if (!buf) return sizeof bm;
-        memcpy(buf, &bm, count < (int)sizeof bm ? (size_t)count : sizeof bm);
-        return count < (int)sizeof bm ? count : (int)sizeof bm;
+        const aw_surface *sf = o->u.bmp;
+        const gdi_dibinfo *di = o->ext; /* set for DIB sections */
+        aw_dibsection ds;
+        memset(&ds, 0, sizeof ds);
+        ds.dsBm.bmWidth = sf->w;
+        ds.dsBm.bmHeight = sf->h;
+        ds.dsBm.bmWidthBytes = sf->w * 4;
+        ds.dsBm.bmPlanes = 1;
+        ds.dsBm.bmBitsPixel = 32;
+        if (!buf)
+            return sizeof(aw_bitmap);
+        if (di) {
+            ds.dsBm.bmBits = sf->mem;
+            if (count >= (int)sizeof ds) {
+                ds.dsBmih.biSize = sizeof ds.dsBmih;
+                ds.dsBmih.biWidth = sf->w;
+                ds.dsBmih.biHeight = sf->h; /* positive even for a top-down section, as Windows */
+                ds.dsBmih.biPlanes = 1;
+                ds.dsBmih.biBitCount = 32;
+                ds.dsBmih.biCompression = di->compression;
+                ds.dsBmih.biSizeImage = (DWORD)(sf->w * 4 * sf->h);
+                if (di->compression == 3 /* BI_BITFIELDS */)
+                    memcpy(ds.dsBitfields, di->masks, sizeof ds.dsBitfields);
+                ds.dshSection = di->section;
+                ds.dsOffset = di->offset;
+                memcpy(buf, &ds, sizeof ds);
+                return sizeof ds;
+            }
+        }
+        if (count < (int)sizeof(aw_bitmap))
+            return 0;
+        memcpy(buf, &ds.dsBm, sizeof ds.dsBm);
+        return sizeof(aw_bitmap);
     }
     case GDI_OBJ_PAL: {
         WORD n = (WORD)o->u.pal.n;
@@ -170,11 +227,18 @@ API(gdi32, int, GetObjectA, (HGDIOBJ h, int count, void *buf))
         memcpy(buf, &n, sizeof n);
         return sizeof n;
     }
+    case GDI_OBJ_REGION:
+    case GDI_OBJ_DC:
+    case GDI_OBJ_MEMDC:
+        return 0; /* no object description, as Windows */
     default:
         aw_set_last_error(AW_ERR_INVALID_PARAMETER);
         return 0;
     }
 }
+
+API(gdi32, int, GetObjectA, (HGDIOBJ h, int count, void *buf)) { return get_object(h, count, buf, 0); }
+API(gdi32, int, GetObjectW, (HGDIOBJ h, int count, void *buf)) { return get_object(h, count, buf, 1); }
 
 API(gdi32, HGDIOBJ, GetCurrentObject, (HDC hdc, UINT type))
 {
@@ -214,7 +278,19 @@ API(gdi32, int, GetDIBits, (HDC hdc, HBITMAP hbm, UINT start, UINT lines, void *
         return 0;
     }
     int bottom_up = bmi->bmiHeader.biHeight >= 0;
-    if (!bits) {
+    if (!bits || bmi->bmiHeader.biBitCount == 0) {
+        /* biBitCount 0 asks for the bitmap's description only, bits or not (Windows, Wine) */
+        if (bits && bmi->bmiHeader.biSize >= sizeof bmi->bmiHeader) {
+            memset(&bmi->bmiHeader, 0, sizeof bmi->bmiHeader);
+            bmi->bmiHeader.biSize = sizeof bmi->bmiHeader;
+            bmi->bmiHeader.biWidth = s->w;
+            bmi->bmiHeader.biHeight = s->h;
+            bmi->bmiHeader.biPlanes = 1;
+            bmi->bmiHeader.biBitCount = 32;
+            bmi->bmiHeader.biCompression = 0; /* BI_RGB */
+            bmi->bmiHeader.biSizeImage = (DWORD)(s->w * 4 * s->h);
+            return s->h;
+        }
         /* query: describe the bitmap in the caller's header, 32bpp BI_BITFIELDS (as a 32bpp display
          * does); the second call of the usual two-call sequence also gets the three channel masks */
         int have_format = bmi->bmiHeader.biBitCount != 0;
@@ -234,9 +310,27 @@ API(gdi32, int, GetDIBits, (HDC hdc, HBITMAP hbm, UINT start, UINT lines, void *
         return s->h;
     }
     int bpp = bmi->bmiHeader.biBitCount;
-    if (bpp != 24 && bpp != 32) {
+    if (bpp != 1 && bpp != 16 && bpp != 24 && bpp != 32) {
         aw_set_last_error(AW_ERR_INVALID_PARAMETER);
         return 0;
+    }
+    /* 16 bpp: 5-5-5, or the BI_BITFIELDS masks the caller put after the header (5-6-5) */
+    uint32_t m16[3] = {0x7C00u, 0x03E0u, 0x001Fu};
+    if (bpp == 16 && bmi->bmiHeader.biCompression == 3)
+        for (int i = 0; i < 3; i++)
+            m16[i] = ((DWORD *)bmi->bmiColors)[i];
+    int sh16[3], len16[3];
+    for (int i = 0; i < 3; i++) {
+        uint32_t m = m16[i];
+        sh16[i] = len16[i] = 0;
+        while (m && !(m & 1)) { m >>= 1; sh16[i]++; }
+        while (m & 1) { m >>= 1; len16[i]++; }
+        if (len16[i] > 8)
+            len16[i] = 8;
+    }
+    if (bpp == 1) { /* a black and white colour table; each pixel takes the nearer colour */
+        bmi->bmiColors[0] = 0x00000000u;
+        ((DWORD *)bmi->bmiColors)[1] = 0x00FFFFFFu;
     }
     if (start >= (UINT)s->h)
         return 0;
@@ -249,13 +343,28 @@ API(gdi32, int, GetDIBits, (HDC hdc, HBITMAP hbm, UINT start, UINT lines, void *
         int y = bottom_up ? s->h - 1 - (int)dib_row : (int)dib_row;
         const uint32_t *src = surface_row(s, y);
         uint8_t *dst = out + stride * i;
+        if (bpp == 1)
+            memset(dst, 0, stride);
         for (int x = 0; x < s->w; x++) {
             uint32_t px = src[x];
-            dst[x * (bpp / 8) + 0] = (uint8_t)px;
-            dst[x * (bpp / 8) + 1] = (uint8_t)(px >> 8);
-            dst[x * (bpp / 8) + 2] = (uint8_t)(px >> 16);
-            if (bpp == 32)
-                dst[x * 4 + 3] = 0;
+            uint32_t r = (px >> 16) & 0xFF, g = (px >> 8) & 0xFF, b = px & 0xFF;
+            if (bpp == 1) {
+                uint32_t d0 = r * r + g * g + b * b;
+                uint32_t d1 = (255 - r) * (255 - r) + (255 - g) * (255 - g) + (255 - b) * (255 - b);
+                if (d1 < d0)
+                    dst[x >> 3] |= (uint8_t)(0x80u >> (x & 7));
+            } else if (bpp == 16) {
+                uint32_t v = ((r >> (8 - len16[0])) << sh16[0]) | ((g >> (8 - len16[1])) << sh16[1]) |
+                             ((b >> (8 - len16[2])) << sh16[2]);
+                dst[2 * x] = (uint8_t)v;
+                dst[2 * x + 1] = (uint8_t)(v >> 8);
+            } else {
+                dst[x * (bpp / 8) + 0] = (uint8_t)b;
+                dst[x * (bpp / 8) + 1] = (uint8_t)g;
+                dst[x * (bpp / 8) + 2] = (uint8_t)r;
+                if (bpp == 32)
+                    dst[x * 4 + 3] = 0;
+            }
         }
     }
     return (int)lines;
@@ -424,13 +533,13 @@ API(gdi32, HGDIOBJ, SelectPalette, (HDC hdc, HPALETTE hpal, BOOL force_bkgd))
 {
     (void)force_bkgd;
     gdi_dc *d = gdi_get_dc(hdc);
-    if (!d || (hpal && !pal_obj(hpal))) {
-        aw_set_last_error(6);
+    if (!d || !pal_obj(hpal)) {
+        if (!d)
+            aw_set_last_error(6);
         return NULL;
     }
-    HGDIOBJ old = d->pal;
-    if (hpal)
-        gdi_ref_select(hpal);
+    HGDIOBJ old = d->pal; /* the default palette (stock) until another is selected */
+    gdi_ref_select(hpal);
     d->pal = hpal;
     gdi_ref_deselect(old);
     return old;

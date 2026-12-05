@@ -154,9 +154,94 @@ API(ws2_32, SOCKET, socket, (int af, int type, int protocol))
     return (SOCKET)fd;
 }
 
+/* Linux has no SO_EXCLUSIVEADDRUSE, and Windows cannot clear it once set, so remember per socket
+ * which of the two address-reuse modes it asked for and report FALSE for every other socket (the
+ * Windows default). The descriptor itself is the key: it is unique among live sockets, and
+ * closesocket drops the entry, so two sockets can never share state. */
+typedef struct sock_flags {
+    SOCKET s;
+    unsigned char excl, reuse;
+    struct sock_flags *next;
+} sock_flags;
+static sock_flags *g_sock_flags;
+static pthread_mutex_t g_sock_flags_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Caller holds g_sock_flags_lock. Find the entry for s, allocating it when `create` is set.
+ * Returns NULL when it is absent and cannot be allocated. Sets *created for a new entry. */
+static sock_flags *flags_find_locked(SOCKET s, int create, int *created)
+{
+    sock_flags *e = g_sock_flags;
+    while (e && e->s != s)
+        e = e->next;
+    if (!e && create) {
+        e = calloc(1, sizeof *e);
+        if (e) {
+            e->s = s;
+            e->next = g_sock_flags;
+            g_sock_flags = e;
+            if (created)
+                *created = 1;
+        }
+    }
+    return e;
+}
+
+/* Caller holds g_sock_flags_lock. */
+static void flags_drop_locked(sock_flags *e)
+{
+    sock_flags **pp = &g_sock_flags;
+    while (*pp && *pp != e)
+        pp = &(*pp)->next;
+    if (*pp) {
+        *pp = e->next;
+        free(e);
+    }
+}
+
+/* Windows reports FALSE unless SO_EXCLUSIVEADDRUSE was explicitly set. */
+static int flags_get_exclusive(SOCKET s)
+{
+    pthread_mutex_lock(&g_sock_flags_lock);
+    sock_flags *e = flags_find_locked(s, 0, NULL);
+    int v = e ? e->excl : 0;
+    pthread_mutex_unlock(&g_sock_flags_lock);
+    return v;
+}
+
+static void flags_forget(SOCKET s)
+{
+    pthread_mutex_lock(&g_sock_flags_lock);
+    sock_flags *e = flags_find_locked(s, 0, NULL);
+    if (e)
+        flags_drop_locked(e);
+    pthread_mutex_unlock(&g_sock_flags_lock);
+}
+
+/* The socket accept returns has the listening socket's properties, SO_EXCLUSIVEADDRUSE included:
+ * Windows keeps the port reserved while the accepted connection is alive. Copy the tracked flag to
+ * the new descriptor. The entries stay independently owned (closesocket drops each), and the
+ * accepted socket is already bound, so no kernel option changes. Returns 0 on success, -1 when the
+ * state cannot be recorded (the caller must not hand out a socket whose exclusivity was lost). */
+static int flags_inherit_exclusive(SOCKET dst, SOCKET src)
+{
+    int rc = 0;
+    pthread_mutex_lock(&g_sock_flags_lock);
+    sock_flags *se = flags_find_locked(src, 0, NULL);
+    if (se && se->excl) {
+        sock_flags *de = flags_find_locked(dst, 1, NULL);
+        if (de)
+            de->excl = 1;
+        else
+            rc = -1;
+    }
+    pthread_mutex_unlock(&g_sock_flags_lock);
+    return rc;
+}
+
 API(ws2_32, int, closesocket, (SOCKET s))
 {
     ws_async_forget((int)s);
+    flags_forget(s);
     if (close((int)s) < 0) {
         set_wsa(errno_to_wsa(errno));
         return SOCKET_ERROR;
@@ -203,6 +288,11 @@ API(ws2_32, SOCKET, accept, (SOCKET s, void *addr, int *addrlen))
     /* as on Windows, the accepted socket starts non-blocking when the listener is */
     if (fcntl((int)s, F_GETFL) & O_NONBLOCK)
         fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    if (flags_inherit_exclusive((SOCKET)fd, s) < 0) {
+        close(fd);
+        set_wsa(WSAENOBUFS);
+        return INVALID_SOCKET;
+    }
     ws_async_accepted((int)s);
     if (addr && addrlen) {
         int n = (int)sl < *addrlen ? (int)sl : *addrlen;
@@ -460,10 +550,105 @@ static int opt_to_linux(int level, int opt)
 
 typedef struct { unsigned short l_onoff, l_linger; } win_linger;
 
+/* F_GETFD succeeds for files, pipes and terminals too, so it cannot tell a socket from another
+ * descriptor. SO_TYPE is answered only by sockets. */
+static int fd_is_socket(SOCKET s)
+{
+    int type = 0;
+    socklen_t sl = sizeof type;
+    return getsockopt((int)s, SOL_SOCKET, SO_TYPE, &type, &sl) == 0;
+}
+
+/* Fetch a 4-byte setsockopt value; 0 when the caller's buffer is too small. */
+static int get_opt_int(const char *optval, int optlen, int *out)
+{
+    if (!optval || optlen < (int)sizeof *out)
+        return 0;
+    memcpy(out, optval, sizeof *out);
+    return 1;
+}
+
 API(ws2_32, int, setsockopt, (SOCKET s, int level, int optname, const char *optval, int optlen))
 {
     int lvl = level == WS2_SOL_SOCKET ? SOL_SOCKET : level;
     int opt = opt_to_linux(level, optname);
+    if (level == WS2_SOL_SOCKET && (uint32_t)optname == (uint32_t)WS2_SO_EXCLUSIVEADDRUSE) {
+        /* Linux already refuses a second bind unless SO_REUSEADDR was set, so an exclusive socket
+         * keeps it off. The conflict check, the kernel call and the recorded state share one
+         * critical section, so a concurrent SO_REUSEADDR cannot end up with both flags set. */
+        int on = 0, err = 0;
+        if (!get_opt_int(optval, optlen, &on)) {
+            set_wsa(WSAEFAULT);
+            return SOCKET_ERROR;
+        }
+        if (!fd_is_socket(s)) {
+            set_wsa(WSAENOTSOCK);
+            return SOCKET_ERROR;
+        }
+        if (!on)
+            return 0; /* Windows cannot clear it once set; FALSE is accepted and ignored. */
+        pthread_mutex_lock(&g_sock_flags_lock);
+        sock_flags *e = flags_find_locked(s, 1, NULL);
+        if (!e) {
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(WSAENOBUFS);
+            return SOCKET_ERROR;
+        }
+        if (e->reuse) {
+            /* A socket that already allows address reuse cannot also be exclusive. */
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(WSAEINVAL);
+            return SOCKET_ERROR;
+        }
+        int off = 0;
+        if (setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, &off, sizeof off) < 0) {
+            err = errno_to_wsa(errno);
+            e->excl = 0;
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(err);
+            return SOCKET_ERROR;
+        }
+        e->excl = 1;
+        pthread_mutex_unlock(&g_sock_flags_lock);
+        return 0;
+    }
+    if (level == WS2_SOL_SOCKET && (uint32_t)optname == (uint32_t)WS2_SO_REUSEADDR) {
+        /* The reverse order: an exclusive socket cannot start allowing reuse, and Windows reports
+         * WSAEINVAL without changing either setting. The tracking entry is allocated before the
+         * kernel option changes, so a failed allocation leaves the socket untouched, and the whole
+         * check-apply-record sequence is one critical section. The tracked flag is committed only
+         * after the kernel accepts the option, so a failed setsockopt leaves no stale metadata for
+         * a descriptor a later socket() reuses. */
+        int on = 0, created = 0, err = 0;
+        if (!get_opt_int(optval, optlen, &on)) {
+            set_wsa(WSAEFAULT);
+            return SOCKET_ERROR;
+        }
+        pthread_mutex_lock(&g_sock_flags_lock);
+        sock_flags *e = flags_find_locked(s, 1, &created);
+        if (!e) {
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(WSAENOBUFS);
+            return SOCKET_ERROR;
+        }
+        if (on && e->excl) {
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(WSAEINVAL);
+            return SOCKET_ERROR;
+        }
+        int linux_on = on ? 1 : 0;
+        if (setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, &linux_on, sizeof linux_on) < 0) {
+            err = errno_to_wsa(errno);
+            if (created)
+                flags_drop_locked(e); /* the entry was only allocated for this call */
+            pthread_mutex_unlock(&g_sock_flags_lock);
+            set_wsa(err);
+            return SOCKET_ERROR;
+        }
+        e->reuse = on ? 1 : 0;
+        pthread_mutex_unlock(&g_sock_flags_lock);
+        return 0;
+    }
     if (opt < 0 || !optval) {
         set_wsa(WSAENOPROTOOPT);
         return SOCKET_ERROR;
@@ -508,6 +693,22 @@ API(ws2_32, int, getsockopt, (SOCKET s, int level, int optname, char *optval, in
 {
     int lvl = level == WS2_SOL_SOCKET ? SOL_SOCKET : level;
     int opt = opt_to_linux(level, optname);
+    if (level == WS2_SOL_SOCKET && (uint32_t)optname == (uint32_t)WS2_SO_EXCLUSIVEADDRUSE) {
+        /* Windows reports FALSE unless SO_EXCLUSIVEADDRUSE was explicitly set. */
+        int v = 0;
+        if (!optval || !optlen || *optlen < (int)sizeof v) {
+            set_wsa(WSAEFAULT);
+            return SOCKET_ERROR;
+        }
+        if (!fd_is_socket(s)) {
+            set_wsa(WSAENOTSOCK);
+            return SOCKET_ERROR;
+        }
+        v = flags_get_exclusive(s);
+        memcpy(optval, &v, sizeof v);
+        *optlen = sizeof v;
+        return 0;
+    }
     if (opt < 0 || !optval || !optlen) {
         set_wsa(WSAENOPROTOOPT);
         return SOCKET_ERROR;

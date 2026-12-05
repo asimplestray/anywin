@@ -2,7 +2,10 @@
  *
  * Vulkan structures have the same layout on Win64 and x86-64 Linux, so almost every command is passed
  * through unchanged by a generated ms_abi -> SysV thunk (vulkan_thunks.c, tools/gen_vk_thunks.py) that
- * jumps through vk_slot[i].  This file holds what is not a plain pass-through:
+ * jumps through vk_slot[i].  On x86 (PE32) the thunks are stdcall -> cdecl and convert the structures
+ * whose layout differs (Win32 aligns 64-bit members to 8, the host's i386 libvulkan to 4): see
+ * vulkan_conv32.c, and vulkan_x86.c for the x86-only commands and callbacks.  This file holds what is not
+ * a plain pass-through:
  *  - vkGetInstanceProcAddr / vkGetDeviceProcAddr: name -> thunk, filling vk_slot[] from the host;
  *  - the window system: VK_KHR_win32_surface is offered to the program and backed by the host's
  *    VK_KHR_xcb_surface.  vkCreateWin32SurfaceKHR gives the HWND an X child window covering its client
@@ -20,6 +23,22 @@
 #include "user32_int.h"
 #include <dlfcn.h>
 #include <pthread.h>
+#if AW_X86
+#include "vulkan_conv.h"
+/* the host can call the program's allocation callbacks (converted to cdecl); on x86-64 pAllocator is NULL */
+#define VK_ALLOC(a) aw_vk_alloc_conv(a)
+#else
+#define VK_ALLOC(a) ((void)(a), (const void *)NULL)
+#endif
+
+#if AW_X86
+/* The host's i386 libraries assume a 16-byte aligned stack at their entry; a Windows x86 caller gives 4.
+ * -mstackrealign alone realigns only the functions that need it themselves, so every function that calls
+ * into the host is marked to realign (the generated thunks do the same). */
+#define VKA __attribute__((force_align_arg_pointer))
+#else
+#define VKA
+#endif
 
 #pragma weak dlopen
 #pragma weak dlsym
@@ -37,6 +56,7 @@ typedef void (*PFN_void)(void);
 #define VK_ERROR_INITIALIZATION_FAILED (-3)
 #define VK_ERROR_EXTENSION_NOT_PRESENT (-7)
 #define VK_ERROR_NATIVE_WINDOW_IN_USE_KHR (-1000000001)
+#define ST_INSTANCE_CREATE_INFO 1
 #define ST_XCB_SURFACE_CREATE_INFO 1000005000
 #define ST_DEBUG_REPORT_CALLBACK_CREATE_INFO 1000011000
 #define ST_DEBUG_UTILS_MESSENGER_CREATE_INFO 1000128004
@@ -96,6 +116,11 @@ extern const unsigned char vk_level[];
 extern void *const vk_stub[];
 extern const int vk_next;
 extern const char *const vk_ext_names[];
+#if AW_X86
+extern const unsigned char vk_cmd_ok[];                 /* commands that can be converted */
+extern const char *const vk_x86_hidden_ext[];           /* extensions that cannot */
+extern const char *const vk_x86_extra_ext[];            /* callback extensions that can */
+#endif
 
 /* ------------------------------------------------------------------ host side (SysV) */
 typedef PFN_void (*pfn_gipa)(VkInstance, const char *);
@@ -139,8 +164,11 @@ static const char *const blocked_cmds[] = {
     "vkCreateXlibSurfaceKHR", "vkGetPhysicalDeviceXlibPresentationSupportKHR", "vkCreateXcbSurfaceKHR",
     "vkGetPhysicalDeviceXcbPresentationSupportKHR", "vkCreateWaylandSurfaceKHR",
     "vkGetPhysicalDeviceWaylandPresentationSupportKHR", "vkAcquireXlibDisplayEXT", "vkGetRandROutputDisplayEXT",
+#if !AW_X86 /* x86 wraps the callbacks (vulkan_x86.c) */
     "vkCreateDebugUtilsMessengerEXT", "vkDestroyDebugUtilsMessengerEXT", "vkSubmitDebugUtilsMessageEXT",
-    "vkCreateDebugReportCallbackEXT", "vkDestroyDebugReportCallbackEXT", "vkDebugReportMessageEXT", NULL};
+    "vkCreateDebugReportCallbackEXT", "vkDestroyDebugReportCallbackEXT", "vkDebugReportMessageEXT",
+#endif
+    NULL};
 
 static int in_list(const char *const *l, const char *s)
 {
@@ -166,9 +194,29 @@ static int sorted_index(const char *const *tab, int n, const char *name)
 }
 
 static int cmd_index(const char *name) { return sorted_index(vk_names, vk_ncmds, name); }
+int aw_vk_cmd_index(const char *name) { return cmd_index(name); }
+
+/* a command that the program may be given (x86: one the thunks can convert) */
+static int cmd_offered(int i)
+{
+#if AW_X86
+    return vk_cmd_ok[i];
+#else
+    (void)i;
+    return 1;
+#endif
+}
 
 static int ext_visible(const char *name)
 {
+#if AW_X86
+    if (in_list(vk_x86_hidden_ext, name))
+        return 0;
+#endif
+#if AW_X86
+    if (in_list(vk_x86_extra_ext, name))
+        return 1;
+#endif
     return sorted_index(vk_ext_names, vk_next, name) >= 0 && !in_list(hidden_ext, name);
 }
 
@@ -410,7 +458,7 @@ static VkResult ext_reply(VkExtensionProperties *all, uint32_t n, int add_win32,
     return c < k ? VK_INCOMPLETE : VK_SUCCESS;
 }
 
-API(vulkan_1, VkResult, vkEnumerateInstanceExtensionProperties,
+API(vulkan_1, VKA VkResult, vkEnumerateInstanceExtensionProperties,
     (const char *layer, uint32_t *count, VkExtensionProperties *props))
 {
     if (!count)
@@ -445,7 +493,7 @@ API(vulkan_1, VkResult, vkEnumerateInstanceExtensionProperties,
     return VK_ERROR_INITIALIZATION_FAILED;
 }
 
-API(vulkan_1, VkResult, vkEnumerateDeviceExtensionProperties,
+API(vulkan_1, VKA VkResult, vkEnumerateDeviceExtensionProperties,
     (VkPhysicalDevice pd, const char *layer, uint32_t *count, VkExtensionProperties *props))
 {
     pfn_enum_dev_ext fn = (pfn_enum_dev_ext)vk_slot[cmd_index("vkEnumerateDeviceExtensionProperties")];
@@ -475,7 +523,7 @@ API(vulkan_1, VkResult, vkEnumerateDeviceExtensionProperties,
     return VK_ERROR_INITIALIZATION_FAILED;
 }
 
-API(vulkan_1, VkResult, vkEnumerateInstanceLayerProperties, (uint32_t *count, void *props))
+API(vulkan_1, VKA VkResult, vkEnumerateInstanceLayerProperties, (uint32_t *count, void *props))
 {
     if (!count)
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -486,7 +534,7 @@ API(vulkan_1, VkResult, vkEnumerateInstanceLayerProperties, (uint32_t *count, vo
     return V.enum_layers(count, props);
 }
 
-API(vulkan_1, VkResult, vkEnumerateInstanceVersion, (uint32_t *version))
+API(vulkan_1, VKA VkResult, vkEnumerateInstanceVersion, (uint32_t *version))
 {
     if (!version)
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -528,9 +576,9 @@ static void chain_restore(struct unlinked *u, int n)
         u[n].prev->pNext = u[n].node;
 }
 
-API(vulkan_1, VkResult, vkCreateInstance, (const VkInstanceCreateInfo *ci, const void *alloc, VkInstance *out))
+static VkResult create_instance(const VkInstanceCreateInfo *ci, const void *alloc, VkInstance *out)
 {
-    (void)alloc; /* the host cannot call ms_abi allocation callbacks */
+    const void *host_alloc = VK_ALLOC(alloc); /* x86-64: the host cannot call ms_abi allocation callbacks */
     if (!vk_init())
         return VK_ERROR_INITIALIZATION_FAILED;
     if (!ci || !out)
@@ -554,11 +602,15 @@ API(vulkan_1, VkResult, vkCreateInstance, (const VkInstanceCreateInfo *ci, const
         ext[i] = e;
     }
     c.ppEnabledExtensionNames = ext;
+#if AW_X86 /* the debug callbacks are wrapped; the host would call a driver loading callback with cdecl */
+    static const int32_t drop[] = {ST_DIRECT_DRIVER_LOADING_LIST};
+#else
     static const int32_t drop[] = {ST_DEBUG_REPORT_CALLBACK_CREATE_INFO, ST_DEBUG_UTILS_MESSENGER_CREATE_INFO,
                                    ST_DIRECT_DRIVER_LOADING_LIST};
+#endif
     struct unlinked u[8];
-    int nu = chain_strip(&c, drop, 3, u, 8);
-    VkResult r = V.create_instance(&c, NULL, out);
+    int nu = chain_strip(&c, drop, (int)(sizeof drop / sizeof *drop), u, 8);
+    VkResult r = V.create_instance(&c, host_alloc, out);
     chain_restore(u, nu);
     free(ext);
     if (r == VK_SUCCESS)
@@ -567,11 +619,25 @@ API(vulkan_1, VkResult, vkCreateInstance, (const VkInstanceCreateInfo *ci, const
     return r;
 }
 
+API(vulkan_1, VKA VkResult, vkCreateInstance, (const VkInstanceCreateInfo *ci, const void *alloc, VkInstance *out))
+{
+#if AW_X86
+    /* the structures of the pNext chain (and the application info) in the host's layout */
+    struct vkc_arena A;
+    vkc_init(&A);
+    const struct vkc_desc *d = vkc_find(ST_INSTANCE_CREATE_INFO);
+    VkResult r = create_instance(ci && d ? vkc_in(&A, d - vkc_descs, ci, 1) : ci, alloc, out);
+    vkc_done(&A);
+    return r;
+#else
+    return create_instance(ci, alloc, out);
+#endif
+}
+
 /* ------------------------------------------------------------------ surfaces */
-API(vulkan_1, VkResult, vkCreateWin32SurfaceKHR,
+API(vulkan_1, VKA VkResult, vkCreateWin32SurfaceKHR,
     (VkInstance inst, const VkWin32SurfaceCreateInfoKHR *ci, const void *alloc, VkSurfaceKHR *out))
 {
-    (void)alloc;
     pfn_create_xcb create = vk_init() && V.gipa ? (pfn_create_xcb)V.gipa(inst, "vkCreateXcbSurfaceKHR") : NULL;
     if (!ci || !out || !create)
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -582,7 +648,7 @@ API(vulkan_1, VkResult, vkCreateWin32SurfaceKHR,
     if (!xid)
         return VK_ERROR_INITIALIZATION_FAILED;
     VkXcbSurfaceCreateInfoKHR x = {ST_XCB_SURFACE_CREATE_INFO, NULL, 0, conn, xid};
-    VkResult r = create(inst, &x, NULL, out);
+    VkResult r = create(inst, &x, VK_ALLOC(alloc), out);
     pthread_mutex_lock(&g_mu);
     if (r == VK_SUCCESS) {
         struct vksurf *s = calloc(1, sizeof *s);
@@ -597,12 +663,11 @@ API(vulkan_1, VkResult, vkCreateWin32SurfaceKHR,
     return r;
 }
 
-API(vulkan_1, void, vkDestroySurfaceKHR, (VkInstance inst, VkSurfaceKHR surface, const void *alloc))
+API(vulkan_1, VKA void, vkDestroySurfaceKHR, (VkInstance inst, VkSurfaceKHR surface, const void *alloc))
 {
-    (void)alloc;
     pfn_destroy_surface fn = vk_init() ? (pfn_destroy_surface)V.gipa(inst, "vkDestroySurfaceKHR") : NULL;
     if (fn && surface)
-        fn(inst, surface, NULL);
+        fn(inst, surface, VK_ALLOC(alloc));
     pthread_mutex_lock(&g_mu);
     for (struct vksurf **pp = &g_surfs; *pp; pp = &(*pp)->next)
         if ((*pp)->s == surface) {
@@ -615,7 +680,7 @@ API(vulkan_1, void, vkDestroySurfaceKHR, (VkInstance inst, VkSurfaceKHR surface,
     pthread_mutex_unlock(&g_mu);
 }
 
-API(vulkan_1, VkBool32, vkGetPhysicalDeviceWin32PresentationSupportKHR, (VkPhysicalDevice pd, uint32_t family))
+API(vulkan_1, VKA VkBool32, vkGetPhysicalDeviceWin32PresentationSupportKHR, (VkPhysicalDevice pd, uint32_t family))
 {
     pfn_xcb_support fn =
         vk_init() && g_instance ? (pfn_xcb_support)V.gipa(g_instance, "vkGetPhysicalDeviceXcbPresentationSupportKHR")
@@ -639,12 +704,12 @@ static int custom_cmd(const char *name)
     return in_list(custom, name);
 }
 
-API(vulkan_1, PFN_void, vkGetInstanceProcAddr, (VkInstance inst, const char *name))
+API(vulkan_1, VKA PFN_void, vkGetInstanceProcAddr, (VkInstance inst, const char *name))
 {
     if (!name || !vk_init())
         return NULL;
     int i = cmd_index(name);
-    if (i < 0 || in_list(blocked_cmds, name)) {
+    if (i < 0 || in_list(blocked_cmds, name) || !cmd_offered(i)) {
         TRACE("vulkan: vkGetInstanceProcAddr(%s): %s", name, i < 0 ? "unknown command" : "hidden");
         return NULL;
     }
@@ -667,12 +732,12 @@ API(vulkan_1, PFN_void, vkGetInstanceProcAddr, (VkInstance inst, const char *nam
     return (PFN_void)vk_stub[i];
 }
 
-API(vulkan_1, PFN_void, vkGetDeviceProcAddr, (VkDevice dev, const char *name))
+API(vulkan_1, VKA PFN_void, vkGetDeviceProcAddr, (VkDevice dev, const char *name))
 {
     if (!name || !dev || !vk_init())
         return NULL;
     int i = cmd_index(name);
-    if (i < 0 || in_list(blocked_cmds, name))
+    if (i < 0 || in_list(blocked_cmds, name) || !cmd_offered(i))
         return NULL;
     if (custom_cmd(name))
         return !strcmp(name, "vkGetDeviceProcAddr") ? (PFN_void)vk_stub[i] : NULL;

@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 extern int aw_msvcrt_fault_signal(int ws);
+extern void cxx_seh_caught(const void *rec); /* cxx_except.c */
 extern void WINAPI __aw_kernel32_ExitProcess(UINT);
 extern const char __aw_image_size[];
 
@@ -533,13 +534,19 @@ extern void aw_restore_context(const CONTEXT *c) __attribute__((noreturn));
 
 /* Resumes a context. The C frames of the dispatch/unwind that led here are abandoned: their
  * records go away, and a fault dispatch that ended this way is over. */
-static void resume_ctx(const CONTEXT *c)
+static int on_altstack(uint64_t sp)
 {
     stack_t ss;
-    int on_alt = !sigaltstack(NULL, &ss) && !(ss.ss_flags & SS_DISABLE) && (uint64_t)ss.ss_sp <= c->Rsp &&
-                 c->Rsp < (uint64_t)ss.ss_sp + ss.ss_size;
+    return !sigaltstack(NULL, &ss) && !(ss.ss_flags & SS_DISABLE) && (uint64_t)ss.ss_sp <= sp &&
+           sp < (uint64_t)ss.ss_sp + ss.ss_size;
+}
+
+/* the walk records and fault state of the dispatches that running at rsp abandons */
+static void abandon_below(uint64_t rsp)
+{
+    int on_alt = on_altstack(rsp);
     CONT *k = ktop;
-    while (k && (k->sig ? (on_alt ? (uint64_t)k < c->Rsp : 1) : (!on_alt && (uint64_t)k < c->Rsp)))
+    while (k && (k->sig ? (on_alt ? (uint64_t)k < rsp : 1) : (!on_alt && (uint64_t)k < rsp)))
         k = k->prev;
     ktop = k;
     int sig = 0;
@@ -548,6 +555,11 @@ static void resume_ctx(const CONTEXT *c)
     seh_busy = sig;
     if (!sig)
         fetch_fault_set = 0;
+}
+
+static void resume_ctx(const CONTEXT *c)
+{
+    abandon_below(c->Rsp);
     aw_restore_context(c);
 }
 
@@ -558,7 +570,7 @@ static void resume_ctx(const CONTEXT *c)
  * target_ip in that frame with Rax = retval, keeping what the handlers wrote into the context
  * (libgcc sets Rdx there). Returns only when target is 0 (exit unwind: the whole stack was run). */
 static void unwind_run(uint64_t target, uint64_t target_ip, EXCEPTION_RECORD *rec, uint64_t retval,
-                       const CONTEXT *start, void *history)
+                       const CONTEXT *start, void *history, CONTEXT *out)
 {
     EXCEPTION_RECORD local;
     CONTEXT here;
@@ -599,6 +611,10 @@ static void unwind_run(uint64_t target, uint64_t target_ip, EXCEPTION_RECORD *re
             call_handler((void *)f.handler, rec, f.est, &w.cur, &dc, &w.cur, w.site, w.k, 0);
         }
         if (is_target) {
+            if (out) { /* the caller goes on with the target frame's context (C++ catch blocks) */
+                *out = w.cur;
+                return;
+            }
             w.cur.Rax = retval;
             w.cur.Rip = target_ip;
             resume_ctx(&w.cur);
@@ -618,7 +634,7 @@ void WINAPI aw_rtl_unwind_c(CONTEXT *cap, const uint64_t *a, const uint64_t *sa,
 {
     /* a = RCX,RDX,R8,R9 = TargetFrame, TargetIp, ExceptionRecord, ReturnValue; sa = stack args:
      * ContextRecord (ignored: Windows only uses it as a scratch buffer), HistoryTable */
-    unwind_run(a[0], a[1], (EXCEPTION_RECORD *)a[2], a[3], cap, ex ? (void *)sa[1] : NULL);
+    unwind_run(a[0], a[1], (EXCEPTION_RECORD *)a[2], a[3], cap, ex ? (void *)sa[1] : NULL, NULL);
 }
 
 /* RtlUnwindEx / RtlUnwind entry: captures the caller's context (Rip = return address, Rsp after
@@ -697,6 +713,43 @@ AW_EXPORT_ENTRY(ntdll, "RtlUnwindEx", __aw_ntdll_RtlUnwindEx)
 AW_EXPORT_ENTRY(ntdll, "RtlUnwind", __aw_ntdll_RtlUnwind)
 AW_EXPORT_ENTRY(kernel32, "RtlUnwindEx", __aw_kernel32_RtlUnwindEx)
 AW_EXPORT_ENTRY(kernel32, "RtlUnwind", __aw_kernel32_RtlUnwind)
+
+/* For the C++ frame handler (cxx_frame_x64.c), which runs a catch block below the frames of the
+ * dispatch, as Windows' unwind consolidation does, so that the thrown object (in the thrower's
+ * frame) stays alive:
+ *   aw_seh_unwind_frames  from a language handler: the second pass up to `target` (whose handler
+ *                         is called with EXCEPTION_TARGET_UNWIND), then *out = the target frame's
+ *                         context and return, instead of resuming it
+ *   aw_seh_resume         resume a context (RtlRestoreContext), dropping the walk records and the
+ *                         fault state of the dispatches it abandons
+ *   aw_seh_call_nested    call PE code from a handler so that a walk crosses the call */
+void aw_seh_unwind_frames(uint64_t target, void *rec, void *out, void *history)
+{
+    unwind_run(target, 0, rec, 0, NULL, history, out);
+}
+
+void aw_seh_resume(const void *ctx) { resume_ctx(ctx); }
+
+/* RtlUnwindEx from a language handler of the runtime (a C frame: the walk starts behind it) */
+void aw_seh_unwind_to_ip(uint64_t target, uint64_t ip, void *rec, uint64_t retval, void *history)
+{
+    unwind_run(target, ip, rec, retval, NULL, history, NULL);
+    aw_fatal("RtlUnwindEx: no target");
+}
+
+/* whether the code runs on the signal stack (a fault's dispatch); and leaving that dispatch for
+ * code that will run on the thread's stack at rsp */
+int aw_seh_on_altstack(void)
+{
+    volatile char here;
+    return on_altstack((uint64_t)(uintptr_t)&here);
+}
+void aw_seh_abandon_below(uint64_t rsp) { abandon_below(rsp); }
+
+uint64_t aw_seh_call_nested(void *fn, uint64_t a, uint64_t b, uint64_t c, uint64_t d)
+{
+    return call_nested(fn, a, b, c, d);
+}
 
 /* RtlCaptureContext(ctx): the caller's context (Rip = return address, Rsp = after the return). */
 __asm__(".text\n"
@@ -792,7 +845,8 @@ API(msvcrt, int, __C_specific_handler, (EXCEPTION_RECORD * rec, uint64_t frame, 
             return 0; /* ExceptionContinueExecution */
         /* EXECUTE_HANDLER: second pass up to this frame, then the __except body with the exception
          * code in RAX (__except bodies read GetExceptionCode() from there) */
-        unwind_run(frame, base + e->JumpTarget, rec, rec->ExceptionCode, NULL, dc->HistoryTable);
+        cxx_seh_caught(rec);
+        unwind_run(frame, base + e->JumpTarget, rec, rec->ExceptionCode, NULL, dc->HistoryTable, NULL);
     }
     return 1; /* ExceptionContinueSearch */
 }

@@ -66,8 +66,8 @@ static void update_times(void)
 static void fill_static(void)
 {
     *(uint32_t *)(kusd + 0x004) = 0x0fa00000; /* TickCountMultiplier: 15.625 * 2^24 */
-    *(uint16_t *)(kusd + 0x02c) = 0x8664;     /* ImageNumberLow */
-    *(uint16_t *)(kusd + 0x02e) = 0x8664;     /* ImageNumberHigh */
+    *(uint16_t *)(kusd + 0x02c) = AW_X86 ? 0x14c : 0x8664; /* ImageNumberLow */
+    *(uint16_t *)(kusd + 0x02e) = AW_X86 ? 0x14c : 0x8664; /* ImageNumberHigh */
     static const char root[] = "C:\\Windows";
     for (size_t i = 0; i < sizeof root; i++)
         ((WCHAR *)(kusd + 0x030))[i] = (WCHAR)root[i]; /* NtSystemRoot */
@@ -75,7 +75,7 @@ static void fill_static(void)
     *(uint32_t *)(kusd + 0x260) = 19045;      /* NtBuildNumber (the version the PEB reports) */
     *(uint32_t *)(kusd + 0x264) = 1;          /* NtProductType: NtProductWinNt */
     *(uint8_t *)(kusd + 0x268) = 1;           /* ProductTypeIsValid */
-    *(uint16_t *)(kusd + 0x26a) = 9;          /* NativeProcessorArchitecture: AMD64 */
+    *(uint16_t *)(kusd + 0x26a) = AW_X86 ? 0 : 9; /* NativeProcessorArchitecture: INTEL / AMD64 */
     *(uint32_t *)(kusd + 0x26c) = 10;         /* NtMajorVersion */
     *(uint32_t *)(kusd + 0x270) = 0;          /* NtMinorVersion */
     for (DWORD f = 0; f < 64; f++)

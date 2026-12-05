@@ -32,9 +32,17 @@ static const uint8_t p521_gx[66] = {0x00,0xc6,0x85,0x8e,0x06,0xb7,0x04,0x04,0xe9
 static const uint8_t p521_gy[66] = {0x01,0x18,0x39,0x29,0x6a,0x78,0x9a,0x3b,0xc0,0x04,0x5c,0x8a,0x5f,0xb4,0x2c,0x7d,0x1b,0xd9,0x98,0xf5,0x44,0x49,0x57,0x9b,0x44,0x68,0x17,0xaf,0xbd,0x17,0x27,0x3e,0x66,0x2c,0x97,0xee,0x72,0x99,0x5e,0xf4,0x26,0x40,0xc5,0x50,0xb9,0x01,0x3f,0xad,0x07,0x61,0x35,0x3c,0x70,0x86,0xa2,0x72,0xc2,0x40,0x88,0xbe,0x94,0x76,0x9f,0xd1,0x66,0x50};
 static const uint8_t p521_n[66] = {0x01,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xfa,0x51,0x86,0x87,0x83,0xbf,0x2f,0x96,0x6b,0x7f,0xcc,0x01,0x48,0xf7,0x09,0xa5,0xd0,0x3b,0xb5,0xc9,0xb8,0x89,0x9c,0x47,0xae,0xbb,0x6f,0xb7,0x1e,0x91,0x38,0x64,0x09};
 
-#define ML 9 /* limbs of the largest field, P-521 */
+#ifdef __SIZEOF_INT128__
+#define LB 64 /* bits per limb */
+#define ML 9  /* limbs of the largest field, P-521 */
 typedef uint64_t limb;
 typedef unsigned __int128 dlimb;
+#else         /* x86: 32-bit limbs */
+#define LB 32
+#define ML 17
+typedef uint32_t limb;
+typedef uint64_t dlimb;
+#endif
 
 typedef struct {
     int n;      /* limbs */
@@ -56,8 +64,8 @@ static void bn_from_be(limb *r, int nl, const uint8_t *b, int len)
     memset(r, 0, sizeof(limb) * (size_t)nl);
     for (int i = 0; i < len; i++) {
         int bit = 8 * (len - 1 - i);
-        if (bit / 64 < nl)
-            r[bit / 64] |= (limb)b[i] << (bit % 64);
+        if (bit / LB < nl)
+            r[bit / LB] |= (limb)b[i] << (bit % LB);
     }
 }
 
@@ -65,7 +73,7 @@ static void bn_to_be(uint8_t *b, int len, const limb *a, int nl)
 {
     for (int i = 0; i < len; i++) {
         int bit = 8 * (len - 1 - i);
-        b[i] = bit / 64 < nl ? (uint8_t)(a[bit / 64] >> (bit % 64)) : 0;
+        b[i] = bit / LB < nl ? (uint8_t)(a[bit / LB] >> (bit % LB)) : 0;
     }
 }
 
@@ -75,7 +83,7 @@ static limb bn_add(limb *r, const limb *a, const limb *b, int n)
     for (int i = 0; i < n; i++) {
         c += (dlimb)a[i] + b[i];
         r[i] = (limb)c;
-        c >>= 64;
+        c >>= LB;
     }
     return (limb)c;
 }
@@ -86,7 +94,7 @@ static limb bn_sub(limb *r, const limb *a, const limb *b, int n)
     for (int i = 0; i < n; i++) {
         dlimb d = (dlimb)a[i] - b[i] - bw;
         r[i] = (limb)d;
-        bw = (limb)(d >> 64) & 1;
+        bw = (limb)(d >> LB) & 1;
     }
     return bw;
 }
@@ -137,21 +145,21 @@ static void m_mul(const mont *M, limb *r, const limb *a, const limb *b)
         for (int j = 0; j < n; j++) {
             c += (dlimb)a[j] * b[i] + t[j];
             t[j] = (limb)c;
-            c >>= 64;
+            c >>= LB;
         }
         c += t[n];
         t[n] = (limb)c;
-        t[n + 1] = (limb)(c >> 64);
+        t[n + 1] = (limb)(c >> LB);
         limb q = t[0] * M->inv;
-        c = ((dlimb)q * M->m[0] + t[0]) >> 64;
+        c = ((dlimb)q * M->m[0] + t[0]) >> LB;
         for (int j = 1; j < n; j++) {
             c += (dlimb)q * M->m[j] + t[j];
             t[j - 1] = (limb)c;
-            c >>= 64;
+            c >>= LB;
         }
         c += t[n];
         t[n - 1] = (limb)c;
-        t[n] = t[n + 1] + (limb)(c >> 64);
+        t[n] = t[n + 1] + (limb)(c >> LB);
     }
     limb bw = bn_sub(u, t, M->m, n);
     bn_select(r, u, t, 0 - ((t[n] | (bw ^ 1)) & 1), n);
@@ -173,9 +181,9 @@ static void m_inv(const mont *M, limb *r, const limb *a)
     limb e[ML], two[ML] = {2}, x[ML];
     bn_sub(e, M->m, two, M->n);
     memcpy(x, M->one, sizeof x);
-    for (int i = 64 * M->n - 1; i >= 0; i--) {
+    for (int i = LB * M->n - 1; i >= 0; i--) {
         m_sqr(M, x, x);
-        if (e[i / 64] >> (i % 64) & 1)
+        if (e[i / LB] >> (i % LB) & 1)
             m_mul(M, x, x, a);
     }
     memcpy(r, x, sizeof x);
@@ -183,14 +191,14 @@ static void m_inv(const mont *M, limb *r, const limb *a)
 
 static void mont_setup(mont *M, const uint8_t *mod, int bytes)
 {
-    M->n = (bytes + 7) / 8;
+    M->n = (bytes + LB / 8 - 1) / (LB / 8);
     bn_from_be(M->m, ML, mod, bytes);
     limb x = 1; /* Newton: x = m0^-1 mod 2^64 */
     for (int i = 0; i < 6; i++)
         x *= 2 - M->m[0] * x;
     M->inv = 0 - x;
     limb r[ML] = {1};
-    for (int i = 0; i < 128 * M->n; i++) /* 2^(2*64n) mod m by doubling */
+    for (int i = 0; i < 2 * LB * M->n; i++) /* 2^(2*LB*n) mod m by doubling */
         m_add(M, r, r, r);
     memcpy(M->r2, r, sizeof r);
     limb one[ML] = {1};
@@ -323,8 +331,8 @@ static void pt_mul(const aw_curve *c, pt *r, const limb *k, const pt *a)
     memcpy(r0.x, c->p.one, sizeof r0.x);
     memcpy(r0.y, c->p.one, sizeof r0.y); /* (1, 1, 0): infinity */
     r1 = *a;
-    for (int i = 64 * c->n.n - 1; i >= 0; i--) {
-        limb bit = 0 - ((k[i / 64] >> (i % 64)) & 1);
+    for (int i = LB * c->n.n - 1; i >= 0; i--) {
+        limb bit = 0 - ((k[i / LB] >> (i % LB)) & 1);
         t = r0;
         pt_select(c, &r0, &r1, &r0, bit);
         pt_select(c, &r1, &t, &r1, bit);
@@ -472,7 +480,7 @@ static void hash_to_scalar(const aw_curve *c, limb *e, const uint8_t *hash, size
     int extra = 8 * len - c->bits;
     if (extra > 0)
         for (int i = 0; i < ML; i++)
-            e[i] = e[i] >> extra | (i + 1 < ML ? e[i + 1] << (64 - extra) : 0);
+            e[i] = e[i] >> extra | (i + 1 < ML ? e[i + 1] << (LB - extra) : 0);
     limb t[ML];
     if (!bn_sub(t, e, c->n.m, c->n.n)) /* e < 2^bits < 2n */
         memcpy(e, t, sizeof t);

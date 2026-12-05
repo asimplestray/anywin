@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T05:37:32Z",
+ "generated": "2026-12-05T02:59:19Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 1949,
+  "implemented": 2060,
   "total": 18319,
-  "pct": 10.64
+  "pct": 11.25
  },
  "started_modules": {
-  "implemented": 1949,
+  "implemented": 2060,
   "total": 8977,
-  "pct": 21.71
+  "pct": 22.95
  },
  "runtime": {
-  "exports": 3410,
-  "modules": 45,
-  "matched": 1949,
-  "outside_inventory": 1461
+  "exports": 3569,
+  "modules": 46,
+  "matched": 2060,
+  "outside_inventory": 1509
  },
  "sample_imports": {
-  "covered": 1906,
-  "total": 1906,
+  "covered": 2038,
+  "total": 2038,
   "pct": 100.0
  },
- "sample_programs": 81,
+ "sample_programs": 113,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 529,
-   "pct": 33.38,
+   "implemented": 551,
+   "pct": 34.76,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 370,
-   "pct": 47.44,
+   "implemented": 397,
+   "pct": 50.9,
    "started": true
   },
   {
@@ -56,8 +56,8 @@
   {
    "module": "gdi32",
    "apis": 431,
-   "implemented": 98,
-   "pct": 22.74,
+   "implemented": 136,
+   "pct": 31.55,
    "started": true
   },
   {
@@ -84,8 +84,8 @@
   {
    "module": "winmm",
    "apis": 176,
-   "implemented": 64,
-   "pct": 36.36,
+   "implemented": 68,
+   "pct": 38.64,
    "started": true
   },
   {
@@ -93,6 +93,13 @@
    "apis": 229,
    "implemented": 30,
    "pct": 13.1,
+   "started": true
+  },
+  {
+   "module": "secur32",
+   "apis": 89,
+   "implemented": 26,
+   "pct": 29.21,
    "started": true
   },
   {
@@ -112,15 +119,15 @@
   {
    "module": "ole32",
    "apis": 319,
-   "implemented": 20,
-   "pct": 6.27,
+   "implemented": 21,
+   "pct": 6.58,
    "started": true
   },
   {
    "module": "shell32",
    "apis": 257,
-   "implemented": 18,
-   "pct": 7.0,
+   "implemented": 20,
+   "pct": 7.78,
    "started": true
   },
   {
@@ -145,13 +152,6 @@
    "started": true
   },
   {
-   "module": "secur32",
-   "apis": 89,
-   "implemented": 13,
-   "pct": 14.61,
-   "started": true
-  },
-  {
    "module": "imm32",
    "apis": 82,
    "implemented": 13,
@@ -163,6 +163,13 @@
    "apis": 217,
    "implemented": 10,
    "pct": 4.61,
+   "started": true
+  },
+  {
+   "module": "version",
+   "apis": 14,
+   "implemented": 10,
+   "pct": 71.43,
    "started": true
   },
   {
@@ -198,13 +205,6 @@
    "apis": 21,
    "implemented": 7,
    "pct": 33.33,
-   "started": true
-  },
-  {
-   "module": "version",
-   "apis": 14,
-   "implemented": 6,
-   "pct": 42.86,
    "started": true
   },
   {
@@ -2289,6 +2289,24 @@
    "pct": 100.0
   },
   {
+   "program": "build/contract_file_sharing_probe.exe",
+   "imports": 8,
+   "covered": 8,
+   "pct": 100.0
+  },
+  {
+   "program": "build/controls_items.x86_64/controls_items.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
+   "program": "build/controls_items/controls_items.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
    "program": "build/core_clip_probe.exe",
    "imports": 78,
    "covered": 78,
@@ -2529,6 +2547,24 @@
    "pct": 100.0
   },
   {
+   "program": "build/gdi_objects/gdi_objects_x86_64.exe",
+   "imports": 76,
+   "covered": 76,
+   "pct": 100.0
+  },
+  {
+   "program": "build/gdi_shapes/gdi_shapes_x86_64.exe",
+   "imports": 95,
+   "covered": 95,
+   "pct": 100.0
+  },
+  {
+   "program": "build/gdi_stretch/gdi_stretch_x86_64.exe",
+   "imports": 70,
+   "covered": 70,
+   "pct": 100.0
+  },
+  {
    "program": "build/gdiplus_probe.exe",
    "imports": 148,
    "covered": 148,
@@ -2547,6 +2583,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_dll_reload/x86_64/probe.exe",
+   "imports": 48,
+   "covered": 48,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_files_time_probe.exe",
    "imports": 68,
    "covered": 68,
@@ -2556,6 +2598,12 @@
    "program": "build/k32_more_probe.exe",
    "imports": 155,
    "covered": 155,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_thread_priority_probe.exe",
+   "imports": 70,
+   "covered": 70,
    "pct": 100.0
   },
   {
@@ -2595,6 +2643,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/net_exclusive_probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
    "program": "build/nethello.exe",
    "imports": 48,
    "covered": 48,
@@ -2625,9 +2679,63 @@
    "pct": 100.0
   },
   {
+   "program": "build/schannel/schannel_probe.exe",
+   "imports": 57,
+   "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/shell32_fileop.x86_64/shell32_fileop.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
+   "program": "build/shell32_fileop/shell32_fileop.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
+   "program": "build/steam_api/game/probe.exe",
+   "imports": 60,
+   "covered": 60,
+   "pct": 100.0
+  },
+  {
    "program": "build/stk_gl_sdl.d/probe.exe",
    "imports": 380,
    "covered": 380,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_kernel_probe.exe",
+   "imports": 103,
+   "covered": 103,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_msvcrt_probe.exe",
+   "imports": 146,
+   "covered": 146,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_sdl_probe.exe",
+   "imports": 381,
+   "covered": 381,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_user_probe.exe",
+   "imports": 385,
+   "covered": 385,
+   "pct": 100.0
+  },
+  {
+   "program": "build/stk_user/stk_wav_probe.exe",
+   "imports": 383,
+   "covered": 383,
    "pct": 100.0
   },
   {
@@ -2661,6 +2769,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/user32_cbt.x86_64/user32_cbt.exe",
+   "imports": 72,
+   "covered": 72,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_cbt/user32_cbt.exe",
+   "imports": 72,
+   "covered": 72,
+   "pct": 100.0
+  },
+  {
    "program": "build/user32_fullscreen_probe.exe",
    "imports": 75,
    "covered": 75,
@@ -2673,9 +2793,57 @@
    "pct": 100.0
   },
   {
+   "program": "build/user32_menuinfo.x86_64/user32_menuinfo.exe",
+   "imports": 91,
+   "covered": 91,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_menuinfo/user32_menuinfo.exe",
+   "imports": 91,
+   "covered": 91,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_minmax.x86_64/user32_minmax.exe",
+   "imports": 61,
+   "covered": 61,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_minmax/user32_minmax.exe",
+   "imports": 61,
+   "covered": 61,
+   "pct": 100.0
+  },
+  {
    "program": "build/user32_rawinput_probe.exe",
    "imports": 67,
    "covered": 67,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_wndenum.x86_64/user32_wndenum.exe",
+   "imports": 75,
+   "covered": 75,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_wndenum/user32_wndenum.exe",
+   "imports": 75,
+   "covered": 75,
+   "pct": 100.0
+  },
+  {
+   "program": "build/version_info.x86_64/orig/version_info.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
+   "program": "build/version_info/version_info.exe",
+   "imports": 62,
+   "covered": 62,
    "pct": 100.0
   },
   {
@@ -2703,9 +2871,33 @@
    "pct": 100.0
   },
   {
+   "program": "build/win32_gaps4/x86_64/probe.exe",
+   "imports": 105,
+   "covered": 105,
+   "pct": 100.0
+  },
+  {
    "program": "build/win32_misc_more_probe.exe",
    "imports": 101,
    "covered": 101,
+   "pct": 100.0
+  },
+  {
+   "program": "build/win32_remaining_probe.exe",
+   "imports": 123,
+   "covered": 123,
+   "pct": 100.0
+  },
+  {
+   "program": "build/winmm_playsound.x86_64/winmm_playsound.exe",
+   "imports": 55,
+   "covered": 55,
+   "pct": 100.0
+  },
+  {
+   "program": "build/winmm_playsound/winmm_playsound.exe",
+   "imports": 55,
+   "covered": 55,
    "pct": 100.0
   },
   {
@@ -2735,6 +2927,7 @@
  ],
  "implemented_outside_inventory": {
   "advapi32": [
+   "GetUserNameA.part.0",
    "GetUserNameW.part.0",
    "RegDeleteKeyA.part.0",
    "RegEnumKeyExA.part.0",
@@ -2830,8 +3023,6 @@
    "name"
   ],
   "msvcp140": [
-   "??0\" IOSN \"IEAA@XZ",
-   "??0\" SBN \"IEAA@XZ",
    "??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ",
    "??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z",
    "??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z",
@@ -2839,11 +3030,6 @@
    "??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ",
    "??0_Lockit@std@@QEAA@H@Z",
    "??0_Lockit@std@@QEAA@XZ",
-   "??1\" IOSN \"UEAA@XZ",
-   "??1\" IOSTRN \"UEAA@XZ",
-   "??1\" ISN \"UEAA@XZ",
-   "??1\" OSN \"UEAA@XZ",
-   "??1\" SBN \"UEAA@XZ",
    "??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ",
    "??1?$basic_iostream@DU?$char_traits@D@std@@@std@@UEAA@XZ",
    "??1?$basic_istream@DU?$char_traits@D@std@@@std@@UEAA@XZ",
@@ -2879,155 +3065,125 @@
    "??Bios_base@std@@QEBA_NXZ",
    "??_7?$basic_ios@DU?$char_traits@D@std@@@std@@6B@",
    "??_7ios_base@std@@6B@",
+   "??_D?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAAXXZ",
+   "??_D?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAXXZ",
+   "??_D?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ",
    "?_BADOFF@std@@3_JB",
    "?_Fiopen@std@@YAPEAU_iobuf@@PEBDHH@Z",
    "?_Fiopen@std@@YAPEAU_iobuf@@PEBGHH@Z",
    "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z",
    "?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z",
    "?_Getgloballocale@locale@std@@CAPEAV_Locimp@12@XZ",
-   "?_Gnavail@\" SBN \"IEBA_JXZ",
    "?_Gnavail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBA_JXZ",
-   "?_Gndec@\" SBN \"IEAAPEADXZ",
    "?_Gndec@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ",
-   "?_Gninc@\" SBN \"IEAAPEADXZ",
    "?_Gninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ",
    "?_Id_cnt@id@locale@std@@0HA",
-   "?_Init@\" SBN \"IEAAXPEAPEAD0PEAH001@Z",
-   "?_Init@\" SBN \"IEAAXXZ",
    "?_Init@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAPEAD0PEAH001@Z",
    "?_Init@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXXZ",
    "?_Ios_base_dtor@ios_base@std@@CAXPEAV12@@Z",
    "?_Ipfx@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA_N_N@Z",
-   "?_Lock@\" SBN \"UEAAXXZ",
    "?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ",
    "?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ",
-   "?_Pnavail@\" SBN \"IEBA_JXZ",
    "?_Pnavail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBA_JXZ",
-   "?_Pninc@\" SBN \"IEAAPEADXZ",
    "?_Pninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ",
    "?_Random_device@std@@YAIXZ",
+   "?_Rethrow_future_exception@std@@YAXVexception_ptr@1@@Z",
    "?_Syserror_map@std@@YAPEBDH@Z",
    "?_Throw_C_error@std@@YAXH@Z",
    "?_Throw_Cpp_error@std@@YAXH@Z",
-   "?_Unlock@\" SBN \"UEAAXXZ",
    "?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ",
    "?_Xbad_alloc@std@@YAXXZ",
    "?_Xbad_function_call@std@@YAXXZ",
    "?_Xinvalid_argument@std@@YAXPEBD@Z",
    "?_Xlength_error@std@@YAXPEBD@Z",
    "?_Xout_of_range@std@@YAXPEBD@Z",
+   "?__ExceptionPtrAssign@@YAXPEAXPEBX@Z",
+   "?__ExceptionPtrCompare@@YA_NPEBX0@Z",
+   "?__ExceptionPtrCopy@@YAXPEAXPEBX@Z",
+   "?__ExceptionPtrCopyException@@YAXPEAXPEBX1@Z",
+   "?__ExceptionPtrCreate@@YAXPEAX@Z",
+   "?__ExceptionPtrCurrentException@@YAXPEAX@Z",
+   "?__ExceptionPtrDestroy@@YAXPEAX@Z",
+   "?__ExceptionPtrRethrow@@YAXPEBX@Z",
+   "?__ExceptionPtrSwap@@YAXPEAX0@Z",
+   "?__ExceptionPtrToBool@@YA_NPEBX@Z",
    "?always_noconv@codecvt_base@std@@QEBA_NXZ",
    "?bad@ios_base@std@@QEBA_NXZ",
    "?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z",
    "?clear@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEAAXH_N@Z",
    "?clear@ios_base@std@@QEAAXH_N@Z",
-   "?eback@\" SBN \"IEBAPEADXZ",
    "?eback@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
-   "?egptr@\" SBN \"IEBAPEADXZ",
    "?egptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
    "?eof@ios_base@std@@QEBA_NXZ",
-   "?epptr@\" SBN \"IEBAPEADXZ",
    "?epptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
    "?exceptions@ios_base@std@@QEAAXH@Z",
    "?exceptions@ios_base@std@@QEBAHXZ",
    "?fail@ios_base@std@@QEBA_NXZ",
-   "?fill@\" IOSN \"QEAADD@Z",
-   "?fill@\" IOSN \"QEBADXZ",
    "?fill@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAADD@Z",
    "?fill@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBADXZ",
    "?flags@ios_base@std@@QEAAHH@Z",
    "?flags@ios_base@std@@QEBAHXZ",
    "?flush@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@XZ",
-   "?gbump@\" SBN \"IEAAXH@Z",
    "?gbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXH@Z",
-   "?gcount@\" ISN \"QEBA_JXZ",
    "?gcount@?$basic_istream@DU?$char_traits@D@std@@@std@@QEBA_JXZ",
    "?gcount@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEBA_JXZ",
    "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@AEAD@Z",
    "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_J@Z",
    "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_JD@Z",
    "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAHXZ",
-   "?getloc@\" SBN \"QEBA?AVlocale@2@XZ",
    "?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEBA?AVlocale@2@XZ",
    "?good@ios_base@std@@QEBA_NXZ",
-   "?gptr@\" SBN \"IEBAPEADXZ",
    "?gptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
    "?id@?$codecvt@DDU_Mbstatet@@@std@@2V0locale@2@A",
    "?ignore@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@_JH@Z",
-   "?imbue@\" SBN \"MEAAXAEBVlocale@2@@Z",
    "?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAXAEBVlocale@2@@Z",
    "?in@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z",
-   "?in_avail@\" SBN \"QEAA_JXZ",
    "?in_avail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAA_JXZ",
-   "?init@\" IOSN \"IEAAXPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@_N@Z",
    "?init@?$basic_ios@DU?$char_traits@D@std@@@std@@IEAAXPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@_N@Z",
    "?out@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z",
-   "?overflow@\" SBN \"MEAAHH@Z",
    "?overflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHH@Z",
-   "?pbackfail@\" SBN \"MEAAHH@Z",
    "?pbackfail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHH@Z",
-   "?pbase@\" SBN \"IEBAPEADXZ",
    "?pbase@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
-   "?pbump@\" SBN \"IEAAXH@Z",
    "?pbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXH@Z",
    "?peek@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAHXZ",
-   "?pptr@\" SBN \"IEBAPEADXZ",
    "?pptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ",
    "?precision@ios_base@std@@QEAA_J_J@Z",
    "?precision@ios_base@std@@QEBA_JXZ",
-   "?pubsync@\" SBN \"QEAAHXZ",
    "?pubsync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ",
    "?put@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@D@Z",
-   "?rdbuf@\" IOSN \"QEBAPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@XZ",
    "?rdbuf@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@PEAV32@@Z",
    "?rdbuf@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBAPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@XZ",
    "?rdstate@ios_base@std@@QEBAHXZ",
    "?read@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_J@Z",
    "?read@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAAAEAV12@PEA_W_J@Z",
-   "?sbumpc@\" SBN \"QEAAHXZ",
    "?sbumpc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ",
    "?seekg@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@V?$fpos@U_Mbstatet@@@2@@Z",
    "?seekg@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@_JH@Z",
    "?seekg@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAAAEAV12@V?$fpos@U_Mbstatet@@@2@@Z",
    "?seekg@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAAAEAV12@_JH@Z",
-   "?seekoff@\" SBN \"MEAA?AV?$fpos@U_Mbstatet@@@2@_JHH@Z",
    "?seekoff@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA?AV?$fpos@U_Mbstatet@@@2@_JHH@Z",
-   "?seekpos@\" SBN \"MEAA?AV?$fpos@U_Mbstatet@@@2@V32@H@Z",
    "?seekpos@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA?AV?$fpos@U_Mbstatet@@@2@V32@H@Z",
    "?set_new_handler@std@@YAP6AXXZP6AXXZ@Z",
-   "?setbuf@\" SBN \"MEAAPEAV12@PEAD_J@Z",
    "?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAPEAV12@PEAD_J@Z",
    "?setf@ios_base@std@@QEAAHH@Z",
    "?setf@ios_base@std@@QEAAHHH@Z",
-   "?setg@\" SBN \"IEAAXPEAD00@Z",
    "?setg@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD00@Z",
-   "?setp@\" SBN \"IEAAXPEAD00@Z",
-   "?setp@\" SBN \"IEAAXPEAD0@Z",
    "?setp@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD00@Z",
    "?setp@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD0@Z",
    "?setstate@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z",
-   "?sgetc@\" SBN \"QEAAHXZ",
    "?sgetc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ",
-   "?sgetn@\" SBN \"QEAA_JPEAD_J@Z",
    "?sgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAA_JPEAD_J@Z",
-   "?showmanyc@\" SBN \"MEAA_JXZ",
    "?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JXZ",
-   "?snextc@\" SBN \"QEAAHXZ",
    "?snextc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ",
-   "?sputc@\" SBN \"QEAAHD@Z",
    "?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHD@Z",
-   "?sputn@\" SBN \"QEAA_JPEBD_J@Z",
    "?sputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAA_JPEBD_J@Z",
-   "?sync@\" SBN \"MEAAHXZ",
    "?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ",
    "?tellg@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA?AV?$fpos@U_Mbstatet@@@2@XZ",
    "?tellg@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAA?AV?$fpos@U_Mbstatet@@@2@XZ",
-   "?tie@\" IOSN \"QEBAPEAV?$basic_ostream@DU?$char_traits@D@std@@@2@XZ",
    "?tie@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBAPEAV?$basic_ostream@DU?$char_traits@D@std@@@2@XZ",
-   "?uflow@\" SBN \"MEAAHXZ",
    "?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ",
    "?uncaught_exception@std@@YA_NXZ",
-   "?underflow@\" SBN \"MEAAHXZ",
+   "?uncaught_exceptions@std@@YAHXZ",
    "?underflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ",
    "?unsetf@ios_base@std@@QEAAXH@Z",
    "?unshift@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z",
@@ -3035,9 +3191,7 @@
    "?width@ios_base@std@@QEBA_JXZ",
    "?write@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEBD_J@Z",
    "?write@?$basic_ostream@_WU?$char_traits@_W@std@@@std@@QEAAAEAV12@PEB_W_J@Z",
-   "?xsgetn@\" SBN \"MEAA_JPEAD_J@Z",
    "?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEAD_J@Z",
-   "?xsputn@\" SBN \"MEAA_JPEBD_J@Z",
    "?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEBD_J@Z",
    "_Cnd_broadcast",
    "_Cnd_destroy",
@@ -3072,8 +3226,7 @@
    "_Thrd_sleep_for",
    "_Thrd_start",
    "_Thrd_yield",
-   "_Xtime_get_ticks",
-   "expname"
+   "_Xtime_get_ticks"
   ],
   "msvcrt": [
    "??0exception@@QEAA@AEBQEBDH@Z",
@@ -3092,6 +3245,7 @@
    "_Cmulcc",
    "_Cmulcr",
    "_CxxThrowException",
+   "_EH_prolog",
    "_Exit",
    "_FCbuild",
    "_FCmulcc",
@@ -3110,9 +3264,15 @@
    "_XcptFilter",
    "__AdjustPointer",
    "__C_specific_handler",
+   "__CxxDetectRethrow",
+   "__CxxExceptionFilter",
    "__CxxFrameHandler",
+   "__CxxFrameHandler2",
    "__CxxFrameHandler3",
    "__CxxFrameHandler4",
+   "__CxxQueryExceptionSize",
+   "__CxxRegisterExceptionObject",
+   "__CxxUnregisterExceptionObject",
    "__RTCastToVoid",
    "__RTDynamicCast",
    "__RTtypeid",
@@ -3154,6 +3314,7 @@
    "__p__wenviron",
    "__pctype_func",
    "__pioinfo",
+   "__processing_throw",
    "__pwctype_func",
    "__set_app_type",
    "__setusermatherr",
@@ -3222,10 +3383,12 @@
    "_create_locale",
    "_crt_at_quick_exit",
    "_crt_atexit",
+   "_ctime32",
    "_ctime64",
    "_cwait",
    "_daylight",
    "_dclass",
+   "_difftime32",
    "_difftime64",
    "_dpcomp",
    "_dsign",
@@ -3236,6 +3399,7 @@
    "_endthread",
    "_endthreadex",
    "_errno",
+   "_except_handler2",
    "_execute_onexit_table",
    "_exit",
    "_fdclass",
@@ -3247,6 +3411,18 @@
    "_filelengthi64",
    "_fileno",
    "_findclose",
+   "_findfirst",
+   "_findfirst32",
+   "_findfirst32i64",
+   "_findfirst64",
+   "_findfirst64i32",
+   "_findfirsti64",
+   "_findnext",
+   "_findnext32",
+   "_findnext32i64",
+   "_findnext64",
+   "_findnext64i32",
+   "_findnexti64",
    "_finite",
    "_flsbuf",
    "_fmode",
@@ -3256,9 +3432,15 @@
    "_free_locale",
    "_fseeki64",
    "_fsopen",
+   "_fstat",
+   "_fstat32",
+   "_fstat32i64",
    "_fstat64",
    "_fstat64i32",
+   "_fstati64",
    "_ftelli64",
+   "_ftime",
+   "_ftime32",
    "_ftime64",
    "_get_daylight",
    "_get_dstbias",
@@ -3268,6 +3450,7 @@
    "_get_narrow_winmain_command_line",
    "_get_osfhandle",
    "_get_stream_buffer_pointers",
+   "_get_terminate",
    "_get_timezone",
    "_get_wide_winmain_command_line",
    "_getch",
@@ -3276,6 +3459,8 @@
    "_getpid",
    "_getwch",
    "_getwche",
+   "_gmtime32",
+   "_gmtime32_s",
    "_gmtime64",
    "_gmtime64_s",
    "_heapmin",
@@ -3292,6 +3477,7 @@
    "_invalid_parameter_noinfo_noreturn",
    "_invoke_watson",
    "_iob",
+   "_is_exception_typeof",
    "_isatty",
    "_isctype",
    "_ismbblead",
@@ -3301,6 +3487,8 @@
    "_ldclass",
    "_ldpcomp",
    "_ldsign",
+   "_localtime32",
+   "_localtime32_s",
    "_localtime64",
    "_localtime64_s",
    "_lock",
@@ -3322,7 +3510,10 @@
    "_mbstrlen",
    "_memicmp",
    "_mkdir",
+   "_mkgmtime",
+   "_mkgmtime32",
    "_mkgmtime64",
+   "_mktime32",
    "_mktime64",
    "_msize",
    "_nextafter",
@@ -3345,6 +3536,8 @@
    "_scalb",
    "_seh_filter_dll",
    "_seh_filter_exe",
+   "_seh_longjmp_unwind",
+   "_seh_longjmp_unwind4",
    "_set_abort_behavior",
    "_set_app_type",
    "_set_errno",
@@ -3353,8 +3546,10 @@
    "_set_new_handler",
    "_set_new_mode",
    "_set_purecall_handler",
+   "_set_se_translator",
    "_set_thread_local_invalid_parameter_handler",
    "_setjmp",
+   "_setjmp3",
    "_setmode",
    "_snprintf",
    "_snwprintf",
@@ -3363,8 +3558,12 @@
    "_sopen_s",
    "_splitpath",
    "_splitpath_s",
+   "_stat",
+   "_stat32",
+   "_stat32i64",
    "_stat64",
    "_stat64i32",
+   "_stati64",
    "_statusfp",
    "_strdup",
    "_stricmp",
@@ -3381,6 +3580,7 @@
    "_sys_nerr",
    "_tell",
    "_telli64",
+   "_time32",
    "_time64",
    "_timezone",
    "_tolower",
@@ -3413,12 +3613,23 @@
    "_wcstoui64",
    "_wcsupr",
    "_wctime",
+   "_wctime32",
    "_wctime64",
    "_wenviron",
    "_wexecv",
    "_wexecve",
+   "_wfindfirst",
+   "_wfindfirst32",
+   "_wfindfirst32i64",
    "_wfindfirst64",
+   "_wfindfirst64i32",
+   "_wfindfirsti64",
+   "_wfindnext",
+   "_wfindnext32",
+   "_wfindnext32i64",
    "_wfindnext64",
+   "_wfindnext64i32",
+   "_wfindnexti64",
    "_wfopen",
    "_wfopen_s",
    "_wfreopen",
@@ -3443,9 +3654,12 @@
    "_wspawnve",
    "_wsplitpath",
    "_wsplitpath_s",
+   "_wstat",
+   "_wstat32",
    "_wstat32i64",
    "_wstat64",
    "_wstat64i32",
+   "_wstati64",
    "_wsystem",
    "_wtof",
    "_wtoi",
@@ -3603,6 +3817,8 @@
    "fgetpos",
    "fgets",
    "fgetwc",
+   "fgetws",
+   "first",
    "floor",
    "floorf",
    "floorl",
@@ -3624,6 +3840,7 @@
    "fputc",
    "fputs",
    "fputwc",
+   "fputws",
    "fread",
    "free",
    "freopen",
@@ -3639,6 +3856,7 @@
    "getenv",
    "getenv_s",
    "getwc",
+   "gmtime",
    "hypot",
    "hypotf",
    "hypotl",
@@ -3688,6 +3906,7 @@
    "llroundf",
    "llroundl",
    "localeconv",
+   "localtime",
    "log",
    "log10",
    "log10f",
@@ -3730,6 +3949,7 @@
    "memmove_s",
    "memset",
    "memset.cold",
+   "mktime",
    "modf",
    "modff",
    "modfl",
@@ -3740,6 +3960,7 @@
    "nearbyint",
    "nearbyintf",
    "nearbyintl",
+   "next",
    "nextafter",
    "nextafterf",
    "nextafterl",
@@ -3780,6 +4001,7 @@
    "scalbnf",
    "scalbnl",
    "scanf",
+   "set_terminate",
    "setbuf",
    "setlocale",
    "setvbuf",
@@ -3905,6 +4127,7 @@
   "ntdll": [
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
+   "NtContinue",
    "NtWriteFile",
    "RtlAddVectoredContinueHandler",
    "RtlAddVectoredExceptionHandler",
@@ -3913,6 +4136,7 @@
    "RtlGetVersion",
    "RtlLookupFunctionEntry",
    "RtlPcToFileHeader",
+   "RtlRaiseException",
    "RtlRemoveVectoredContinueHandler",
    "RtlRemoveVectoredExceptionHandler",
    "RtlRestoreContext",
@@ -3920,7 +4144,9 @@
    "RtlUnwindEx",
    "RtlVerifyVersionInfo",
    "RtlVirtualUnwind",
-   "__chkstk"
+   "__chkstk",
+   "_alloca_probe",
+   "_chkstk"
   ],
   "opengl32": [
    "wglChoosePixelFormat",
@@ -3957,9 +4183,24 @@
    "PathCanonicalizeA.part.0",
    "PathCanonicalizeW.part.0"
   ],
+  "steamclient64": [
+   "Breakpad_SteamMiniDumpInit",
+   "Breakpad_SteamSetAppID",
+   "Breakpad_SteamSetSteamID",
+   "Breakpad_SteamWriteMiniDumpSetComment",
+   "Breakpad_SteamWriteMiniDumpUsingExceptionInfoWithBuildId",
+   "CreateInterface",
+   "Steam_BGetCallback",
+   "Steam_FreeLastCallback",
+   "Steam_GetAPICallResult",
+   "Steam_IsKnownInterface",
+   "Steam_NotifyMissingInterface",
+   "Steam_ReleaseThreadLocalMemory"
+  ],
   "user32": [
    "EnumChildWindows.part.0",
    "EnumDisplayDevicesA.part.0",
+   "EnumThreadWindows.part.0",
    "TranslateMessage.part.0"
   ],
   "userenv": [
@@ -4226,6 +4467,7 @@
    "vkWaitSemaphores"
   ],
   "winmm": [
+   "PlaySound",
    "name"
   ],
   "ws2_32": [

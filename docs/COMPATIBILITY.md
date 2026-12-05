@@ -13,15 +13,14 @@ covers what the notes say: a game without anti-cheat support is not playable onl
 - **Partial** — menus or some features work, a core part does not.
 - **Runs** — starts and does something useful, not close to complete.
 - **Blocked** — crashes or exits before it can be used.
-- **Not supported** — known to need something anywin does not provide (32-bit, anti-cheat, ...).
+- **Not supported** — known to need something anywin does not provide (anti-cheat, ...).
 
 ## Programs
 
 | Program | Status | What works | Known blockers / workarounds | Last verified |
 |---|---|---|---|---|
 | **Far Cry 5** | Playable (single-player) | Menus, cutscenes and gameplay, voices and sound effects through Core Audio, keyboard and mouse look, fullscreen on a real desktop | Put DXVK's `d3d11.dll` and `dxgi.dll` in the game folder **before relinking**; add `--bundle EasyAntiCheat/EasyAntiCheat_x64.dll` (the path is built at run time, so it is not detected). Anti-cheat and multiplayer are not supported. | 2026-12-03, `6fd5fe3` |
-| **GTA V** (1.29) | Blocked | Relinks and boots (1,383 imports, 90 unimplemented, 8 DLLs) and reaches DLL initialization | The bundled Social Club emulator launcher (`launc.dll`) shows "Couldn't start the game.": it requires the `PlayGTAV.exe` launcher handshake. `PlayGTAV.exe` is a .NET launcher and exits under anywin; a stand-in parent passes the first check, then the game's self-relaunched instance fails it. DXVK is not reached. ([report](https://github.com/gringoestrangeiro/anywin/discussions/7)) | 2026-12-03, `dc39009` |
-| **Geometry Dash 2.2** | Playable | Menus and levels, mouse and keyboard, fullscreen, FMOD sound through Core Audio, raw input | None known | 2026-12-02, `267e9fa` |
+| **Geometry Dash 2.2** | Playable | Menus and levels, mouse and keyboard, fullscreen, FMOD sound through Core Audio, raw input, online levels over HTTPS | Steam (account, achievements) needs `--steam` and a running Steam client | 2026-12-02, `267e9fa` |
 | **Fogo Cruzado** | Playable | Menus and games with sound; system fonts through the registry | Nuitka/pygame tree: relink with `--bundle-all` to include the 63 `.pyd` modules | — |
 | **SuperTuxKart 1.5** | Partial | Menus, kart selection and races with keyboard and mouse; OpenGL 4.x, C++ exceptions | No game controllers | — |
 | **PuTTY** | Partial | Config dialog (TreeView, combos, ListBox), SSH sessions over async Winsock | None known | — |
@@ -29,13 +28,19 @@ covers what the notes say: a game without anti-cheat support is not playable onl
 | `StartupSentinel.exe` | Runs | Registry, systemd-backed services, shell folders, COM basics | None known | — |
 | `Calculator.exe`, `hello_*`, `nethello`, `winsocktest` | Runs | Console and small GUI samples | — | — |
 | D3D11 probe with **DXVK 3.2** | Test passes | D3D11 device, flip-model DXGI swap chain, shaders, buffers, `ResizeBuffers`; presents on the host GPU (NVIDIA, Intel) and on lavapipe | `tests/d3d11_dxvk.sh` | 2026-12-02, `874cc6a` plus the change |
+| D3D11 probe with **DXVK 3.2, 32-bit** (x32 DLLs, PE32 program) | Test passes | The same probe relinked as an i386 ELF: Vulkan through the structure conversion of the x86 runtime; renders on NVIDIA and Intel (32-bit drivers), presents and is captured on a real display | `tests/d3d11_dxvk.sh` (x86: private Xvfb with a 32-bit hardware driver checks rendering and read-back only; `ANYWIN_VK_DISPLAY=:0` presents) | 2026-12-04, `55267ac` |
+| D3D9 probe with **DXVK 3.2**, 64-bit and 32-bit | Test passes | Windowed D3D9 device, Gouraud triangle and textured quad read back from the render target, Present; NVIDIA, Intel, lavapipe (64-bit) | `tests/d3d9_dxvk.sh` | 2026-12-04, `55267ac` |
+| Vulkan probes, 32-bit (`vulkan-1.dll`) | Test passes | Instance / device / swap chain, structure conversion (pNext chains, 64-bit members, timeline semaphores, compute with descriptor sets and templates, debug callbacks, allocation callbacks) | `tests/vulkan_1.sh` | 2026-12-04, `55267ac` |
 
 Rows without a commit are the reports this project grew from; re-verify them at HEAD before
 relying on them. Corrections with a commit and date are welcome as a PR to this table.
 
 ## Not supported yet
 
-- 32-bit (x86) programs. Planned and in development; anywin handles x86-64 only today.
+- On 32-bit (x86) programs: the Vulkan extensions whose structures cannot be converted (ray tracing and
+  acceleration structures, `VK_EXT_descriptor_buffer`, `VK_EXT_descriptor_heap`, device generated
+  commands). Everything else is relinked into i386 ELFs: the MSVC C++ standard library, MSVC C++
+  exception handling, and Vulkan and Direct3D 11 / 9 through DXVK (x32 DLLs) work on 32-bit as on 64-bit.
 - Anti-cheat and protected multiplayer. Kernel-level checks expect a real Windows kernel.
 - Game controllers and haptics. DirectInput sees only the system keyboard and mouse.
 - XAudio2.
@@ -44,7 +49,9 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 - COM beyond the basics.
 - Direct3D without DXVK. With DXVK only D3D11 is tested; shared resources, GDI interop on DXGI
   surfaces and exclusive fullscreen are missing.
-- Catch blocks in MSVC-compiled C++ (`__CxxFrameHandler3/4` let exceptions pass; MinGW C++ works).
+- Steam without `--steam` (the game is told Steam is not running). With it, function pointers inside
+  `SteamNetworkingConfigValue_t` option arrays are passed to the client unconverted.
+- Certificate revocation checks in Schannel.
 
 ## Reporting a program
 

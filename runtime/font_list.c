@@ -19,6 +19,7 @@
 #define FONT_LIST_MAX 8192
 
 static char **fl_names, **fl_paths;
+static aw_font_face *fl_faces; /* the same index as fl_names: family, style and metrics */
 static int fl_n, fl_cap;
 static pthread_once_t fl_once = PTHREAD_ONCE_INIT;
 
@@ -66,8 +67,51 @@ static char *decode_name(const uint8_t *s, uint32_t len, int utf16)
     return o;
 }
 
+/* the metrics GDI reports for a face (EnumFontFamilies): 'head', 'hhea', 'OS/2' and 'post' */
+static void font_metrics_of(int fd, const uint8_t *dir, uint32_t ntab, aw_font_face *ff)
+{
+    ff->upem = 2048;
+    ff->weight = 400;
+    for (uint32_t i = 0; i < ntab; i++) {
+        const uint8_t *e = dir + 16 * i;
+        uint32_t off = be32(e + 8), len = be32(e + 12);
+        uint8_t b[96];
+        if (len > sizeof b)
+            len = sizeof b;
+        if (!len || !read_at(fd, off, b, len))
+            continue;
+        if (!memcmp(e, "head", 4) && len >= 20) {
+            ff->upem = (int)be16(b + 18);
+        } else if (!memcmp(e, "hhea", 4) && len >= 12) {
+            if (!ff->ascent) {
+                ff->ascent = (int16_t)be16(b + 4);
+                ff->descent = -(int16_t)be16(b + 6);
+            }
+            ff->max_width = (int)be16(b + 10);
+        } else if (!memcmp(e, "OS/2", 4) && len >= 78) {
+            ff->avg_width = (int16_t)be16(b + 2);
+            if (be16(b + 4))
+                ff->weight = (int)be16(b + 4);
+            ff->panose_family = b[32];
+            ff->panose_serif = b[33];
+            if (b[35] == 9) /* bProportion: monospaced */
+                ff->fixed = 1;
+            ff->italic = (be16(b + 62) & 1) != 0;
+            ff->ascent = (int)be16(b + 74);  /* usWinAscent / usWinDescent: the GDI cell */
+            ff->descent = (int)be16(b + 76);
+            if (be16(b + 0) >= 1 && len >= 82)
+                ff->codepages = be32(b + 78);
+        } else if (!memcmp(e, "post", 4) && len >= 16) {
+            if (be32(b + 12))
+                ff->fixed = 1;
+        }
+    }
+    if (ff->upem <= 0)
+        ff->upem = 2048;
+}
+
 /* family and subfamily of the first face of an sfnt/ttc file; *cff when it has CFF outlines */
-static int font_names(const char *path, char **family, char **sub, int *cff)
+static int font_names(const char *path, char **family, char **sub, int *cff, aw_font_face *ff)
 {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0)
@@ -104,6 +148,8 @@ static int font_names(const char *path, char **family, char **sub, int *cff)
             noff = be32(dir + 16 * i + 8);
             nlen = be32(dir + 16 * i + 12);
         }
+    memset(ff, 0, sizeof *ff);
+    font_metrics_of(fd, dir, ntab, ff);
     free(dir);
     if (!noff || nlen < 6 || nlen > (1u << 20))
         goto out;
@@ -146,7 +192,8 @@ static void add_font(const char *path, const char *ext)
 {
     char *fam, *sub;
     int cff = 0;
-    if (fl_n >= FONT_LIST_MAX || !font_names(path, &fam, &sub, &cff))
+    aw_font_face ff;
+    if (fl_n >= FONT_LIST_MAX || !font_names(path, &fam, &sub, &cff, &ff))
         return;
     int plain = !sub || !*sub || !strcasecmp(sub, "Regular") || !strcasecmp(sub, "Normal") ||
                 !strcasecmp(sub, "Book") || !strcasecmp(sub, "Roman");
@@ -154,20 +201,29 @@ static void add_font(const char *path, const char *ext)
     if (asprintf(&name, "%s%s%s (%s)", fam, plain ? "" : " ", plain ? "" : sub,
                  cff && strcasecmp(ext, ".ttc") ? "OpenType" : "TrueType") < 0)
         name = NULL;
-    free(fam);
-    free(sub);
-    if (!name)
+    if (!name) {
+        free(fam);
+        free(sub);
         return;
+    }
     for (int i = 0; i < fl_n; i++) /* a value name exists once: the first directory wins */
         if (!strcasecmp(fl_names[i], name)) {
             free(name);
+            free(fam);
+            free(sub);
             return;
         }
+    ff.family = fam;
+    ff.style = sub && *sub ? sub : (free(sub), strdup("Regular"));
+    if (strcasestr(ff.style, "italic") || strcasestr(ff.style, "oblique"))
+        ff.italic = 1;
     if (fl_n == fl_cap) {
         fl_cap = fl_cap ? fl_cap * 2 : 256;
         fl_names = realloc(fl_names, fl_cap * sizeof *fl_names);
         fl_paths = realloc(fl_paths, fl_cap * sizeof *fl_paths);
+        fl_faces = realloc(fl_faces, fl_cap * sizeof *fl_faces);
     }
+    fl_faces[fl_n] = ff;
     fl_names[fl_n] = name;
     fl_paths[fl_n] = aw_win_path(path);
     fl_n++;
@@ -215,6 +271,13 @@ static void build(void)
     }
     scan("/usr/local/share/fonts", 0);
     scan("/usr/share/fonts", 0);
+}
+
+int aw_font_faces(const aw_font_face **faces)
+{
+    pthread_once(&fl_once, build);
+    *faces = fl_faces;
+    return fl_n;
 }
 
 int aw_font_list(const char *const **names, const char *const **paths)

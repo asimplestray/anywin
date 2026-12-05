@@ -365,12 +365,33 @@ static HANDLE load_image(HINSTANCE hi, const void *name, UINT type, int cx, int 
     return ic;
 }
 
+#define LR_CREATEDIBSECTION_F 0x2000
 API(user32, HANDLE, LoadImageA, (HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy, UINT flags))
 {
+    if (type == IMAGE_BITMAP_T) {
+        int dib = (flags & LR_CREATEDIBSECTION_F) != 0;
+        if ((flags & LR_LOADFROMFILE_F) || is_id(name))
+            return gdi_load_bitmap(hi, name, (flags & LR_LOADFROMFILE_F) != 0, dib);
+        WCHAR *w = aw_u2w(name, -1);
+        HANDLE r = gdi_load_bitmap(hi, w, 0, dib);
+        free(w);
+        return r;
+    }
     return load_image(hi, name, type, cx, cy, flags);
 }
 API(user32, HANDLE, LoadImageW, (HINSTANCE hi, LPCWSTR name, UINT type, int cx, int cy, UINT flags))
 {
+    if (type == IMAGE_BITMAP_T) {
+        int dib = (flags & LR_CREATEDIBSECTION_F) != 0;
+        if (!(flags & LR_LOADFROMFILE_F))
+            return gdi_load_bitmap(hi, name, 0, dib);
+        if (!name || is_id(name))
+            return NULL;
+        char *u = aw_w2u(name, -1);
+        HANDLE r = gdi_load_bitmap(hi, u, 1, dib);
+        free(u);
+        return r;
+    }
     if (flags & LR_LOADFROMFILE_F) {
         if (!name || is_id(name))
             return NULL;

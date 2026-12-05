@@ -16,7 +16,8 @@ Experimental, and growing one program at a time. It runs real programs, games in
 [What it runs](#what-it-runs)), but most Windows programs will still stop at a Win32 function that
 is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COVERAGE.md)).
 
-- **64-bit (x86-64) programs only.** 32-bit programs are not supported yet.
+- **x86-64 and x86 programs.** A 64-bit program becomes an x86-64 ELF, a 32-bit (PE32) one an i386
+  ELF with a second build of the runtime (see the [FAQ](FAQ.md#does-it-run-32-bit-programs)).
 - **One relink per program.** The output contains the program's own code, so it is for your own
   use: a relinked commercial program cannot be shared any more than the original can.
 
@@ -88,8 +89,9 @@ folder tree, but it stops at a file it cannot relink (Far Cry 5 ships .NET/WPF a
 
 Games that use Direct3D 11 also need DXVK's `d3d11.dll` and `dxgi.dll` next to the exe **before the
 relink**; they are then bundled and D3D renders on the host GPU through the runtime's Vulkan.
-Without them the game finds no renderer and usually exits quietly. Direct3D 9 and 10 through DXVK are
-not tested yet.
+Without them the game finds no renderer and usually exits quietly. For a 32-bit game, use DXVK's `x32`
+DLLs (Direct3D 9 is what most 32-bit games use). Direct3D 11 and 9 through DXVK are tested, on 64-bit and
+32-bit; Direct3D 10 and 8 are not tested yet.
 
 ## How it works
 
@@ -102,15 +104,18 @@ not tested yet.
    `GetModuleFileName` see the same files as on Windows.
 2. The runtime (`runtime/`) implements Win32 in C, using the Windows calling convention
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a
-   file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1
-   and Windows x64 SEH, including C++ exception unwinding.
+   file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1,
+   the MSVC C++ standard library (`msvcp140`: iostreams, library exceptions, threads,
+   `std::exception_ptr`), structured exception handling, and MSVC C++ exception handling
+   (`__CxxFrameHandler3`/`4` catch blocks and destructors, RTTI, `/EHa`, translators), all on x86-64
+   and x86. MinGW C++ exceptions work through the same SEH.
 3. Windows, input, clipboard and the system tray go through a hand-written wire-protocol client
-   (X11) or a native Wayland client, and text through a small TrueType rasterizer, so ordinary
-   programs need no X11, Wayland or font libraries and the output is a static ELF. The backend is
-   chosen at run time: Wayland when a compositor answers, X11 otherwise, and `ANYWIN_BACKEND=x11`
-   or `ANYWIN_BACKEND=wayland` forces one. On Wayland the X11 client is not involved at all; the
-   Wayland and xkbcommon libraries are `dlopen`ed and the protocol bindings are compiled in, so a
-   build needs no wayland dev package. Input reaches programs as window messages, raw input
+   (X11, and the Wayland one in `runtime/wayland.c`), and text through a small TrueType rasterizer,
+   so ordinary programs need no X11, Wayland or font libraries and the output is a static ELF. The
+   backend is chosen at run time: Wayland when a compositor answers, X11 otherwise, and
+   `ANYWIN_BACKEND=x11` or `ANYWIN_BACKEND=wayland` forces one. On Wayland the X11 client is not
+   involved at all; the only host library it opens is `libxkbcommon`, which compiles the
+   compositor's own keymap. Input reaches programs as window messages, raw input
    (`WM_INPUT`) and DirectInput 8; relative mouse motion is the device's own (XInput 2 raw motion),
    so mouse look works when a game recenters the pointer every frame.
 4. Programs that use OpenGL are the exception: the GPU driver exists only as a shared library,
@@ -120,8 +125,15 @@ not tested yet.
    Audio/WASAPI) goes through that `libpulse-simple` and so exists only in a dynamically linked
    program; a static one sees no audio device.
 5. Vulkan is the same kind of exception. The runtime's `vulkan-1.dll` hands every Vulkan command
-   to the host's `libvulkan.so.1` through generated ms_abi → SysV thunks (`tools/gen_vk_thunks.py`
-   from the Khronos registry; Vulkan structures have the same layout on both sides).
+   to the host's `libvulkan.so.1` through generated thunks (`tools/gen_vk_thunks.py` from the Khronos
+   registry). For a 64-bit program Vulkan structures have the same layout on both sides and a thunk
+   only converts ms_abi → SysV. A 32-bit program is different: Win32 x86 aligns 64-bit members
+   (`VkDeviceSize`, non-dispatchable handles) to 8 and the host's i386 libvulkan to 4, and Win32
+   calls are stdcall. The generator computes both layouts from the registry and emits, for each command, either a
+   stdcall → cdecl pass-through (the structures it takes are the same) or a thunk that converts the structures
+   (`runtime/vulkan_conv32.c` interprets generated descriptors: `pNext` chains, nested arrays, results copied
+   back; a structure whose layout is the same is not copied), the program's allocation and debug callbacks
+   are wrapped (`runtime/vulkan_x86.c`).
    `VK_KHR_win32_surface` is offered to the program and backed by the host's xcb surface: the
    HWND gets an X child window over its client area that follows moves, resizes and show/hide.
    So Direct3D 9/10/11 programs run with DXVK's unmodified `d3d11.dll` / `dxgi.dll` (etc.) next
@@ -140,8 +152,23 @@ single-player), Geometry Dash 2.2 (OpenGL, FMOD), SuperTuxKart 1.5 (OpenGL), Fog
 this repository. Per-program status, setup notes, known blockers and the commit each was last
 verified at are in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-Not there yet: 32-bit programs (planned), anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10
-through DXVK (only D3D11 is tested), MSVC C++ catch blocks.
+Not there yet: anti-cheat, game controllers, XAudio2, IME, Direct3D 10 and 8 through DXVK (D3D11 and
+D3D9 are tested).
+
+Steam is opt-in at relink time: `build/anywin --steam game.exe`. The game keeps its own
+`steam_api64.dll`, and the runtime provides the `steamclient64.dll` that DLL loads, which forwards
+every interface call to the running native Steam client (`steamclient.so`), converting between the
+Windows and Linux C++ ABIs with tables generated from every public Steamworks SDK
+(`tools/steam/gen_steam_abi.py`). Nothing is synthesized: ownership, identity and language come
+from the client. `--steam` makes the program dynamic (see `AGENTS.md`); without it the program
+stays static and Steam is "not running" for it. `tests/steam_api.sh` checks the forwarding against
+a fake client with the real GCC class layouts.
+
+HTTPS is static too: the Schannel implementation runs on the OpenSSL DLLs the program itself
+ships, embedded in the ELF at relink time (`--bundle libssl-3-x64.dll --bundle libcrypto-3-x64.dll`),
+so no host OpenSSL is involved and the result is still one static ELF. Without those DLLs the
+package reports `SEC_E_SECPKG_NOT_FOUND` and HTTPS fails cleanly. Certificate revocation is not
+checked.
 
 ## Profiling
 
@@ -158,15 +185,15 @@ copy of the program with function names for the exe and DLLs, taken from their P
 
 ## Progress
 
-[![Windows APIs implemented](docs/img/badge-api-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-ebc9e41cdd.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-ebc9e41cdd.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-e04be7f793.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-e04be7f793.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-e04be7f793.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-e04be7f793.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-ebc9e41cdd.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-e04be7f793.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 1,949 / 18,319 (10.64%).** Started modules: 1,949 / 8,977 (21.71%). Sample-program imports: 1,906 / 1,906 (100.00%). Runtime exports: 3,410.
+**Windows APIs implemented: 2,060 / 18,319 (11.25%).** Started modules: 2,060 / 8,977 (22.95%). Sample-program imports: 2,038 / 2,038 (100.00%). Runtime exports: 3,569.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata
@@ -206,6 +233,30 @@ driver ~180 MB, libLLVM 34 MB); anywin's own part is the 10 MB ELF image and ~20
 3.4 MB for the dynamic exception (glibc, libvulkan, libxcb). On lavapipe (`--xvfb`, the CPU renders)
 anywin still wins startup (33 vs 489 ms), PSS (75 vs 255 MB) and processes (1 vs 9), while CPU per
 frame is within noise (92 vs 90 ms). Not measured: a real game, D3D9/D3D10, other GPUs and drivers.
+
+## Benchmark: Geometry Dash 2.2, anywin vs Wine 11.23 (Staging)
+
+One run each, 2026-12-02, commit `267e9fa` plus the uncommitted changes of that day: i5-11400H
+(12 threads), GeForce GTX 1650 through PRIME offload (`prime-run`, driver 620.73.04; the NVIDIA GL
+library was checked to be loaded in both), Cinnamon desktop at 1920x1080. Both started from the
+same state (throw-away `HOME`, fresh `WINEPREFIX`, no mono or gecko) and were measured on the same
+screen (the first-launch notice over the main menu), 20 s after launch. The same
+`GeometryDash.exe` and DLLs are used for both.
+
+| | anywin | Wine 11.23 |
+|---|---|---|
+| Memory, PSS (all processes) | **240 MB** | 443 MB |
+| Memory, RSS (all processes) | **300 MB** | 830 MB |
+| Processes | **1** | 10 |
+| Idle CPU at the menu (5 s) | **2.2 %** | 9.0 % |
+| On disk | **42.5 MB**, one ELF (exe and DLLs inside) | exe + DLLs (38.6 MB) + Wine (601 MB) + 382 MB prefix = 1,021 MB |
+
+Wine's memory is the game process (285 MB) plus `explorer.exe` (96 MB), `winedevice.exe`,
+`wineserver` and five more service processes. Not counted on either side: the game's `Resources`
+folder (307 MB) and the host libraries both need (glibc, libGL, libX11, libpulse). The anywin
+ELF is dynamically linked (the OpenGL exception in `AGENTS.md`). Caveats: a single run with a 5 s
+CPU window, so the CPU figures are rough; startup was not measured. Steam (`--steam`) was
+not enabled for this benchmark.
 
 The general `todo.exe` and CPU baseline is in [docs/BENCHMARK.md](docs/BENCHMARK.md), reproduced with
 `python3 -I tests/bench.py`. Plain compute is the same native x86-64 code either way; the wins are

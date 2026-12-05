@@ -1395,6 +1395,12784 @@ extern char __aw_vulkan_1_vkGetDeviceProcAddr[];
 extern char __aw_vulkan_1_vkGetInstanceProcAddr[];
 extern char __aw_vulkan_1_vkGetPhysicalDeviceWin32PresentationSupportKHR[];
 
+#if AW_X86
+#include "vulkan_conv.h"
+/* the host's i386 libraries assume a 16-byte aligned stack at entry, a Windows caller gives 4 */
+#define VKA __attribute__((force_align_arg_pointer))
+
+/* x86: commands that cannot be converted are not offered (vkGet*ProcAddr returns NULL) */
+const unsigned char vk_cmd_ok[865] = {
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1,
+};
+
+/* extensions that x64 hides because of the callbacks in their structures and that x86 offers */
+const char *const vk_x86_extra_ext[4] = {
+    "VK_EXT_debug_report",
+    "VK_EXT_debug_utils",
+    "VK_EXT_device_memory_report",
+    0};
+
+/* extensions of the list above that x86 does not offer */
+const char *const vk_x86_hidden_ext[23] = {
+    "VK_AMDX_dense_geometry_format",  /* requires VK_KHR_acceleration_structure */
+    "VK_ARM_pipeline_opacity_micromap",  /* requires VK_EXT_opacity_micromap */
+    "VK_EXT_descriptor_buffer",  /* vkGetDescriptorEXT: pDescriptorInfo: VkDescriptorGetInfoEXT (member data: union with members that need conversion) */
+    "VK_EXT_descriptor_heap",  /* vkWriteResourceDescriptorsEXT: pResources: VkResourceDescriptorInfoEXT (member data: union with members that need conversion) */
+    "VK_EXT_device_generated_commands",  /* vkCreateIndirectExecutionSetEXT: pCreateInfo: VkIndirectExecutionSetCreateInfoEXT (member info: union with members that need conversion) */
+    "VK_EXT_opacity_micromap",  /* requires VK_KHR_acceleration_structure */
+    "VK_EXT_pipeline_library_group_handles",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_EXT_ray_tracing_invocation_reorder",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_HUAWEI_invocation_mask",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_KHR_acceleration_structure",  /* vkCmdBuildAccelerationStructuresKHR: pInfos: VkAccelerationStructureBuildGeometryInfoKHR (pointer to pointers to VkAccelerationStructureGeometryKHR) */
+    "VK_KHR_opacity_micromap",  /* requires VK_KHR_acceleration_structure */
+    "VK_KHR_pipeline_library_group_handles",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_KHR_ray_query",  /* requires VK_KHR_acceleration_structure */
+    "VK_KHR_ray_tracing_maintenance1",  /* requires VK_KHR_acceleration_structure */
+    "VK_KHR_ray_tracing_pipeline",  /* requires VK_KHR_acceleration_structure */
+    "VK_KHR_ray_tracing_position_fetch",  /* requires VK_KHR_acceleration_structure */
+    "VK_NV_cluster_acceleration_structure",  /* vkGetClusterAccelerationStructureBuildSizesNV: pInfo: VkClusterAccelerationStructureInputInfoNV (member opInput: union with members that need conversion) */
+    "VK_NV_displacement_micromap",  /* requires VK_EXT_opacity_micromap */
+    "VK_NV_partitioned_acceleration_structure",  /* requires VK_KHR_acceleration_structure */
+    "VK_NV_ray_tracing_invocation_reorder",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_NV_ray_tracing_linear_swept_spheres",  /* requires VK_KHR_ray_tracing_pipeline */
+    "VK_NV_ray_tracing_motion_blur",  /* requires VK_KHR_ray_tracing_pipeline */
+    0};
+
+/* structure descriptors for the Win32 <-> i386 conversion: 1334 structures, 253 with a different layout
+ * (D), 1081 more to walk (W), 2042 members */
+const int vkc_nstypes = 1284;
+const uint32_t vkc_stypes[1284] = {
+    0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u,
+    8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u,
+    16u, 17u, 18u, 19u, 20u, 21u, 22u, 23u,
+    24u, 25u, 26u, 27u, 28u, 29u, 30u, 31u,
+    32u, 33u, 34u, 35u, 36u, 37u, 38u, 39u,
+    40u, 41u, 42u, 43u, 44u, 45u, 46u, 49u,
+    50u, 51u, 52u, 53u, 54u, 55u, 56u, 1000001000u,
+    1000001001u, 1000002000u, 1000002001u, 1000003000u, 1000004000u, 1000005000u, 1000006000u, 1000008000u,
+    1000009000u, 1000010000u, 1000010001u, 1000010002u, 1000011000u, 1000018000u, 1000022000u, 1000022001u,
+    1000022002u, 1000023000u, 1000023001u, 1000023002u, 1000023003u, 1000023004u, 1000023005u, 1000023006u,
+    1000023007u, 1000023008u, 1000023009u, 1000023010u, 1000023011u, 1000023012u, 1000023013u, 1000023014u,
+    1000023015u, 1000023016u, 1000024000u, 1000024001u, 1000024002u, 1000026000u, 1000026001u, 1000026002u,
+    1000028000u, 1000028001u, 1000028002u, 1000029000u, 1000029001u, 1000029002u, 1000029004u, 1000030000u,
+    1000030001u, 1000038000u, 1000038001u, 1000038002u, 1000038003u, 1000038004u, 1000038005u, 1000038006u,
+    1000038007u, 1000038008u, 1000038009u, 1000038010u, 1000038011u, 1000038012u, 1000038013u, 1000039000u,
+    1000039001u, 1000039002u, 1000039003u, 1000039004u, 1000039005u, 1000039006u, 1000039007u, 1000039009u,
+    1000039010u, 1000039011u, 1000039012u, 1000039013u, 1000039014u, 1000040000u, 1000040001u, 1000040003u,
+    1000040004u, 1000040005u, 1000040006u, 1000041000u, 1000044000u, 1000044001u, 1000044002u, 1000044003u,
+    1000044004u, 1000044006u, 1000044007u, 1000044008u, 1000044009u, 1000049000u, 1000050000u, 1000053000u,
+    1000053001u, 1000053002u, 1000056000u, 1000056001u, 1000057000u, 1000057001u, 1000058000u, 1000059000u,
+    1000059001u, 1000059002u, 1000059003u, 1000059004u, 1000059005u, 1000059006u, 1000059007u, 1000059008u,
+    1000060000u, 1000060003u, 1000060004u, 1000060005u, 1000060006u, 1000060007u, 1000060008u, 1000060009u,
+    1000060010u, 1000060011u, 1000060012u, 1000060013u, 1000060014u, 1000061000u, 1000062000u, 1000063000u,
+    1000066000u, 1000067000u, 1000067001u, 1000068000u, 1000068001u, 1000068002u, 1000070000u, 1000070001u,
+    1000071000u, 1000071001u, 1000071002u, 1000071003u, 1000071004u, 1000072000u, 1000072001u, 1000072002u,
+    1000073000u, 1000073001u, 1000073002u, 1000073003u, 1000074000u, 1000074001u, 1000074002u, 1000075000u,
+    1000076000u, 1000076001u, 1000077000u, 1000078000u, 1000078001u, 1000078002u, 1000078003u, 1000079000u,
+    1000079001u, 1000080000u, 1000081000u, 1000081001u, 1000081002u, 1000082000u, 1000083000u, 1000084000u,
+    1000085000u, 1000087000u, 1000090000u, 1000091000u, 1000091001u, 1000091002u, 1000091003u, 1000092000u,
+    1000094000u, 1000097000u, 1000098000u, 1000099000u, 1000099001u, 1000101000u, 1000101001u, 1000102000u,
+    1000102001u, 1000105000u, 1000108000u, 1000108001u, 1000108002u, 1000108003u, 1000109000u, 1000109001u,
+    1000109002u, 1000109003u, 1000109004u, 1000109005u, 1000109006u, 1000110000u, 1000111000u, 1000112000u,
+    1000112001u, 1000113000u, 1000114000u, 1000114001u, 1000114002u, 1000115000u, 1000115001u, 1000116000u,
+    1000116001u, 1000116002u, 1000116003u, 1000116004u, 1000116005u, 1000116006u, 1000116007u, 1000117000u,
+    1000117001u, 1000117002u, 1000117003u, 1000119000u, 1000119001u, 1000119002u, 1000120000u, 1000121000u,
+    1000121001u, 1000121002u, 1000121003u, 1000121004u, 1000122000u, 1000123000u, 1000127000u, 1000127001u,
+    1000128000u, 1000128001u, 1000128002u, 1000128003u, 1000128004u, 1000129000u, 1000129001u, 1000129002u,
+    1000129003u, 1000129004u, 1000129005u, 1000129006u, 1000130000u, 1000130001u, 1000133000u, 1000133001u,
+    1000133002u, 1000133003u, 1000133004u, 1000133005u, 1000133006u, 1000134000u, 1000134001u, 1000134002u,
+    1000134003u, 1000134004u, 1000135000u, 1000135001u, 1000135002u, 1000135003u, 1000135004u, 1000135005u,
+    1000135006u, 1000135007u, 1000135008u, 1000135009u, 1000135010u, 1000135011u, 1000135012u, 1000135013u,
+    1000135014u, 1000138000u, 1000138001u, 1000138002u, 1000138003u, 1000141000u, 1000143000u, 1000143001u,
+    1000143002u, 1000143003u, 1000143004u, 1000145000u, 1000145001u, 1000145002u, 1000145003u, 1000146000u,
+    1000146001u, 1000146002u, 1000146003u, 1000146004u, 1000147000u, 1000148000u, 1000148001u, 1000148002u,
+    1000149000u, 1000150000u, 1000150002u, 1000150003u, 1000150004u, 1000150005u, 1000150006u, 1000150007u,
+    1000150009u, 1000150010u, 1000150011u, 1000150012u, 1000150013u, 1000150014u, 1000150015u, 1000150016u,
+    1000150017u, 1000150018u, 1000150020u, 1000152000u, 1000154000u, 1000154001u, 1000156000u, 1000156001u,
+    1000156002u, 1000156003u, 1000156004u, 1000156005u, 1000157000u, 1000157001u, 1000158000u, 1000158002u,
+    1000158003u, 1000158004u, 1000158005u, 1000158006u, 1000160000u, 1000160001u, 1000161000u, 1000161001u,
+    1000161002u, 1000161003u, 1000161004u, 1000163000u, 1000163001u, 1000164000u, 1000164001u, 1000164002u,
+    1000164005u, 1000165000u, 1000165001u, 1000165003u, 1000165004u, 1000165005u, 1000165006u, 1000165007u,
+    1000165008u, 1000165009u, 1000165011u, 1000165012u, 1000166000u, 1000166001u, 1000168000u, 1000168001u,
+    1000170000u, 1000170001u, 1000172000u, 1000173000u, 1000174000u, 1000175000u, 1000177000u, 1000178000u,
+    1000178001u, 1000178002u, 1000180000u, 1000181000u, 1000183000u, 1000184000u, 1000185000u, 1000187000u,
+    1000187001u, 1000187002u, 1000187003u, 1000187004u, 1000187005u, 1000189000u, 1000190000u, 1000190001u,
+    1000190002u, 1000191000u, 1000192000u, 1000196000u, 1000197000u, 1000199000u, 1000199001u, 1000201000u,
+    1000202000u, 1000202001u, 1000203000u, 1000204000u, 1000205000u, 1000205002u, 1000206000u, 1000206001u,
+    1000207000u, 1000207001u, 1000207002u, 1000207003u, 1000207004u, 1000207005u, 1000208000u, 1000208001u,
+    1000208002u, 1000208003u, 1000208004u, 1000208005u, 1000208006u, 1000208007u, 1000208008u, 1000208009u,
+    1000209000u, 1000210000u, 1000210001u, 1000210002u, 1000210003u, 1000210004u, 1000210005u, 1000211000u,
+    1000212000u, 1000213000u, 1000213001u, 1000214000u, 1000215000u, 1000217000u, 1000218000u, 1000218001u,
+    1000218002u, 1000221000u, 1000225000u, 1000225001u, 1000225002u, 1000226000u, 1000226001u, 1000226002u,
+    1000226003u, 1000226004u, 1000227000u, 1000229000u, 1000231000u, 1000232000u, 1000232001u, 1000232002u,
+    1000233000u, 1000233001u, 1000233002u, 1000234000u, 1000235000u, 1000237000u, 1000238000u, 1000238001u,
+    1000239000u, 1000240000u, 1000241000u, 1000241001u, 1000241002u, 1000244000u, 1000244001u, 1000244002u,
+    1000245000u, 1000246000u, 1000247000u, 1000248000u, 1000249000u, 1000249001u, 1000249002u, 1000250000u,
+    1000250001u, 1000250002u, 1000251000u, 1000252000u, 1000253000u, 1000254000u, 1000254001u, 1000254002u,
+    1000255000u, 1000255001u, 1000255002u, 1000256000u, 1000257000u, 1000257002u, 1000257003u, 1000257004u,
+    1000259000u, 1000259001u, 1000259002u, 1000260000u, 1000261000u, 1000265000u, 1000267000u, 1000269000u,
+    1000269001u, 1000269002u, 1000269003u, 1000269004u, 1000269005u, 1000270000u, 1000270001u, 1000270002u,
+    1000270003u, 1000270004u, 1000270005u, 1000270006u, 1000270007u, 1000270008u, 1000270009u, 1000271000u,
+    1000271001u, 1000272000u, 1000272001u, 1000272002u, 1000273000u, 1000274000u, 1000274001u, 1000274002u,
+    1000275000u, 1000275001u, 1000275002u, 1000275003u, 1000275004u, 1000275005u, 1000276000u, 1000277000u,
+    1000277001u, 1000277002u, 1000277003u, 1000277004u, 1000277005u, 1000277006u, 1000277007u, 1000278000u,
+    1000278001u, 1000280000u, 1000280001u, 1000281000u, 1000281001u, 1000282000u, 1000282001u, 1000283000u,
+    1000283001u, 1000283002u, 1000284000u, 1000284001u, 1000284002u, 1000286000u, 1000286001u, 1000287000u,
+    1000287001u, 1000287002u, 1000288000u, 1000290000u, 1000292000u, 1000292001u, 1000292002u, 1000294000u,
+    1000294001u, 1000295000u, 1000295001u, 1000295002u, 1000297000u, 1000299000u, 1000299001u, 1000299002u,
+    1000299003u, 1000299004u, 1000299005u, 1000299006u, 1000299007u, 1000299008u, 1000299009u, 1000299010u,
+    1000300000u, 1000300001u, 1000302000u, 1000302001u, 1000302002u, 1000303000u, 1000304000u, 1000304001u,
+    1000305000u, 1000305001u, 1000307000u, 1000307001u, 1000307002u, 1000307003u, 1000307004u, 1000308000u,
+    1000309000u, 1000309001u, 1000309002u, 1000309003u, 1000309004u, 1000309005u, 1000310000u, 1000311000u,
+    1000311001u, 1000311002u, 1000311003u, 1000311004u, 1000311005u, 1000311006u, 1000311007u, 1000311008u,
+    1000311009u, 1000311010u, 1000311011u, 1000314000u, 1000314001u, 1000314002u, 1000314003u, 1000314004u,
+    1000314005u, 1000314006u, 1000314007u, 1000314008u, 1000314009u, 1000316000u, 1000316001u, 1000316002u,
+    1000316003u, 1000316004u, 1000316005u, 1000316006u, 1000316007u, 1000316008u, 1000316009u, 1000316010u,
+    1000316011u, 1000316012u, 1000318000u, 1000318001u, 1000318002u, 1000318003u, 1000318004u, 1000318005u,
+    1000318006u, 1000318007u, 1000318008u, 1000318009u, 1000318010u, 1000318011u, 1000318012u, 1000318013u,
+    1000318014u, 1000318015u, 1000320000u, 1000320001u, 1000320002u, 1000321000u, 1000322000u, 1000323000u,
+    1000325000u, 1000326000u, 1000326001u, 1000326002u, 1000327000u, 1000327001u, 1000327002u, 1000328000u,
+    1000328001u, 1000330000u, 1000332000u, 1000332001u, 1000333000u, 1000335000u, 1000336000u, 1000337000u,
+    1000337001u, 1000337002u, 1000337003u, 1000337004u, 1000337005u, 1000337006u, 1000337007u, 1000337008u,
+    1000337009u, 1000337010u, 1000338000u, 1000338001u, 1000338002u, 1000338003u, 1000338004u, 1000339000u,
+    1000340000u, 1000341000u, 1000341001u, 1000341002u, 1000342000u, 1000344000u, 1000346000u, 1000347000u,
+    1000347001u, 1000348013u, 1000351000u, 1000351002u, 1000352000u, 1000352001u, 1000352002u, 1000353000u,
+    1000354000u, 1000354001u, 1000355000u, 1000355001u, 1000356000u, 1000360000u, 1000361000u, 1000364000u,
+    1000364001u, 1000364002u, 1000365000u, 1000365001u, 1000366000u, 1000366001u, 1000366002u, 1000366003u,
+    1000366004u, 1000366005u, 1000366006u, 1000366007u, 1000366008u, 1000366009u, 1000369000u, 1000369001u,
+    1000369002u, 1000370000u, 1000371000u, 1000371001u, 1000372000u, 1000372001u, 1000373000u, 1000373001u,
+    1000373002u, 1000373003u, 1000373004u, 1000373005u, 1000373006u, 1000373007u, 1000374000u, 1000374001u,
+    1000374002u, 1000374003u, 1000374004u, 1000375000u, 1000375001u, 1000376000u, 1000376001u, 1000376002u,
+    1000377000u, 1000378000u, 1000381000u, 1000381001u, 1000382000u, 1000386000u, 1000387000u, 1000388000u,
+    1000388001u, 1000390000u, 1000390001u, 1000390002u, 1000390003u, 1000391000u, 1000391001u, 1000392000u,
+    1000392001u, 1000393000u, 1000395000u, 1000395001u, 1000396000u, 1000396001u, 1000396002u, 1000396003u,
+    1000396004u, 1000396005u, 1000396006u, 1000396007u, 1000396008u, 1000396009u, 1000397000u, 1000397001u,
+    1000397002u, 1000404000u, 1000404001u, 1000404002u, 1000411000u, 1000411001u, 1000412000u, 1000413000u,
+    1000413001u, 1000413002u, 1000413003u, 1000415000u, 1000416000u, 1000417000u, 1000417001u, 1000417002u,
+    1000417003u, 1000417004u, 1000418000u, 1000418001u, 1000420000u, 1000420001u, 1000420002u, 1000421000u,
+    1000422000u, 1000424000u, 1000424001u, 1000424002u, 1000424003u, 1000424004u, 1000425000u, 1000425001u,
+    1000425002u, 1000426000u, 1000426001u, 1000427000u, 1000427001u, 1000428000u, 1000428001u, 1000428002u,
+    1000429008u, 1000429009u, 1000429010u, 1000430000u, 1000434000u, 1000435000u, 1000437000u, 1000440000u,
+    1000440001u, 1000440002u, 1000451000u, 1000451001u, 1000452000u, 1000452001u, 1000452002u, 1000452003u,
+    1000452004u, 1000452005u, 1000453000u, 1000453001u, 1000453002u, 1000453003u, 1000455000u, 1000455001u,
+    1000458000u, 1000458001u, 1000458002u, 1000458003u, 1000459000u, 1000459001u, 1000460000u, 1000460001u,
+    1000460002u, 1000460003u, 1000460004u, 1000460005u, 1000460006u, 1000460007u, 1000460008u, 1000460009u,
+    1000460010u, 1000460011u, 1000460012u, 1000460013u, 1000460014u, 1000460015u, 1000460016u, 1000460017u,
+    1000460018u, 1000460019u, 1000460020u, 1000460021u, 1000460022u, 1000460023u, 1000462000u, 1000462001u,
+    1000462002u, 1000462003u, 1000464000u, 1000464001u, 1000464002u, 1000464003u, 1000464004u, 1000464005u,
+    1000464010u, 1000465000u, 1000466000u, 1000468000u, 1000468001u, 1000468002u, 1000470000u, 1000470001u,
+    1000470003u, 1000470004u, 1000470005u, 1000470006u, 1000476000u, 1000476001u, 1000476002u, 1000478000u,
+    1000478001u, 1000479000u, 1000479001u, 1000479002u, 1000480000u, 1000480001u, 1000480002u, 1000481000u,
+    1000482000u, 1000482001u, 1000482002u, 1000483000u, 1000483001u, 1000483002u, 1000483003u, 1000483004u,
+    1000483005u, 1000483006u, 1000483007u, 1000483008u, 1000483009u, 1000484000u, 1000484001u, 1000485000u,
+    1000485001u, 1000488000u, 1000489000u, 1000489001u, 1000489002u, 1000489003u, 1000490000u, 1000490001u,
+    1000491000u, 1000491001u, 1000491002u, 1000491004u, 1000492000u, 1000492001u, 1000495000u, 1000495001u,
+    1000496000u, 1000497000u, 1000497001u, 1000498000u, 1000499000u, 1000504000u, 1000505000u, 1000505001u,
+    1000505002u, 1000505003u, 1000505004u, 1000505005u, 1000505006u, 1000505007u, 1000505008u, 1000506000u,
+    1000506001u, 1000506002u, 1000507000u, 1000507001u, 1000507002u, 1000507003u, 1000507004u, 1000507005u,
+    1000507006u, 1000507007u, 1000507008u, 1000507009u, 1000507010u, 1000507011u, 1000507012u, 1000507013u,
+    1000507014u, 1000507015u, 1000507016u, 1000507017u, 1000507018u, 1000507019u, 1000508000u, 1000510000u,
+    1000510001u, 1000511000u, 1000512000u, 1000512001u, 1000512003u, 1000512004u, 1000512005u, 1000513000u,
+    1000513001u, 1000513002u, 1000513003u, 1000513004u, 1000513005u, 1000513006u, 1000513007u, 1000513008u,
+    1000513009u, 1000513010u, 1000514000u, 1000514001u, 1000514002u, 1000514003u, 1000515000u, 1000515001u,
+    1000516000u, 1000518000u, 1000518001u, 1000518002u, 1000519000u, 1000519001u, 1000519002u, 1000520000u,
+    1000520001u, 1000521000u, 1000524000u, 1000525000u, 1000527000u, 1000527001u, 1000528000u, 1000529000u,
+    1000529001u, 1000529002u, 1000529003u, 1000529004u, 1000530000u, 1000544000u, 1000545000u, 1000545001u,
+    1000545002u, 1000545003u, 1000545004u, 1000545005u, 1000545006u, 1000545007u, 1000545008u, 1000546000u,
+    1000547000u, 1000547001u, 1000547002u, 1000547003u, 1000547004u, 1000549000u, 1000549002u, 1000549003u,
+    1000550002u, 1000551000u, 1000551001u, 1000552000u, 1000552001u, 1000552002u, 1000552003u, 1000552004u,
+    1000553000u, 1000553001u, 1000553002u, 1000553003u, 1000553004u, 1000553005u, 1000553006u, 1000553007u,
+    1000553008u, 1000553009u, 1000555000u, 1000556000u, 1000556001u, 1000556002u, 1000556003u, 1000558000u,
+    1000559000u, 1000562000u, 1000562001u, 1000562002u, 1000562003u, 1000562004u, 1000563000u, 1000564000u,
+    1000565000u, 1000565001u, 1000567000u, 1000568000u, 1000569000u, 1000569001u, 1000569002u, 1000569003u,
+    1000569004u, 1000569005u, 1000569006u, 1000569007u, 1000570000u, 1000570001u, 1000570002u, 1000570003u,
+    1000570004u, 1000570005u, 1000572000u, 1000572001u, 1000572002u, 1000572003u, 1000572004u, 1000572006u,
+    1000572007u, 1000572008u, 1000572009u, 1000572010u, 1000572011u, 1000572012u, 1000572013u, 1000572014u,
+    1000573000u, 1000573001u, 1000573002u, 1000573003u, 1000574000u, 1000574002u, 1000575000u, 1000575001u,
+    1000575002u, 1000579000u, 1000580000u, 1000580001u, 1000580002u, 1000581000u, 1000581001u, 1000582000u,
+    1000582001u, 1000584000u, 1000584001u, 1000584002u, 1000586000u, 1000586001u, 1000586002u, 1000586003u,
+    1000590000u, 1000590001u, 1000593000u, 1000593001u, 1000593002u, 1000596000u, 1000598000u, 1000598001u,
+    1000598002u, 1000602000u, 1000602001u, 1000602002u, 1000605000u, 1000605001u, 1000605002u, 1000605003u,
+    1000605004u, 1000607000u, 1000607001u, 1000607002u, 1000607003u, 1000608000u, 1000609000u, 1000611000u,
+    1000611001u, 1000611002u, 1000613000u, 1000613001u, 1000616000u, 1000616001u, 1000619003u, 1000620000u,
+    1000623000u, 1000623001u, 1000623002u, 1000623003u, 1000627000u, 1000628000u, 1000628001u, 1000628002u,
+    1000629000u, 1000629001u, 1000630000u, 1000630001u, 1000630002u, 1000630004u, 1000631000u, 1000631001u,
+    1000631002u, 1000631003u, 1000631004u, 1000631005u, 1000631006u, 1000631007u, 1000631008u, 1000635000u,
+    1000635001u, 1000637000u, 1000642000u, 1000645000u, 1000645001u, 1000657000u, 1000657001u, 1000659000u,
+    1000659001u, 1000659002u, 1000662000u, 1000664000u, 1000668000u, 1000668001u, 1000668002u, 1000668003u,
+    1000668004u, 1000668005u, 1000668006u, 1000672000u, 1000673000u, 1000674000u, 1000674001u, 1000676000u,
+    1000676001u, 1000676002u, 1000678000u, 1000685000u, 1000687000u, 1000687001u, 1000689000u, 1000707000u,
+    1000708000u, 1000709000u, 1000709001u, 1000709002u,
+};
+const struct vkc_desc vkc_descs[1334] = {
+    {28, 28, 0, 1, 2},  /* 0 VkApplicationInfo */
+    {32, 32, 1, 2, 2},  /* 1 VkInstanceCreateInfo */
+    {24, 24, 3, 1, 2},  /* 2 VkDeviceQueueCreateInfo */
+    {40, 40, 4, 2, 2},  /* 3 VkDeviceCreateInfo */
+    {36, 36, 6, 1, 2},  /* 4 VkSubmitInfo */
+    {24, 20, 7, 3, 3},  /* 5 VkMemoryAllocateInfo */
+    {32, 32, 10, 1, 2},  /* 6 VkMappedMemoryRange */
+    {48, 48, 11, 9, 3},  /* 7 VkBindSparseInfo */
+    {12, 12, 20, 1, 2},  /* 8 VkFenceCreateInfo */
+    {12, 12, 21, 1, 2},  /* 9 VkSemaphoreCreateInfo */
+    {12, 12, 22, 1, 2},  /* 10 VkEventCreateInfo */
+    {24, 24, 23, 1, 2},  /* 11 VkQueryPoolCreateInfo */
+    {40, 36, 24, 4, 3},  /* 12 VkBufferCreateInfo */
+    {48, 40, 28, 5, 3},  /* 13 VkBufferViewCreateInfo */
+    {68, 68, 33, 1, 2},  /* 14 VkImageCreateInfo */
+    {72, 64, 34, 4, 3},  /* 15 VkImageViewCreateInfo */
+    {20, 20, 38, 1, 2},  /* 16 VkShaderModuleCreateInfo */
+    {20, 20, 39, 1, 2},  /* 17 VkPipelineCacheCreateInfo */
+    {32, 32, 40, 1, 2},  /* 18 VkPipelineShaderStageCreateInfo */
+    {28, 28, 41, 1, 2},  /* 19 VkPipelineVertexInputStateCreateInfo */
+    {20, 20, 42, 1, 2},  /* 20 VkPipelineInputAssemblyStateCreateInfo */
+    {16, 16, 43, 1, 2},  /* 21 VkPipelineTessellationStateCreateInfo */
+    {28, 28, 44, 1, 2},  /* 22 VkPipelineViewportStateCreateInfo */
+    {52, 52, 45, 1, 2},  /* 23 VkPipelineRasterizationStateCreateInfo */
+    {36, 36, 46, 1, 2},  /* 24 VkPipelineMultisampleStateCreateInfo */
+    {96, 96, 47, 1, 2},  /* 25 VkPipelineDepthStencilStateCreateInfo */
+    {44, 44, 48, 1, 2},  /* 26 VkPipelineColorBlendStateCreateInfo */
+    {20, 20, 49, 1, 2},  /* 27 VkPipelineDynamicStateCreateInfo */
+    {96, 88, 50, 15, 3},  /* 28 VkGraphicsPipelineCreateInfo */
+    {72, 64, 65, 5, 3},  /* 29 VkComputePipelineCreateInfo */
+    {28, 28, 70, 1, 2},  /* 30 VkPipelineLayoutCreateInfo */
+    {72, 72, 71, 1, 2},  /* 31 VkSamplerCreateInfo */
+    {20, 20, 72, 1, 2},  /* 32 VkDescriptorSetLayoutCreateInfo */
+    {24, 24, 73, 1, 2},  /* 33 VkDescriptorPoolCreateInfo */
+    {24, 24, 74, 1, 2},  /* 34 VkDescriptorSetAllocateInfo */
+    {48, 44, 75, 5, 3},  /* 35 VkWriteDescriptorSet */
+    {48, 44, 80, 3, 3},  /* 36 VkCopyDescriptorSet */
+    {48, 40, 83, 4, 3},  /* 37 VkFramebufferCreateInfo */
+    {36, 36, 87, 1, 2},  /* 38 VkRenderPassCreateInfo */
+    {16, 16, 88, 1, 2},  /* 39 VkCommandPoolCreateInfo */
+    {24, 24, 89, 1, 2},  /* 40 VkCommandBufferAllocateInfo */
+    {48, 40, 90, 4, 3},  /* 41 VkCommandBufferInheritanceInfo */
+    {16, 16, 94, 4, 3},  /* 42 VkCommandBufferBeginInfo */
+    {48, 48, 98, 1, 2},  /* 43 VkRenderPassBeginInfo */
+    {48, 48, 99, 1, 2},  /* 44 VkBufferMemoryBarrier */
+    {64, 60, 100, 3, 3},  /* 45 VkImageMemoryBarrier */
+    {16, 16, 103, 1, 2},  /* 46 VkMemoryBarrier */
+    {56, 56, 104, 1, 2},  /* 47 VkPhysicalDeviceVulkan11Features */
+    {104, 100, 105, 4, 3},  /* 48 VkPhysicalDeviceVulkan11Properties */
+    {196, 196, 109, 1, 2},  /* 49 VkPhysicalDeviceVulkan12Features */
+    {728, 724, 110, 3, 3},  /* 50 VkPhysicalDeviceVulkan12Properties */
+    {68, 68, 113, 1, 2},  /* 51 VkPhysicalDeviceVulkan13Features */
+    {208, 200, 114, 5, 3},  /* 52 VkPhysicalDeviceVulkan13Properties */
+    {92, 92, 119, 1, 2},  /* 53 VkPhysicalDeviceVulkan14Features */
+    {120, 120, 120, 1, 2},  /* 54 VkPhysicalDeviceVulkan14Properties */
+    {88, 84, 121, 4, 3},  /* 55 VkSwapchainCreateInfoKHR */
+    {32, 32, 125, 1, 2},  /* 56 VkPresentInfoKHR */
+    {24, 24, 126, 1, 2},  /* 57 VkDisplayModeCreateInfoKHR */
+    {56, 48, 127, 4, 3},  /* 58 VkDisplaySurfaceCreateInfoKHR */
+    {44, 44, 131, 1, 2},  /* 59 VkDisplayPresentInfoKHR */
+    {20, 20, 132, 1, 2},  /* 60 VkXlibSurfaceCreateInfoKHR */
+    {20, 20, 133, 1, 2},  /* 61 VkXcbSurfaceCreateInfoKHR */
+    {20, 20, 134, 1, 2},  /* 62 VkWaylandSurfaceCreateInfoKHR */
+    {16, 16, 135, 1, 2},  /* 63 VkAndroidSurfaceCreateInfoKHR */
+    {20, 20, 136, 1, 2},  /* 64 VkWin32SurfaceCreateInfoKHR */
+    {40, 40, 137, 1, 2},  /* 65 VkNativeBufferANDROID */
+    {12, 12, 138, 1, 2},  /* 66 VkSwapchainImageCreateInfoANDROID */
+    {12, 12, 139, 1, 2},  /* 67 VkPhysicalDevicePresentationPropertiesANDROID */
+    {20, 20, 140, 3, 11},  /* 68 VkDebugReportCallbackCreateInfoEXT */
+    {12, 12, 143, 1, 2},  /* 69 VkPipelineRasterizationStateRasterizationOrderAMD */
+    {32, 24, 144, 4, 3},  /* 70 VkDebugMarkerObjectNameInfoEXT */
+    {40, 36, 148, 4, 3},  /* 71 VkDebugMarkerObjectTagInfoEXT */
+    {28, 28, 152, 1, 2},  /* 72 VkDebugMarkerMarkerInfoEXT */
+    {24, 24, 153, 1, 2},  /* 73 VkVideoProfileInfoKHR */
+    {328, 320, 154, 4, 3},  /* 74 VkVideoCapabilitiesKHR */
+    {40, 36, 158, 4, 3},  /* 75 VkVideoPictureResourceInfoKHR */
+    {40, 32, 162, 4, 3},  /* 76 VkVideoSessionMemoryRequirementsKHR */
+    {40, 36, 166, 4, 3},  /* 77 VkBindVideoSessionMemoryInfoKHR */
+    {48, 48, 170, 2, 2},  /* 78 VkVideoSessionCreateInfoKHR */
+    {32, 28, 172, 4, 3},  /* 79 VkVideoSessionParametersCreateInfoKHR */
+    {12, 12, 176, 1, 2},  /* 80 VkVideoSessionParametersUpdateInfoKHR */
+    {40, 36, 177, 5, 3},  /* 81 VkVideoBeginCodingInfoKHR */
+    {12, 12, 182, 1, 2},  /* 82 VkVideoEndCodingInfoKHR */
+    {12, 12, 183, 1, 2},  /* 83 VkVideoCodingControlInfoKHR */
+    {16, 16, 184, 4, 3},  /* 84 VkVideoReferenceSlotInfoKHR */
+    {12, 12, 188, 1, 2},  /* 85 VkQueueFamilyVideoPropertiesKHR */
+    {16, 16, 189, 2, 2},  /* 86 VkVideoProfileListInfoKHR */
+    {12, 12, 191, 1, 2},  /* 87 VkPhysicalDeviceVideoFormatInfoKHR */
+    {44, 44, 192, 1, 2},  /* 88 VkVideoFormatPropertiesKHR */
+    {12, 12, 193, 1, 2},  /* 89 VkQueueFamilyQueryResultStatusPropertiesKHR */
+    {96, 84, 194, 8, 3},  /* 90 VkVideoDecodeInfoKHR */
+    {12, 12, 202, 1, 2},  /* 91 VkVideoDecodeCapabilitiesKHR */
+    {12, 12, 203, 1, 2},  /* 92 VkVideoDecodeUsageInfoKHR */
+    {12, 12, 204, 1, 2},  /* 93 VkDedicatedAllocationImageCreateInfoNV */
+    {12, 12, 205, 1, 2},  /* 94 VkDedicatedAllocationBufferCreateInfoNV */
+    {24, 24, 206, 1, 2},  /* 95 VkDedicatedAllocationMemoryAllocateInfoNV */
+    {16, 16, 207, 1, 2},  /* 96 VkPhysicalDeviceTransformFeedbackFeaturesEXT */
+    {56, 52, 208, 3, 3},  /* 97 VkPhysicalDeviceTransformFeedbackPropertiesEXT */
+    {16, 16, 211, 1, 2},  /* 98 VkPipelineRasterizationStateStreamCreateInfoEXT */
+    {16, 16, 212, 1, 2},  /* 99 VkCuModuleCreateInfoNVX */
+    {24, 20, 213, 3, 3},  /* 100 VkCuFunctionCreateInfoNVX */
+    {64, 60, 216, 3, 3},  /* 101 VkCuLaunchInfoNVX */
+    {12, 12, 219, 1, 2},  /* 102 VkCuModuleTexturingModeCreateInfoNVX */
+    {32, 28, 220, 4, 3},  /* 103 VkImageViewHandleInfoNVX */
+    {24, 24, 224, 1, 2},  /* 104 VkImageViewAddressPropertiesNVX */
+    {60, 60, 225, 1, 2},  /* 105 VkVideoEncodeH264CapabilitiesKHR */
+    {20, 20, 226, 2, 2},  /* 106 VkVideoEncodeH264SessionParametersCreateInfoKHR */
+    {24, 24, 228, 1, 2},  /* 107 VkVideoEncodeH264SessionParametersAddInfoKHR */
+    {24, 24, 229, 2, 2},  /* 108 VkVideoEncodeH264PictureInfoKHR */
+    {12, 12, 231, 1, 2},  /* 109 VkVideoEncodeH264DpbSlotInfoKHR */
+    {16, 16, 232, 1, 2},  /* 110 VkVideoEncodeH264NaluSliceInfoKHR */
+    {24, 24, 233, 1, 2},  /* 111 VkVideoEncodeH264GopRemainingFrameInfoKHR */
+    {12, 12, 234, 1, 2},  /* 112 VkVideoEncodeH264ProfileInfoKHR */
+    {28, 28, 235, 1, 2},  /* 113 VkVideoEncodeH264RateControlInfoKHR */
+    {56, 56, 236, 1, 2},  /* 114 VkVideoEncodeH264RateControlLayerInfoKHR */
+    {16, 16, 237, 1, 2},  /* 115 VkVideoEncodeH264SessionCreateInfoKHR */
+    {52, 52, 238, 1, 2},  /* 116 VkVideoEncodeH264QualityLevelPropertiesKHR */
+    {24, 24, 239, 1, 2},  /* 117 VkVideoEncodeH264SessionParametersGetInfoKHR */
+    {16, 16, 240, 1, 2},  /* 118 VkVideoEncodeH264SessionParametersFeedbackInfoKHR */
+    {76, 76, 241, 1, 2},  /* 119 VkVideoEncodeH265CapabilitiesKHR */
+    {24, 24, 242, 2, 2},  /* 120 VkVideoEncodeH265SessionParametersCreateInfoKHR */
+    {32, 32, 244, 1, 2},  /* 121 VkVideoEncodeH265SessionParametersAddInfoKHR */
+    {20, 20, 245, 2, 2},  /* 122 VkVideoEncodeH265PictureInfoKHR */
+    {12, 12, 247, 1, 2},  /* 123 VkVideoEncodeH265DpbSlotInfoKHR */
+    {16, 16, 248, 1, 2},  /* 124 VkVideoEncodeH265NaluSliceSegmentInfoKHR */
+    {24, 24, 249, 1, 2},  /* 125 VkVideoEncodeH265GopRemainingFrameInfoKHR */
+    {12, 12, 250, 1, 2},  /* 126 VkVideoEncodeH265ProfileInfoKHR */
+    {28, 28, 251, 1, 2},  /* 127 VkVideoEncodeH265RateControlInfoKHR */
+    {56, 56, 252, 1, 2},  /* 128 VkVideoEncodeH265RateControlLayerInfoKHR */
+    {16, 16, 253, 1, 2},  /* 129 VkVideoEncodeH265SessionCreateInfoKHR */
+    {48, 48, 254, 1, 2},  /* 130 VkVideoEncodeH265QualityLevelPropertiesKHR */
+    {32, 32, 255, 1, 2},  /* 131 VkVideoEncodeH265SessionParametersGetInfoKHR */
+    {20, 20, 256, 1, 2},  /* 132 VkVideoEncodeH265SessionParametersFeedbackInfoKHR */
+    {20, 20, 257, 1, 2},  /* 133 VkVideoDecodeH264CapabilitiesKHR */
+    {20, 20, 258, 1, 2},  /* 134 VkVideoDecodeH264PictureInfoKHR */
+    {16, 16, 259, 1, 2},  /* 135 VkVideoDecodeH264ProfileInfoKHR */
+    {20, 20, 260, 2, 2},  /* 136 VkVideoDecodeH264SessionParametersCreateInfoKHR */
+    {24, 24, 262, 1, 2},  /* 137 VkVideoDecodeH264SessionParametersAddInfoKHR */
+    {12, 12, 263, 1, 2},  /* 138 VkVideoDecodeH264DpbSlotInfoKHR */
+    {12, 12, 264, 1, 2},  /* 139 VkTextureLODGatherFormatPropertiesAMD */
+    {52, 52, 265, 6, 3},  /* 140 VkRenderingInfo */
+    {64, 60, 271, 3, 3},  /* 141 VkRenderingAttachmentInfo */
+    {28, 28, 274, 1, 2},  /* 142 VkPipelineRenderingCreateInfo */
+    {12, 12, 275, 1, 2},  /* 143 VkPhysicalDeviceDynamicRenderingFeatures */
+    {36, 36, 276, 1, 2},  /* 144 VkCommandBufferInheritanceRenderingInfo */
+    {32, 28, 277, 3, 3},  /* 145 VkRenderingFragmentShadingRateAttachmentInfoKHR */
+    {24, 20, 280, 3, 3},  /* 146 VkRenderingFragmentDensityMapAttachmentInfoEXT */
+    {20, 20, 283, 1, 2},  /* 147 VkAttachmentSampleCountInfoAMD */
+    {16, 16, 284, 1, 2},  /* 148 VkMultiviewPerViewAttributesInfoNVX */
+    {16, 16, 285, 1, 2},  /* 149 VkStreamDescriptorSurfaceCreateInfoGGP */
+    {12, 12, 286, 1, 2},  /* 150 VkPhysicalDeviceCornerSampledImageFeaturesNV */
+    {32, 32, 287, 1, 2},  /* 151 VkRenderPassMultiviewCreateInfo */
+    {20, 20, 288, 1, 2},  /* 152 VkPhysicalDeviceMultiviewFeatures */
+    {16, 16, 289, 1, 2},  /* 153 VkPhysicalDeviceMultiviewProperties */
+    {12, 12, 290, 1, 2},  /* 154 VkExternalMemoryImageCreateInfoNV */
+    {12, 12, 291, 1, 2},  /* 155 VkExportMemoryAllocateInfoNV */
+    {16, 16, 292, 1, 2},  /* 156 VkImportMemoryWin32HandleInfoNV */
+    {16, 16, 293, 1, 2},  /* 157 VkExportMemoryWin32HandleInfoNV */
+    {36, 36, 294, 1, 2},  /* 158 VkWin32KeyedMutexAcquireReleaseInfoNV */
+    {228, 228, 295, 1, 2},  /* 159 VkPhysicalDeviceFeatures2 */
+    {824, 808, 296, 3, 3},  /* 160 VkPhysicalDeviceProperties2 */
+    {20, 20, 299, 1, 2},  /* 161 VkFormatProperties2 */
+    {40, 40, 300, 1, 2},  /* 162 VkImageFormatProperties2 */
+    {28, 28, 301, 1, 2},  /* 163 VkPhysicalDeviceImageFormatInfo2 */
+    {32, 32, 302, 1, 2},  /* 164 VkQueueFamilyProperties2 */
+    {528, 464, 303, 3, 3},  /* 165 VkPhysicalDeviceMemoryProperties2 */
+    {28, 28, 306, 1, 2},  /* 166 VkSparseImageFormatProperties2 */
+    {28, 28, 307, 1, 2},  /* 167 VkPhysicalDeviceSparseImageFormatInfo2 */
+    {16, 16, 308, 1, 2},  /* 168 VkMemoryAllocateFlagsInfo */
+    {20, 20, 309, 1, 2},  /* 169 VkDeviceGroupRenderPassBeginInfo */
+    {12, 12, 310, 1, 2},  /* 170 VkDeviceGroupCommandBufferBeginInfo */
+    {32, 32, 311, 1, 2},  /* 171 VkDeviceGroupSubmitInfo */
+    {16, 16, 312, 1, 2},  /* 172 VkDeviceGroupBindSparseInfo */
+    {140, 140, 313, 1, 2},  /* 173 VkDeviceGroupPresentCapabilitiesKHR */
+    {16, 16, 314, 1, 2},  /* 174 VkImageSwapchainCreateInfoKHR */
+    {24, 20, 315, 3, 3},  /* 175 VkBindImageMemorySwapchainInfoKHR */
+    {48, 44, 318, 3, 3},  /* 176 VkAcquireNextImageInfoKHR */
+    {20, 20, 321, 1, 2},  /* 177 VkDeviceGroupPresentInfoKHR */
+    {12, 12, 322, 1, 2},  /* 178 VkDeviceGroupSwapchainCreateInfoKHR */
+    {16, 16, 323, 1, 2},  /* 179 VkBindBufferMemoryDeviceGroupInfo */
+    {24, 24, 324, 1, 2},  /* 180 VkBindImageMemoryDeviceGroupInfo */
+    {16, 16, 325, 1, 2},  /* 181 VkValidationFlagsEXT */
+    {16, 16, 326, 1, 2},  /* 182 VkViSurfaceCreateInfoNN */
+    {12, 12, 327, 1, 2},  /* 183 VkPhysicalDeviceShaderDrawParametersFeatures */
+    {12, 12, 328, 1, 2},  /* 184 VkPhysicalDeviceTextureCompressionASTCHDRFeatures */
+    {12, 12, 329, 1, 2},  /* 185 VkImageViewASTCDecodeModeEXT */
+    {12, 12, 330, 1, 2},  /* 186 VkPhysicalDeviceASTCDecodeFeaturesEXT */
+    {24, 24, 331, 1, 2},  /* 187 VkPipelineRobustnessCreateInfo */
+    {12, 12, 332, 1, 2},  /* 188 VkPhysicalDevicePipelineRobustnessFeatures */
+    {24, 24, 333, 1, 2},  /* 189 VkPhysicalDevicePipelineRobustnessProperties */
+    {144, 144, 334, 1, 2},  /* 190 VkPhysicalDeviceGroupProperties */
+    {16, 16, 335, 1, 2},  /* 191 VkDeviceGroupDeviceCreateInfo */
+    {12, 12, 336, 1, 2},  /* 192 VkPhysicalDeviceExternalImageFormatInfo */
+    {20, 20, 337, 1, 2},  /* 193 VkExternalImageFormatProperties */
+    {20, 20, 338, 1, 2},  /* 194 VkPhysicalDeviceExternalBufferInfo */
+    {20, 20, 339, 1, 2},  /* 195 VkExternalBufferProperties */
+    {56, 56, 340, 1, 2},  /* 196 VkPhysicalDeviceIDProperties */
+    {12, 12, 341, 1, 2},  /* 197 VkExternalMemoryBufferCreateInfo */
+    {12, 12, 342, 1, 2},  /* 198 VkExternalMemoryImageCreateInfo */
+    {12, 12, 343, 1, 2},  /* 199 VkExportMemoryAllocateInfo */
+    {20, 20, 344, 1, 2},  /* 200 VkImportMemoryWin32HandleInfoKHR */
+    {20, 20, 345, 1, 2},  /* 201 VkExportMemoryWin32HandleInfoKHR */
+    {12, 12, 346, 1, 2},  /* 202 VkMemoryWin32HandlePropertiesKHR */
+    {24, 20, 347, 3, 3},  /* 203 VkMemoryGetWin32HandleInfoKHR */
+    {16, 16, 350, 1, 2},  /* 204 VkImportMemoryFdInfoKHR */
+    {12, 12, 351, 1, 2},  /* 205 VkMemoryFdPropertiesKHR */
+    {24, 20, 352, 3, 3},  /* 206 VkMemoryGetFdInfoKHR */
+    {36, 36, 355, 1, 2},  /* 207 VkWin32KeyedMutexAcquireReleaseInfoKHR */
+    {12, 12, 356, 1, 2},  /* 208 VkPhysicalDeviceExternalSemaphoreInfo */
+    {20, 20, 357, 1, 2},  /* 209 VkExternalSemaphoreProperties */
+    {12, 12, 358, 1, 2},  /* 210 VkExportSemaphoreCreateInfo */
+    {32, 32, 359, 1, 2},  /* 211 VkImportSemaphoreWin32HandleInfoKHR */
+    {20, 20, 360, 1, 2},  /* 212 VkExportSemaphoreWin32HandleInfoKHR */
+    {24, 24, 361, 1, 2},  /* 213 VkD3D12FenceSubmitInfoKHR */
+    {24, 20, 362, 3, 3},  /* 214 VkSemaphoreGetWin32HandleInfoKHR */
+    {32, 28, 365, 3, 3},  /* 215 VkImportSemaphoreFdInfoKHR */
+    {24, 20, 368, 3, 3},  /* 216 VkSemaphoreGetFdInfoKHR */
+    {12, 12, 371, 1, 2},  /* 217 VkPhysicalDevicePushDescriptorProperties */
+    {12, 12, 372, 1, 2},  /* 218 VkCommandBufferInheritanceConditionalRenderingInfoEXT */
+    {16, 16, 373, 1, 2},  /* 219 VkPhysicalDeviceConditionalRenderingFeaturesEXT */
+    {32, 28, 374, 3, 3},  /* 220 VkConditionalRenderingBeginInfoEXT */
+    {16, 16, 377, 1, 2},  /* 221 VkPhysicalDeviceShaderFloat16Int8Features */
+    {24, 24, 378, 1, 2},  /* 222 VkPhysicalDevice16BitStorageFeatures */
+    {16, 16, 379, 1, 2},  /* 223 VkPresentRegionsKHR */
+    {56, 48, 380, 4, 3},  /* 224 VkDescriptorUpdateTemplateCreateInfo */
+    {20, 20, 384, 1, 2},  /* 225 VkPipelineViewportWScalingStateCreateInfoNV */
+    {64, 64, 385, 1, 2},  /* 226 VkSurfaceCapabilities2EXT */
+    {12, 12, 386, 1, 2},  /* 227 VkDisplayPowerInfoEXT */
+    {12, 12, 387, 1, 2},  /* 228 VkDeviceEventInfoEXT */
+    {12, 12, 388, 1, 2},  /* 229 VkDisplayEventInfoEXT */
+    {12, 12, 389, 1, 2},  /* 230 VkSwapchainCounterCreateInfoEXT */
+    {16, 16, 390, 4, 3},  /* 231 VkPresentTimesInfoGOOGLE */
+    {24, 24, 394, 1, 2},  /* 232 VkPhysicalDeviceSubgroupProperties */
+    {12, 12, 395, 1, 2},  /* 233 VkPhysicalDeviceMultiviewPerViewAttributesPropertiesNVX */
+    {20, 20, 396, 1, 2},  /* 234 VkPipelineViewportSwizzleStateCreateInfoNV */
+    {12, 12, 397, 1, 2},  /* 235 VkPhysicalDeviceDiscardRectanglePropertiesEXT */
+    {24, 24, 398, 1, 2},  /* 236 VkPipelineDiscardRectangleStateCreateInfoEXT */
+    {44, 44, 399, 1, 2},  /* 237 VkPhysicalDeviceConservativeRasterizationPropertiesEXT */
+    {20, 20, 400, 1, 2},  /* 238 VkPipelineRasterizationConservativeStateCreateInfoEXT */
+    {12, 12, 401, 1, 2},  /* 239 VkPhysicalDeviceDepthClipEnableFeaturesEXT */
+    {16, 16, 402, 1, 2},  /* 240 VkPipelineRasterizationDepthClipStateCreateInfoEXT */
+    {56, 56, 403, 1, 2},  /* 241 VkHdrMetadataEXT */
+    {12, 12, 404, 1, 2},  /* 242 VkPhysicalDeviceImagelessFramebufferFeatures */
+    {16, 16, 405, 2, 2},  /* 243 VkFramebufferAttachmentsCreateInfo */
+    {36, 36, 407, 1, 2},  /* 244 VkFramebufferAttachmentImageInfo */
+    {16, 16, 408, 1, 2},  /* 245 VkRenderPassAttachmentBeginInfo */
+    {44, 44, 409, 1, 2},  /* 246 VkAttachmentDescription2 */
+    {20, 20, 410, 1, 2},  /* 247 VkAttachmentReference2 */
+    {52, 52, 411, 5, 2},  /* 248 VkSubpassDescription2 */
+    {40, 40, 416, 1, 2},  /* 249 VkSubpassDependency2 */
+    {44, 44, 417, 4, 2},  /* 250 VkRenderPassCreateInfo2 */
+    {12, 12, 421, 1, 2},  /* 251 VkSubpassBeginInfo */
+    {8, 8, 422, 1, 2},  /* 252 VkSubpassEndInfo */
+    {12, 12, 423, 1, 2},  /* 253 VkPhysicalDeviceRelaxedLineRasterizationFeaturesIMG */
+    {12, 12, 424, 1, 2},  /* 254 VkSharedPresentSurfaceCapabilitiesKHR */
+    {12, 12, 425, 1, 2},  /* 255 VkPhysicalDeviceExternalFenceInfo */
+    {20, 20, 426, 1, 2},  /* 256 VkExternalFenceProperties */
+    {12, 12, 427, 1, 2},  /* 257 VkExportFenceCreateInfo */
+    {32, 32, 428, 1, 2},  /* 258 VkImportFenceWin32HandleInfoKHR */
+    {20, 20, 429, 1, 2},  /* 259 VkExportFenceWin32HandleInfoKHR */
+    {24, 20, 430, 3, 3},  /* 260 VkFenceGetWin32HandleInfoKHR */
+    {32, 28, 433, 3, 3},  /* 261 VkImportFenceFdInfoKHR */
+    {24, 20, 436, 3, 3},  /* 262 VkFenceGetFdInfoKHR */
+    {16, 16, 439, 1, 2},  /* 263 VkPhysicalDevicePerformanceQueryFeaturesKHR */
+    {12, 12, 440, 1, 2},  /* 264 VkPhysicalDevicePerformanceQueryPropertiesKHR */
+    {20, 20, 441, 1, 2},  /* 265 VkQueryPoolPerformanceCreateInfoKHR */
+    {12, 12, 442, 1, 2},  /* 266 VkPerformanceQuerySubmitInfoKHR */
+    {24, 20, 443, 4, 3},  /* 267 VkAcquireProfilingLockInfoKHR */
+    {36, 36, 447, 1, 2},  /* 268 VkPerformanceCounterKHR */
+    {780, 780, 448, 1, 2},  /* 269 VkPerformanceCounterDescriptionKHR */
+    {12, 12, 449, 1, 2},  /* 270 VkPerformanceQueryReservationInfoKHR */
+    {12, 12, 450, 1, 2},  /* 271 VkPhysicalDevicePointClippingProperties */
+    {16, 16, 451, 1, 2},  /* 272 VkRenderPassInputAttachmentAspectCreateInfo */
+    {12, 12, 452, 1, 2},  /* 273 VkImageViewUsageCreateInfo */
+    {12, 12, 453, 1, 2},  /* 274 VkPipelineTessellationDomainOriginStateCreateInfo */
+    {16, 16, 454, 1, 2},  /* 275 VkPhysicalDeviceSurfaceInfo2KHR */
+    {60, 60, 455, 1, 2},  /* 276 VkSurfaceCapabilities2KHR */
+    {16, 16, 456, 1, 2},  /* 277 VkSurfaceFormat2KHR */
+    {16, 16, 457, 1, 2},  /* 278 VkPhysicalDeviceVariablePointersFeatures */
+    {48, 48, 458, 1, 2},  /* 279 VkDisplayProperties2KHR */
+    {24, 20, 459, 3, 3},  /* 280 VkDisplayPlaneProperties2KHR */
+    {32, 28, 462, 3, 3},  /* 281 VkDisplayModeProperties2KHR */
+    {24, 20, 465, 3, 3},  /* 282 VkDisplayPlaneInfo2KHR */
+    {76, 76, 468, 1, 2},  /* 283 VkDisplayPlaneCapabilities2KHR */
+    {16, 16, 469, 1, 2},  /* 284 VkIOSSurfaceCreateInfoMVK */
+    {16, 16, 470, 1, 2},  /* 285 VkMacOSSurfaceCreateInfoMVK */
+    {16, 16, 471, 1, 2},  /* 286 VkMemoryDedicatedRequirements */
+    {24, 24, 472, 1, 2},  /* 287 VkMemoryDedicatedAllocateInfo */
+    {32, 24, 473, 4, 3},  /* 288 VkDebugUtilsObjectNameInfoEXT */
+    {40, 36, 477, 4, 3},  /* 289 VkDebugUtilsObjectTagInfoEXT */
+    {28, 28, 481, 1, 2},  /* 290 VkDebugUtilsLabelEXT */
+    {48, 48, 482, 8, 3},  /* 291 VkDebugUtilsMessengerCallbackDataEXT */
+    {28, 28, 490, 3, 11},  /* 292 VkDebugUtilsMessengerCreateInfoEXT */
+    {16, 16, 493, 1, 2},  /* 293 VkAndroidHardwareBufferUsageANDROID */
+    {24, 20, 494, 3, 3},  /* 294 VkAndroidHardwareBufferPropertiesANDROID */
+    {64, 56, 497, 4, 3},  /* 295 VkAndroidHardwareBufferFormatPropertiesANDROID */
+    {12, 12, 501, 1, 2},  /* 296 VkImportAndroidHardwareBufferInfoANDROID */
+    {16, 16, 502, 1, 2},  /* 297 VkMemoryGetAndroidHardwareBufferInfoANDROID */
+    {16, 16, 503, 1, 2},  /* 298 VkExternalFormatANDROID */
+    {64, 60, 504, 4, 3},  /* 299 VkAndroidHardwareBufferFormatProperties2ANDROID */
+    {16, 16, 508, 1, 2},  /* 300 VkPhysicalDeviceSamplerFilterMinmaxProperties */
+    {12, 12, 509, 1, 2},  /* 301 VkSamplerReductionModeCreateInfo */
+    {24, 24, 510, 1, 2},  /* 302 VkPhysicalDeviceGpaFeaturesAMD */
+    {40, 32, 511, 4, 3},  /* 303 VkPhysicalDeviceGpaPropertiesAMD */
+    {72, 72, 515, 1, 2},  /* 304 VkGpaSampleBeginInfoAMD */
+    {16, 16, 516, 1, 2},  /* 305 VkGpaSessionCreateInfoAMD */
+    {20, 20, 517, 1, 2},  /* 306 VkGpaDeviceClockModeInfoAMD */
+    {12, 12, 518, 1, 2},  /* 307 VkPhysicalDeviceGpaProperties2AMD */
+    {24, 24, 519, 1, 2},  /* 308 VkGpaDeviceGetClockInfoAMD */
+    {16, 16, 520, 1, 2},  /* 309 VkPhysicalDeviceShaderEnqueueFeaturesAMDX */
+    {44, 44, 521, 1, 2},  /* 310 VkPhysicalDeviceShaderEnqueuePropertiesAMDX */
+    {32, 32, 522, 1, 2},  /* 311 VkExecutionGraphPipelineScratchSizeAMDX */
+    {48, 44, 523, 6, 3},  /* 312 VkExecutionGraphPipelineCreateInfoAMDX */
+    {16, 16, 529, 1, 2},  /* 313 VkPipelineShaderStageNodeCreateInfoAMDX */
+    {32, 28, 530, 4, 3},  /* 314 VkTexelBufferDescriptorInfoEXT */
+    {16, 16, 534, 4, 3},  /* 315 VkImageDescriptorInfoEXT */
+    {16, 16, 538, 0, 7},  /* 316 VkResourceDescriptorInfoEXT */
+    {40, 40, 538, 1, 2},  /* 317 VkBindHeapInfoEXT */
+    {20, 20, 539, 1, 2},  /* 318 VkPushDataInfoEXT */
+    {76, 76, 540, 0, 6},  /* 319 VkDescriptorSetAndBindingMappingEXT */
+    {16, 16, 540, 0, 6},  /* 320 VkShaderDescriptorSetAndBindingMappingInfoEXT */
+    {12, 12, 540, 1, 2},  /* 321 VkOpaqueCaptureDataCreateInfoEXT */
+    {144, 140, 541, 3, 3},  /* 322 VkPhysicalDeviceDescriptorHeapPropertiesEXT */
+    {16, 16, 544, 1, 2},  /* 323 VkPhysicalDeviceDescriptorHeapFeaturesEXT */
+    {16, 16, 545, 3, 2},  /* 324 VkCommandBufferInheritanceDescriptorHeapInfoEXT */
+    {12, 12, 548, 1, 2},  /* 325 VkSamplerCustomBorderColorIndexCreateInfoEXT */
+    {16, 16, 549, 1, 2},  /* 326 VkIndirectCommandsLayoutPushDataTokenNV */
+    {12, 12, 550, 1, 2},  /* 327 VkSubsampledImageFormatPropertiesEXT */
+    {32, 28, 551, 3, 3},  /* 328 VkPhysicalDeviceDescriptorHeapTensorPropertiesARM */
+    {16, 16, 554, 1, 2},  /* 329 VkPhysicalDeviceInlineUniformBlockFeatures */
+    {28, 28, 555, 1, 2},  /* 330 VkPhysicalDeviceInlineUniformBlockProperties */
+    {16, 16, 556, 1, 2},  /* 331 VkWriteDescriptorSetInlineUniformBlock */
+    {12, 12, 557, 1, 2},  /* 332 VkDescriptorPoolInlineUniformBlockCreateInfo */
+    {20, 20, 558, 1, 2},  /* 333 VkPhysicalDeviceShaderBfloat16FeaturesKHR */
+    {28, 28, 559, 1, 2},  /* 334 VkSampleLocationsInfoEXT */
+    {24, 24, 560, 3, 2},  /* 335 VkRenderPassSampleLocationsBeginInfoEXT */
+    {40, 40, 563, 2, 2},  /* 336 VkPipelineSampleLocationsStateCreateInfoEXT */
+    {36, 36, 565, 1, 2},  /* 337 VkPhysicalDeviceSampleLocationsPropertiesEXT */
+    {16, 16, 566, 1, 2},  /* 338 VkMultisamplePropertiesEXT */
+    {12, 12, 567, 1, 2},  /* 339 VkProtectedSubmitInfo */
+    {12, 12, 568, 1, 2},  /* 340 VkPhysicalDeviceProtectedMemoryFeatures */
+    {12, 12, 569, 1, 2},  /* 341 VkPhysicalDeviceProtectedMemoryProperties */
+    {20, 20, 570, 1, 2},  /* 342 VkDeviceQueueInfo2 */
+    {16, 16, 571, 1, 2},  /* 343 VkBufferMemoryRequirementsInfo2 */
+    {16, 16, 572, 1, 2},  /* 344 VkImageMemoryRequirementsInfo2 */
+    {16, 16, 573, 1, 2},  /* 345 VkImageSparseMemoryRequirementsInfo2 */
+    {32, 28, 574, 3, 3},  /* 346 VkMemoryRequirements2 */
+    {56, 56, 577, 1, 2},  /* 347 VkSparseImageMemoryRequirements2 */
+    {16, 16, 578, 1, 2},  /* 348 VkImageFormatListCreateInfo */
+    {12, 12, 579, 1, 2},  /* 349 VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT */
+    {32, 32, 580, 1, 2},  /* 350 VkPhysicalDeviceBlendOperationAdvancedPropertiesEXT */
+    {20, 20, 581, 1, 2},  /* 351 VkPipelineColorBlendAdvancedStateCreateInfoEXT */
+    {20, 20, 582, 1, 2},  /* 352 VkPipelineCoverageToColorStateCreateInfoNV */
+    {64, 56, 583, 0, 7},  /* 353 VkAccelerationStructureBuildGeometryInfoKHR */
+    {16, 16, 583, 1, 2},  /* 354 VkAccelerationStructureDeviceAddressInfoKHR */
+    {24, 24, 584, 1, 2},  /* 355 VkAccelerationStructureGeometryAabbsDataKHR */
+    {24, 20, 585, 4, 3},  /* 356 VkAccelerationStructureGeometryInstancesDataKHR */
+    {56, 52, 589, 4, 3},  /* 357 VkAccelerationStructureGeometryTrianglesDataKHR */
+    {80, 68, 593, 0, 7},  /* 358 VkAccelerationStructureGeometryKHR */
+    {16, 16, 593, 1, 2},  /* 359 VkWriteDescriptorSetAccelerationStructureKHR */
+    {12, 12, 594, 1, 2},  /* 360 VkAccelerationStructureVersionInfoKHR */
+    {32, 28, 595, 3, 3},  /* 361 VkCopyAccelerationStructureInfoKHR */
+    {32, 28, 598, 3, 3},  /* 362 VkCopyAccelerationStructureToMemoryInfoKHR */
+    {32, 28, 601, 3, 3},  /* 363 VkCopyMemoryToAccelerationStructureInfoKHR */
+    {28, 28, 604, 1, 2},  /* 364 VkPhysicalDeviceAccelerationStructureFeaturesKHR */
+    {56, 52, 605, 3, 3},  /* 365 VkPhysicalDeviceAccelerationStructurePropertiesKHR */
+    {72, 64, 608, 11, 3},  /* 366 VkRayTracingPipelineCreateInfoKHR */
+    {32, 32, 619, 1, 2},  /* 367 VkRayTracingShaderGroupCreateInfoKHR */
+    {56, 48, 620, 5, 3},  /* 368 VkAccelerationStructureCreateInfoKHR */
+    {16, 16, 625, 1, 2},  /* 369 VkRayTracingPipelineInterfaceCreateInfoKHR */
+    {32, 32, 626, 1, 2},  /* 370 VkAccelerationStructureBuildSizesInfoKHR */
+    {28, 28, 627, 1, 2},  /* 371 VkPipelineCoverageModulationStateCreateInfoNV */
+    {12, 12, 628, 1, 2},  /* 372 VkPhysicalDeviceShaderSMBuiltinsFeaturesNV */
+    {16, 16, 629, 1, 2},  /* 373 VkPhysicalDeviceShaderSMBuiltinsPropertiesNV */
+    {52, 52, 630, 1, 2},  /* 374 VkSamplerYcbcrConversionCreateInfo */
+    {16, 16, 631, 1, 2},  /* 375 VkSamplerYcbcrConversionInfo */
+    {12, 12, 632, 1, 2},  /* 376 VkBindImagePlaneMemoryInfo */
+    {12, 12, 633, 1, 2},  /* 377 VkImagePlaneMemoryRequirementsInfo */
+    {12, 12, 634, 1, 2},  /* 378 VkPhysicalDeviceSamplerYcbcrConversionFeatures */
+    {12, 12, 635, 1, 2},  /* 379 VkSamplerYcbcrConversionImageFormatProperties */
+    {32, 32, 636, 1, 2},  /* 380 VkBindBufferMemoryInfo */
+    {32, 32, 637, 1, 2},  /* 381 VkBindImageMemoryInfo */
+    {16, 16, 638, 1, 2},  /* 382 VkDrmFormatModifierPropertiesListEXT */
+    {32, 28, 639, 3, 3},  /* 383 VkPhysicalDeviceImageDrmFormatModifierInfoEXT */
+    {16, 16, 642, 1, 2},  /* 384 VkImageDrmFormatModifierListCreateInfoEXT */
+    {24, 24, 643, 1, 2},  /* 385 VkImageDrmFormatModifierExplicitCreateInfoEXT */
+    {16, 16, 644, 1, 2},  /* 386 VkImageDrmFormatModifierPropertiesEXT */
+    {16, 16, 645, 4, 3},  /* 387 VkDrmFormatModifierPropertiesList2EXT */
+    {20, 20, 649, 1, 2},  /* 388 VkValidationCacheCreateInfoEXT */
+    {16, 16, 650, 1, 2},  /* 389 VkShaderModuleValidationCacheCreateInfoEXT */
+    {16, 16, 651, 1, 2},  /* 390 VkDescriptorSetLayoutBindingFlagsCreateInfo */
+    {88, 88, 652, 1, 2},  /* 391 VkPhysicalDeviceDescriptorIndexingFeatures */
+    {100, 100, 653, 1, 2},  /* 392 VkPhysicalDeviceDescriptorIndexingProperties */
+    {16, 16, 654, 1, 2},  /* 393 VkDescriptorSetVariableDescriptorCountAllocateInfo */
+    {12, 12, 655, 1, 2},  /* 394 VkDescriptorSetVariableDescriptorCountLayoutSupport */
+    {68, 68, 656, 1, 2},  /* 395 VkPhysicalDevicePortabilitySubsetFeaturesKHR */
+    {12, 12, 657, 1, 2},  /* 396 VkPhysicalDevicePortabilitySubsetPropertiesKHR */
+    {20, 20, 658, 1, 2},  /* 397 VkPipelineViewportShadingRateImageStateCreateInfoNV */
+    {16, 16, 659, 1, 2},  /* 398 VkPhysicalDeviceShadingRateImageFeaturesNV */
+    {24, 24, 660, 1, 2},  /* 399 VkPhysicalDeviceShadingRateImagePropertiesNV */
+    {20, 20, 661, 1, 2},  /* 400 VkPipelineViewportCoarseSampleOrderStateCreateInfoNV */
+    {56, 52, 662, 7, 3},  /* 401 VkRayTracingPipelineCreateInfoNV */
+    {48, 44, 669, 4, 3},  /* 402 VkAccelerationStructureCreateInfoNV */
+    {144, 128, 673, 5, 3},  /* 403 VkGeometryNV */
+    {88, 80, 678, 5, 3},  /* 404 VkGeometryTrianglesNV */
+    {32, 32, 683, 1, 2},  /* 405 VkGeometryAABBNV */
+    {40, 40, 684, 1, 2},  /* 406 VkBindAccelerationStructureMemoryInfoNV */
+    {16, 16, 685, 1, 2},  /* 407 VkWriteDescriptorSetAccelerationStructureNV */
+    {24, 20, 686, 4, 3},  /* 408 VkAccelerationStructureMemoryRequirementsInfoNV */
+    {56, 52, 690, 3, 3},  /* 409 VkPhysicalDeviceRayTracingPropertiesNV */
+    {28, 28, 693, 1, 2},  /* 410 VkRayTracingShaderGroupCreateInfoNV */
+    {28, 28, 694, 4, 3},  /* 411 VkAccelerationStructureInfoNV */
+    {12, 12, 698, 1, 2},  /* 412 VkPhysicalDeviceRepresentativeFragmentTestFeaturesNV */
+    {12, 12, 699, 1, 2},  /* 413 VkPipelineRepresentativeFragmentTestStateCreateInfoNV */
+    {24, 20, 700, 4, 3},  /* 414 VkPhysicalDeviceMaintenance3Properties */
+    {12, 12, 704, 1, 2},  /* 415 VkDescriptorSetLayoutSupport */
+    {12, 12, 705, 1, 2},  /* 416 VkPhysicalDeviceImageViewImageFormatInfoEXT */
+    {16, 16, 706, 1, 2},  /* 417 VkFilterCubicImageViewImageFormatPropertiesEXT */
+    {12, 12, 707, 1, 2},  /* 418 VkPhysicalDeviceCooperativeMatrixConversionFeaturesQCOM */
+    {12, 12, 708, 1, 2},  /* 419 VkPhysicalDeviceElapsedTimerQueryFeaturesQCOM */
+    {12, 12, 709, 1, 2},  /* 420 VkDeviceQueueGlobalPriorityCreateInfo */
+    {12, 12, 710, 1, 2},  /* 421 VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures */
+    {20, 20, 711, 1, 2},  /* 422 VkPhysicalDevice8BitStorageFeatures */
+    {16, 16, 712, 1, 2},  /* 423 VkImportMemoryHostPointerInfoEXT */
+    {12, 12, 713, 1, 2},  /* 424 VkMemoryHostPointerPropertiesEXT */
+    {16, 16, 714, 1, 2},  /* 425 VkPhysicalDeviceExternalMemoryHostPropertiesEXT */
+    {16, 16, 715, 1, 2},  /* 426 VkPhysicalDeviceShaderAtomicInt64Features */
+    {16, 16, 716, 1, 2},  /* 427 VkPhysicalDeviceShaderClockFeaturesKHR */
+    {12, 12, 717, 1, 2},  /* 428 VkPipelineCompilerControlCreateInfoAMD */
+    {12, 12, 718, 1, 2},  /* 429 VkCalibratedTimestampInfoKHR */
+    {64, 64, 719, 1, 2},  /* 430 VkPhysicalDeviceShaderCorePropertiesAMD */
+    {12, 12, 720, 1, 2},  /* 431 VkVideoDecodeH265CapabilitiesKHR */
+    {24, 24, 721, 2, 2},  /* 432 VkVideoDecodeH265SessionParametersCreateInfoKHR */
+    {32, 32, 723, 1, 2},  /* 433 VkVideoDecodeH265SessionParametersAddInfoKHR */
+    {12, 12, 724, 1, 2},  /* 434 VkVideoDecodeH265ProfileInfoKHR */
+    {20, 20, 725, 1, 2},  /* 435 VkVideoDecodeH265PictureInfoKHR */
+    {12, 12, 726, 1, 2},  /* 436 VkVideoDecodeH265DpbSlotInfoKHR */
+    {12, 12, 727, 1, 2},  /* 437 VkDeviceMemoryOverallocationCreateInfoAMD */
+    {12, 12, 728, 1, 2},  /* 438 VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT */
+    {16, 16, 729, 1, 2},  /* 439 VkPipelineVertexInputDivisorStateCreateInfo */
+    {16, 16, 730, 1, 2},  /* 440 VkPhysicalDeviceVertexAttributeDivisorFeatures */
+    {12, 12, 731, 1, 2},  /* 441 VkPresentFrameTokenGGP */
+    {20, 20, 732, 5, 3},  /* 442 VkPipelineCreationFeedbackCreateInfo */
+    {528, 528, 737, 1, 2},  /* 443 VkPhysicalDeviceDriverProperties */
+    {76, 76, 738, 1, 2},  /* 444 VkPhysicalDeviceFloatControlsProperties */
+    {24, 24, 739, 1, 2},  /* 445 VkPhysicalDeviceDepthStencilResolveProperties */
+    {20, 20, 740, 2, 2},  /* 446 VkSubpassDescriptionDepthStencilResolve */
+    {16, 16, 742, 1, 2},  /* 447 VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR */
+    {16, 16, 743, 1, 2},  /* 448 VkPhysicalDeviceMeshShaderFeaturesNV */
+    {76, 76, 744, 1, 2},  /* 449 VkPhysicalDeviceMeshShaderPropertiesNV */
+    {12, 12, 745, 1, 2},  /* 450 VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR */
+    {12, 12, 746, 1, 2},  /* 451 VkPhysicalDeviceShaderImageFootprintFeaturesNV */
+    {16, 16, 747, 1, 2},  /* 452 VkPipelineViewportExclusiveScissorStateCreateInfoNV */
+    {12, 12, 748, 1, 2},  /* 453 VkPhysicalDeviceExclusiveScissorFeaturesNV */
+    {16, 16, 749, 1, 2},  /* 454 VkCheckpointDataNV */
+    {12, 12, 750, 1, 2},  /* 455 VkQueueFamilyCheckpointPropertiesNV */
+    {12, 12, 751, 1, 2},  /* 456 VkPhysicalDeviceTimelineSemaphoreFeatures */
+    {16, 16, 752, 1, 2},  /* 457 VkPhysicalDeviceTimelineSemaphoreProperties */
+    {24, 20, 753, 4, 3},  /* 458 VkSemaphoreTypeCreateInfo */
+    {24, 24, 757, 1, 2},  /* 459 VkTimelineSemaphoreSubmitInfo */
+    {24, 24, 758, 1, 2},  /* 460 VkSemaphoreWaitInfo */
+    {24, 24, 759, 1, 2},  /* 461 VkSemaphoreSignalInfo */
+    {20, 20, 760, 1, 2},  /* 462 VkPhysicalDevicePresentTimingFeaturesEXT */
+    {24, 24, 761, 1, 2},  /* 463 VkSwapchainTimingPropertiesEXT */
+    {20, 20, 762, 1, 2},  /* 464 VkSwapchainTimeDomainPropertiesEXT */
+    {16, 16, 763, 4, 3},  /* 465 VkPresentTimingsInfoEXT */
+    {40, 36, 767, 4, 3},  /* 466 VkPresentTimingInfoEXT */
+    {24, 20, 771, 4, 3},  /* 467 VkPastPresentationTimingInfoEXT */
+    {32, 32, 775, 4, 3},  /* 468 VkPastPresentationTimingPropertiesEXT */
+    {56, 48, 779, 6, 3},  /* 469 VkPastPresentationTimingEXT */
+    {24, 24, 785, 1, 2},  /* 470 VkPresentTimingSurfaceCapabilitiesEXT */
+    {32, 28, 786, 4, 3},  /* 471 VkSwapchainCalibratedTimestampInfoEXT */
+    {12, 12, 790, 1, 2},  /* 472 VkPhysicalDeviceShaderIntegerFunctions2FeaturesINTEL */
+    {12, 12, 791, 1, 2},  /* 473 VkQueryPoolPerformanceQueryCreateInfoINTEL */
+    {12, 12, 792, 1, 2},  /* 474 VkInitializePerformanceApiInfoINTEL */
+    {16, 16, 793, 1, 2},  /* 475 VkPerformanceMarkerInfoINTEL */
+    {12, 12, 794, 1, 2},  /* 476 VkPerformanceStreamMarkerInfoINTEL */
+    {24, 24, 795, 1, 2},  /* 477 VkPerformanceOverrideInfoINTEL */
+    {12, 12, 796, 1, 2},  /* 478 VkPerformanceConfigurationAcquireInfoINTEL */
+    {20, 20, 797, 1, 2},  /* 479 VkPhysicalDeviceVulkanMemoryModelFeatures */
+    {24, 24, 798, 1, 2},  /* 480 VkPhysicalDevicePCIBusInfoPropertiesEXT */
+    {12, 12, 799, 1, 2},  /* 481 VkDisplayNativeHdrSurfaceCapabilitiesAMD */
+    {12, 12, 800, 1, 2},  /* 482 VkSwapchainDisplayNativeHdrCreateInfoAMD */
+    {16, 16, 801, 1, 2},  /* 483 VkImagePipeSurfaceCreateInfoFUCHSIA */
+    {12, 12, 802, 1, 2},  /* 484 VkPhysicalDeviceShaderTerminateInvocationFeatures */
+    {16, 16, 803, 1, 2},  /* 485 VkMetalSurfaceCreateInfoEXT */
+    {20, 20, 804, 1, 2},  /* 486 VkPhysicalDeviceFragmentDensityMapFeaturesEXT */
+    {28, 28, 805, 1, 2},  /* 487 VkPhysicalDeviceFragmentDensityMapPropertiesEXT */
+    {16, 16, 806, 1, 2},  /* 488 VkRenderPassFragmentDensityMapCreateInfoEXT */
+    {12, 12, 807, 1, 2},  /* 489 VkPhysicalDeviceScalarBlockLayoutFeatures */
+    {24, 24, 808, 1, 2},  /* 490 VkPhysicalDeviceSubgroupSizeControlProperties */
+    {12, 12, 809, 1, 2},  /* 491 VkPipelineShaderStageRequiredSubgroupSizeCreateInfo */
+    {16, 16, 810, 1, 2},  /* 492 VkPhysicalDeviceSubgroupSizeControlFeatures */
+    {20, 20, 811, 2, 2},  /* 493 VkFragmentShadingRateAttachmentInfoKHR */
+    {24, 24, 813, 1, 2},  /* 494 VkPipelineFragmentShadingRateStateCreateInfoKHR */
+    {88, 88, 814, 1, 2},  /* 495 VkPhysicalDeviceFragmentShadingRatePropertiesKHR */
+    {20, 20, 815, 1, 2},  /* 496 VkPhysicalDeviceFragmentShadingRateFeaturesKHR */
+    {20, 20, 816, 1, 2},  /* 497 VkPhysicalDeviceFragmentShadingRateKHR */
+    {16, 16, 817, 1, 2},  /* 498 VkPhysicalDeviceShaderCoreProperties2AMD */
+    {12, 12, 818, 1, 2},  /* 499 VkPhysicalDeviceCoherentMemoryFeaturesAMD */
+    {12, 12, 819, 1, 2},  /* 500 VkPhysicalDeviceShaderConstantDataFeaturesKHR */
+    {12, 12, 820, 1, 2},  /* 501 VkPhysicalDeviceDynamicRenderingLocalReadFeatures */
+    {16, 16, 821, 1, 2},  /* 502 VkRenderingAttachmentLocationInfo */
+    {24, 24, 822, 1, 2},  /* 503 VkRenderingInputAttachmentIndexInfo */
+    {12, 12, 823, 1, 2},  /* 504 VkPhysicalDeviceShaderAbortFeaturesKHR */
+    {24, 20, 824, 3, 3},  /* 505 VkDeviceFaultShaderAbortMessageInfoKHR */
+    {16, 16, 827, 1, 2},  /* 506 VkPhysicalDeviceShaderAbortPropertiesKHR */
+    {16, 16, 828, 1, 2},  /* 507 VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT */
+    {12, 12, 829, 1, 2},  /* 508 VkPhysicalDeviceShaderQuadControlFeaturesKHR */
+    {264, 264, 830, 1, 2},  /* 509 VkPhysicalDeviceMemoryBudgetPropertiesEXT */
+    {12, 12, 831, 1, 2},  /* 510 VkPhysicalDeviceMemoryPriorityFeaturesEXT */
+    {12, 12, 832, 1, 2},  /* 511 VkMemoryPriorityAllocateInfoEXT */
+    {12, 12, 833, 1, 2},  /* 512 VkSurfaceProtectedCapabilitiesKHR */
+    {12, 12, 834, 1, 2},  /* 513 VkPhysicalDeviceDedicatedAllocationImageAliasingFeaturesNV */
+    {12, 12, 835, 1, 2},  /* 514 VkPhysicalDeviceSeparateDepthStencilLayoutsFeatures */
+    {12, 12, 836, 1, 2},  /* 515 VkAttachmentReferenceStencilLayout */
+    {16, 16, 837, 1, 2},  /* 516 VkAttachmentDescriptionStencilLayout */
+    {20, 20, 838, 1, 2},  /* 517 VkPhysicalDeviceBufferDeviceAddressFeaturesEXT */
+    {16, 16, 839, 1, 2},  /* 518 VkBufferDeviceAddressInfo */
+    {16, 16, 840, 1, 2},  /* 519 VkBufferDeviceAddressCreateInfoEXT */
+    {1036, 1036, 841, 1, 2},  /* 520 VkPhysicalDeviceToolProperties */
+    {12, 12, 842, 1, 2},  /* 521 VkImageStencilUsageCreateInfo */
+    {24, 24, 843, 1, 2},  /* 522 VkValidationFeaturesEXT */
+    {12, 12, 844, 1, 2},  /* 523 VkPhysicalDevicePresentWaitFeaturesKHR */
+    {16, 16, 845, 1, 2},  /* 524 VkPhysicalDeviceCooperativeMatrixFeaturesNV */
+    {40, 40, 846, 1, 2},  /* 525 VkCooperativeMatrixPropertiesNV */
+    {12, 12, 847, 1, 2},  /* 526 VkPhysicalDeviceCooperativeMatrixPropertiesNV */
+    {12, 12, 848, 1, 2},  /* 527 VkPhysicalDeviceCoverageReductionModeFeaturesNV */
+    {16, 16, 849, 1, 2},  /* 528 VkPipelineCoverageReductionStateCreateInfoNV */
+    {24, 24, 850, 1, 2},  /* 529 VkFramebufferMixedSamplesCombinationNV */
+    {20, 20, 851, 1, 2},  /* 530 VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT */
+    {12, 12, 852, 1, 2},  /* 531 VkPhysicalDeviceYcbcrImageArraysFeaturesEXT */
+    {12, 12, 853, 1, 2},  /* 532 VkPhysicalDeviceUniformBufferStandardLayoutFeatures */
+    {16, 16, 854, 1, 2},  /* 533 VkPhysicalDeviceProvokingVertexFeaturesEXT */
+    {12, 12, 855, 1, 2},  /* 534 VkPipelineRasterizationProvokingVertexStateCreateInfoEXT */
+    {16, 16, 856, 1, 2},  /* 535 VkPhysicalDeviceProvokingVertexPropertiesEXT */
+    {12, 12, 857, 1, 2},  /* 536 VkSurfaceFullScreenExclusiveInfoEXT */
+    {12, 12, 858, 1, 2},  /* 537 VkSurfaceFullScreenExclusiveWin32InfoEXT */
+    {12, 12, 859, 1, 2},  /* 538 VkSurfaceCapabilitiesFullScreenExclusiveEXT */
+    {12, 12, 860, 1, 2},  /* 539 VkHeadlessSurfaceCreateInfoEXT */
+    {20, 20, 861, 1, 2},  /* 540 VkPhysicalDeviceBufferDeviceAddressFeatures */
+    {16, 16, 862, 1, 2},  /* 541 VkBufferOpaqueCaptureAddressCreateInfo */
+    {16, 16, 863, 1, 2},  /* 542 VkMemoryOpaqueCaptureAddressAllocateInfo */
+    {16, 16, 864, 1, 2},  /* 543 VkDeviceMemoryOpaqueCaptureAddressInfo */
+    {32, 32, 865, 1, 2},  /* 544 VkPhysicalDeviceLineRasterizationFeatures */
+    {24, 24, 866, 1, 2},  /* 545 VkPipelineRasterizationLineStateCreateInfo */
+    {12, 12, 867, 1, 2},  /* 546 VkPhysicalDeviceLineRasterizationProperties */
+    {56, 56, 868, 1, 2},  /* 547 VkPhysicalDeviceShaderAtomicFloatFeaturesEXT */
+    {12, 12, 869, 1, 2},  /* 548 VkPhysicalDeviceHostQueryResetFeatures */
+    {12, 12, 870, 1, 2},  /* 549 VkPhysicalDeviceIndexTypeUint8Features */
+    {12, 12, 871, 1, 2},  /* 550 VkPhysicalDeviceExtendedDynamicStateFeaturesEXT */
+    {12, 12, 872, 1, 2},  /* 551 VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR */
+    {16, 16, 873, 1, 2},  /* 552 VkPipelineInfoKHR */
+    {528, 528, 874, 1, 2},  /* 553 VkPipelineExecutablePropertiesKHR */
+    {24, 20, 875, 3, 3},  /* 554 VkPipelineExecutableInfoKHR */
+    {536, 532, 878, 4, 3},  /* 555 VkPipelineExecutableStatisticKHR */
+    {532, 532, 882, 1, 2},  /* 556 VkPipelineExecutableInternalRepresentationKHR */
+    {12, 12, 883, 1, 2},  /* 557 VkPhysicalDeviceHostImageCopyFeatures */
+    {44, 44, 884, 1, 2},  /* 558 VkPhysicalDeviceHostImageCopyProperties */
+    {60, 60, 885, 1, 2},  /* 559 VkMemoryToImageCopy */
+    {60, 60, 886, 1, 2},  /* 560 VkImageToMemoryCopy */
+    {40, 32, 887, 5, 3},  /* 561 VkCopyImageToMemoryInfo */
+    {40, 32, 892, 5, 3},  /* 562 VkCopyMemoryToImageInfo */
+    {48, 44, 897, 3, 3},  /* 563 VkHostImageLayoutTransitionInfo */
+    {56, 44, 900, 6, 3},  /* 564 VkCopyImageToImageInfo */
+    {16, 16, 906, 1, 2},  /* 565 VkSubresourceHostMemcpySize */
+    {16, 16, 907, 1, 2},  /* 566 VkHostImageCopyDevicePerformanceQuery */
+    {40, 36, 908, 4, 3},  /* 567 VkMemoryMapInfo */
+    {24, 20, 912, 4, 3},  /* 568 VkMemoryUnmapInfo */
+    {20, 20, 916, 1, 2},  /* 569 VkPhysicalDeviceMapMemoryPlacedFeaturesEXT */
+    {16, 16, 917, 1, 2},  /* 570 VkPhysicalDeviceMapMemoryPlacedPropertiesEXT */
+    {12, 12, 918, 1, 2},  /* 571 VkMemoryMapPlacedInfoEXT */
+    {56, 56, 919, 1, 2},  /* 572 VkPhysicalDeviceShaderAtomicFloat2FeaturesEXT */
+    {12, 12, 920, 1, 2},  /* 573 VkSurfacePresentModeKHR */
+    {36, 36, 921, 1, 2},  /* 574 VkSurfacePresentScalingCapabilitiesKHR */
+    {16, 16, 922, 1, 2},  /* 575 VkSurfacePresentModeCompatibilityKHR */
+    {12, 12, 923, 1, 2},  /* 576 VkPhysicalDeviceSwapchainMaintenance1FeaturesKHR */
+    {16, 16, 924, 1, 2},  /* 577 VkSwapchainPresentFenceInfoKHR */
+    {16, 16, 925, 1, 2},  /* 578 VkSwapchainPresentModesCreateInfoKHR */
+    {16, 16, 926, 1, 2},  /* 579 VkSwapchainPresentModeInfoKHR */
+    {20, 20, 927, 1, 2},  /* 580 VkSwapchainPresentScalingCreateInfoKHR */
+    {24, 24, 928, 1, 2},  /* 581 VkReleaseSwapchainImagesInfoKHR */
+    {12, 12, 929, 1, 2},  /* 582 VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures */
+    {44, 44, 930, 1, 2},  /* 583 VkPhysicalDeviceDeviceGeneratedCommandsPropertiesNV */
+    {24, 24, 931, 4, 2},  /* 584 VkGraphicsShaderGroupCreateInfoNV */
+    {24, 24, 935, 2, 2},  /* 585 VkGraphicsPipelineShaderGroupsCreateInfoNV */
+    {72, 64, 937, 4, 3},  /* 586 VkIndirectCommandsLayoutTokenNV */
+    {32, 32, 941, 5, 3},  /* 587 VkIndirectCommandsLayoutCreateInfoNV */
+    {104, 96, 946, 5, 3},  /* 588 VkGeneratedCommandsInfoNV */
+    {40, 32, 951, 4, 3},  /* 589 VkGeneratedCommandsMemoryRequirementsInfoNV */
+    {12, 12, 955, 1, 2},  /* 590 VkPhysicalDeviceDeviceGeneratedCommandsFeaturesNV */
+    {12, 12, 956, 1, 2},  /* 591 VkPhysicalDeviceInheritedViewportScissorFeaturesNV */
+    {20, 20, 957, 1, 2},  /* 592 VkCommandBufferInheritanceViewportScissorInfoNV */
+    {12, 12, 958, 1, 2},  /* 593 VkPhysicalDeviceShaderIntegerDotProductFeatures */
+    {128, 128, 959, 1, 2},  /* 594 VkPhysicalDeviceShaderIntegerDotProductProperties */
+    {12, 12, 960, 1, 2},  /* 595 VkPhysicalDeviceTexelBufferAlignmentFeaturesEXT */
+    {40, 32, 961, 4, 3},  /* 596 VkPhysicalDeviceTexelBufferAlignmentProperties */
+    {28, 28, 965, 1, 2},  /* 597 VkCommandBufferInheritanceRenderPassTransformInfoQCOM */
+    {12, 12, 966, 1, 2},  /* 598 VkRenderPassTransformBeginInfoQCOM */
+    {24, 24, 967, 1, 2},  /* 599 VkPhysicalDeviceDepthBiasControlFeaturesEXT */
+    {20, 20, 968, 1, 2},  /* 600 VkDepthBiasInfoEXT */
+    {16, 16, 969, 1, 2},  /* 601 VkDepthBiasRepresentationInfoEXT */
+    {12, 12, 970, 1, 2},  /* 602 VkPhysicalDeviceDeviceMemoryReportFeaturesEXT */
+    {20, 20, 971, 3, 11},  /* 603 VkDeviceDeviceMemoryReportCreateInfoEXT */
+    {56, 48, 974, 4, 3},  /* 604 VkDeviceMemoryReportCallbackDataEXT */
+    {20, 20, 978, 1, 2},  /* 605 VkPhysicalDeviceRobustness2FeaturesKHR */
+    {24, 24, 979, 1, 2},  /* 606 VkPhysicalDeviceRobustness2PropertiesKHR */
+    {28, 28, 980, 1, 2},  /* 607 VkSamplerCustomBorderColorCreateInfoEXT */
+    {12, 12, 981, 1, 2},  /* 608 VkPhysicalDeviceCustomBorderColorPropertiesEXT */
+    {16, 16, 982, 1, 2},  /* 609 VkPhysicalDeviceCustomBorderColorFeaturesEXT */
+    {12, 12, 983, 1, 2},  /* 610 VkPhysicalDeviceTextureCompressionASTC3DFeaturesEXT */
+    {16, 16, 984, 1, 2},  /* 611 VkPipelineLibraryCreateInfoKHR */
+    {12, 12, 985, 1, 2},  /* 612 VkPhysicalDevicePresentBarrierFeaturesNV */
+    {12, 12, 986, 1, 2},  /* 613 VkSurfaceCapabilitiesPresentBarrierNV */
+    {12, 12, 987, 1, 2},  /* 614 VkSwapchainPresentBarrierCreateInfoNV */
+    {16, 16, 988, 1, 2},  /* 615 VkPresentIdKHR */
+    {12, 12, 989, 1, 2},  /* 616 VkPhysicalDevicePresentIdFeaturesKHR */
+    {12, 12, 990, 1, 2},  /* 617 VkPhysicalDevicePrivateDataFeatures */
+    {12, 12, 991, 1, 2},  /* 618 VkDevicePrivateDataCreateInfo */
+    {12, 12, 992, 1, 2},  /* 619 VkPrivateDataSlotCreateInfo */
+    {12, 12, 993, 1, 2},  /* 620 VkPhysicalDevicePipelineCreationCacheControlFeatures */
+    {96, 88, 994, 9, 3},  /* 621 VkVideoEncodeInfoKHR */
+    {32, 32, 1003, 2, 2},  /* 622 VkVideoEncodeRateControlInfoKHR */
+    {32, 32, 1005, 1, 2},  /* 623 VkVideoEncodeRateControlLayerInfoKHR */
+    {48, 44, 1006, 4, 3},  /* 624 VkVideoEncodeCapabilitiesKHR */
+    {20, 20, 1010, 1, 2},  /* 625 VkVideoEncodeUsageInfoKHR */
+    {12, 12, 1011, 1, 2},  /* 626 VkQueryPoolVideoEncodeFeedbackCreateInfoKHR */
+    {16, 16, 1012, 2, 2},  /* 627 VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR */
+    {16, 16, 1014, 1, 2},  /* 628 VkVideoEncodeQualityLevelPropertiesKHR */
+    {12, 12, 1015, 1, 2},  /* 629 VkVideoEncodeQualityLevelInfoKHR */
+    {16, 16, 1016, 1, 2},  /* 630 VkVideoEncodeSessionParametersGetInfoKHR */
+    {12, 12, 1017, 1, 2},  /* 631 VkVideoEncodeSessionParametersFeedbackInfoKHR */
+    {12, 12, 1018, 1, 2},  /* 632 VkPhysicalDeviceDiagnosticsConfigFeaturesNV */
+    {12, 12, 1019, 1, 2},  /* 633 VkDeviceDiagnosticsConfigCreateInfoNV */
+    {16, 16, 1020, 1, 2},  /* 634 VkPerfHintInfoQCOM */
+    {12, 12, 1021, 1, 2},  /* 635 VkPhysicalDeviceQueuePerfHintFeaturesQCOM */
+    {12, 12, 1022, 1, 2},  /* 636 VkPhysicalDeviceQueuePerfHintPropertiesQCOM */
+    {20, 20, 1023, 1, 2},  /* 637 VkPhysicalDeviceImageProcessing3FeaturesQCOM */
+    {12, 12, 1024, 1, 2},  /* 638 VkPhysicalDeviceShaderMultipleWaitQueuesFeaturesQCOM */
+    {12, 12, 1025, 1, 2},  /* 639 VkPhysicalDeviceShaderMultipleWaitQueuesPropertiesQCOM */
+    {12, 12, 1026, 1, 2},  /* 640 VkPhysicalDeviceShaderSplitBarrierFeaturesEXT */
+    {12, 12, 1027, 1, 2},  /* 641 VkPhysicalDeviceShaderSplitBarrierPropertiesEXT */
+    {16, 16, 1028, 1, 2},  /* 642 VkCudaModuleCreateInfoNV */
+    {24, 20, 1029, 3, 3},  /* 643 VkCudaFunctionCreateInfoNV */
+    {64, 60, 1032, 3, 3},  /* 644 VkCudaLaunchInfoNV */
+    {12, 12, 1035, 1, 2},  /* 645 VkPhysicalDeviceCudaKernelLaunchFeaturesNV */
+    {16, 16, 1036, 1, 2},  /* 646 VkPhysicalDeviceCudaKernelLaunchPropertiesNV */
+    {16, 16, 1037, 4, 3},  /* 647 VkRefreshObjectListKHR */
+    {64, 64, 1041, 1, 2},  /* 648 VkPhysicalDeviceTileShadingFeaturesQCOM */
+    {32, 32, 1042, 1, 2},  /* 649 VkPhysicalDeviceTileShadingPropertiesQCOM */
+    {20, 20, 1043, 1, 2},  /* 650 VkRenderPassTileShadingCreateInfoQCOM */
+    {8, 8, 1044, 1, 2},  /* 651 VkPerTileBeginInfoQCOM */
+    {8, 8, 1045, 1, 2},  /* 652 VkPerTileEndInfoQCOM */
+    {8, 8, 1046, 1, 2},  /* 653 VkDispatchTileInfoQCOM */
+    {12, 12, 1047, 1, 2},  /* 654 VkQueryLowLatencySupportNV */
+    {12, 12, 1048, 1, 2},  /* 655 VkExportMetalObjectCreateInfoEXT */
+    {8, 8, 1049, 1, 2},  /* 656 VkExportMetalObjectsInfoEXT */
+    {12, 12, 1050, 1, 2},  /* 657 VkExportMetalDeviceInfoEXT */
+    {16, 16, 1051, 1, 2},  /* 658 VkExportMetalCommandQueueInfoEXT */
+    {24, 20, 1052, 3, 3},  /* 659 VkExportMetalBufferInfoEXT */
+    {12, 12, 1055, 1, 2},  /* 660 VkImportMetalBufferInfoEXT */
+    {40, 40, 1056, 1, 2},  /* 661 VkExportMetalTextureInfoEXT */
+    {16, 16, 1057, 1, 2},  /* 662 VkImportMetalTextureInfoEXT */
+    {24, 20, 1058, 3, 3},  /* 663 VkExportMetalIOSurfaceInfoEXT */
+    {12, 12, 1061, 1, 2},  /* 664 VkImportMetalIOSurfaceInfoEXT */
+    {32, 28, 1062, 3, 3},  /* 665 VkExportMetalSharedEventInfoEXT */
+    {12, 12, 1065, 1, 2},  /* 666 VkImportMetalSharedEventInfoEXT */
+    {40, 40, 1066, 1, 2},  /* 667 VkMemoryBarrier2 */
+    {72, 72, 1067, 1, 2},  /* 668 VkBufferMemoryBarrier2 */
+    {88, 84, 1068, 3, 3},  /* 669 VkImageMemoryBarrier2 */
+    {36, 36, 1071, 8, 3},  /* 670 VkDependencyInfo */
+    {36, 36, 1079, 8, 3},  /* 671 VkSubmitInfo2 */
+    {40, 36, 1087, 3, 3},  /* 672 VkSemaphoreSubmitInfo */
+    {16, 16, 1090, 1, 2},  /* 673 VkCommandBufferSubmitInfo */
+    {12, 12, 1091, 1, 2},  /* 674 VkPhysicalDeviceSynchronization2Features */
+    {16, 16, 1092, 1, 2},  /* 675 VkQueueFamilyCheckpointProperties2NV */
+    {24, 20, 1093, 3, 3},  /* 676 VkCheckpointData2NV */
+    {168, 164, 1096, 4, 3},  /* 677 VkPhysicalDeviceDescriptorBufferPropertiesEXT */
+    {12, 12, 1100, 1, 2},  /* 678 VkPhysicalDeviceDescriptorBufferDensityMapPropertiesEXT */
+    {24, 24, 1101, 1, 2},  /* 679 VkPhysicalDeviceDescriptorBufferFeaturesEXT */
+    {32, 28, 1102, 3, 3},  /* 680 VkDescriptorAddressInfoEXT */
+    {24, 20, 1105, 0, 7},  /* 681 VkDescriptorGetInfoEXT */
+    {16, 16, 1105, 1, 2},  /* 682 VkBufferCaptureDescriptorDataInfoEXT */
+    {16, 16, 1106, 1, 2},  /* 683 VkImageCaptureDescriptorDataInfoEXT */
+    {16, 16, 1107, 1, 2},  /* 684 VkImageViewCaptureDescriptorDataInfoEXT */
+    {16, 16, 1108, 1, 2},  /* 685 VkSamplerCaptureDescriptorDataInfoEXT */
+    {24, 24, 1109, 1, 2},  /* 686 VkAccelerationStructureCaptureDescriptorDataInfoEXT */
+    {12, 12, 1110, 1, 2},  /* 687 VkOpaqueCaptureDescriptorDataCreateInfoEXT */
+    {24, 20, 1111, 3, 3},  /* 688 VkDescriptorBufferBindingInfoEXT */
+    {16, 16, 1114, 1, 2},  /* 689 VkDescriptorBufferBindingPushDescriptorBufferHandleEXT */
+    {56, 48, 1115, 4, 3},  /* 690 VkDeviceMemoryCopyKHR */
+    {16, 16, 1119, 4, 3},  /* 691 VkCopyDeviceMemoryInfoKHR */
+    {80, 80, 1123, 1, 2},  /* 692 VkDeviceMemoryImageCopyKHR */
+    {24, 24, 1124, 2, 2},  /* 693 VkCopyDeviceMemoryImageInfoKHR */
+    {16, 16, 1126, 4, 3},  /* 694 VkMemoryRangeBarriersInfoKHR */
+    {72, 68, 1130, 3, 3},  /* 695 VkMemoryRangeBarrierKHR */
+    {12, 12, 1133, 1, 2},  /* 696 VkPhysicalDeviceDeviceAddressCommandsFeaturesKHR */
+    {32, 32, 1134, 1, 2},  /* 697 VkBindIndexBuffer3InfoKHR */
+    {48, 40, 1135, 4, 3},  /* 698 VkBindVertexBuffer3InfoKHR */
+    {40, 40, 1139, 1, 2},  /* 699 VkDrawIndirect2InfoKHR */
+    {64, 60, 1140, 4, 3},  /* 700 VkDrawIndirectCount2InfoKHR */
+    {32, 28, 1144, 3, 3},  /* 701 VkDispatchIndirect2InfoKHR */
+    {32, 32, 1147, 1, 2},  /* 702 VkConditionalRenderingBeginInfo2EXT */
+    {32, 28, 1148, 3, 3},  /* 703 VkBindTransformFeedbackBuffer2InfoEXT */
+    {40, 40, 1151, 1, 2},  /* 704 VkMemoryMarkerInfoAMD */
+    {40, 36, 1152, 4, 3},  /* 705 VkAccelerationStructureCreateInfo2KHR */
+    {12, 12, 1156, 1, 2},  /* 706 VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT */
+    {16, 16, 1157, 1, 2},  /* 707 VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT */
+    {12, 12, 1158, 1, 2},  /* 708 VkGraphicsPipelineLibraryCreateInfoEXT */
+    {12, 12, 1159, 1, 2},  /* 709 VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD */
+    {12, 12, 1160, 1, 2},  /* 710 VkPhysicalDeviceFragmentShaderBarycentricPropertiesKHR */
+    {12, 12, 1161, 1, 2},  /* 711 VkPhysicalDeviceShaderSubgroupUniformControlFlowFeaturesKHR */
+    {12, 12, 1162, 1, 2},  /* 712 VkPhysicalDeviceZeroInitializeWorkgroupMemoryFeatures */
+    {12, 12, 1163, 1, 2},  /* 713 VkPhysicalDeviceFragmentShadingRateEnumsPropertiesNV */
+    {20, 20, 1164, 1, 2},  /* 714 VkPhysicalDeviceFragmentShadingRateEnumsFeaturesNV */
+    {24, 24, 1165, 1, 2},  /* 715 VkPipelineFragmentShadingRateEnumStateCreateInfoNV */
+    {16, 16, 1166, 1, 2},  /* 716 VkAccelerationStructureGeometryMotionTrianglesDataNV */
+    {16, 16, 1167, 1, 2},  /* 717 VkPhysicalDeviceRayTracingMotionBlurFeaturesNV */
+    {16, 16, 1168, 1, 2},  /* 718 VkAccelerationStructureMotionInfoNV */
+    {28, 28, 1169, 1, 2},  /* 719 VkPhysicalDeviceMeshShaderFeaturesEXT */
+    {152, 152, 1170, 1, 2},  /* 720 VkPhysicalDeviceMeshShaderPropertiesEXT */
+    {12, 12, 1171, 1, 2},  /* 721 VkPhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT */
+    {12, 12, 1172, 1, 2},  /* 722 VkPhysicalDeviceFragmentDensityMap2FeaturesEXT */
+    {24, 24, 1173, 1, 2},  /* 723 VkPhysicalDeviceFragmentDensityMap2PropertiesEXT */
+    {12, 12, 1174, 1, 2},  /* 724 VkCopyCommandTransformInfoQCOM */
+    {12, 12, 1175, 1, 2},  /* 725 VkPhysicalDeviceImageRobustnessFeatures */
+    {24, 24, 1176, 1, 2},  /* 726 VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR */
+    {32, 32, 1177, 2, 2},  /* 727 VkCopyBufferInfo2 */
+    {48, 40, 1179, 5, 3},  /* 728 VkCopyImageInfo2 */
+    {40, 36, 1184, 4, 3},  /* 729 VkCopyBufferToImageInfo2 */
+    {40, 36, 1188, 5, 3},  /* 730 VkCopyImageToBufferInfo2 */
+    {48, 44, 1193, 6, 3},  /* 731 VkBlitImageInfo2 */
+    {48, 40, 1199, 5, 3},  /* 732 VkResolveImageInfo2 */
+    {32, 32, 1204, 1, 2},  /* 733 VkBufferCopy2 */
+    {76, 76, 1205, 1, 2},  /* 734 VkImageCopy2 */
+    {88, 88, 1206, 1, 2},  /* 735 VkImageBlit2 */
+    {64, 64, 1207, 1, 2},  /* 736 VkBufferImageCopy2 */
+    {76, 76, 1208, 1, 2},  /* 737 VkImageResolve2 */
+    {12, 12, 1209, 1, 2},  /* 738 VkPhysicalDeviceImageCompressionControlFeaturesEXT */
+    {20, 20, 1210, 1, 2},  /* 739 VkImageCompressionControlEXT */
+    {48, 48, 1211, 1, 2},  /* 740 VkSubresourceLayout2 */
+    {20, 20, 1212, 1, 2},  /* 741 VkImageSubresource2 */
+    {16, 16, 1213, 1, 2},  /* 742 VkImageCompressionPropertiesEXT */
+    {12, 12, 1214, 1, 2},  /* 743 VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT */
+    {16, 16, 1215, 1, 2},  /* 744 VkPhysicalDevice4444FormatsFeaturesEXT */
+    {16, 16, 1216, 1, 2},  /* 745 VkPhysicalDeviceFaultFeaturesEXT */
+    {24, 24, 1217, 1, 2},  /* 746 VkDeviceFaultCountsEXT */
+    {276, 276, 1218, 5, 3},  /* 747 VkDeviceFaultInfoEXT */
+    {20, 20, 1223, 1, 2},  /* 748 VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT */
+    {12, 12, 1224, 1, 2},  /* 749 VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT */
+    {20, 20, 1225, 1, 2},  /* 750 VkDirectFBSurfaceCreateInfoEXT */
+    {28, 28, 1226, 1, 2},  /* 751 VkPhysicalDeviceRayTracingPipelineFeaturesKHR */
+    {40, 40, 1227, 1, 2},  /* 752 VkPhysicalDeviceRayTracingPipelinePropertiesKHR */
+    {12, 12, 1228, 1, 2},  /* 753 VkPhysicalDeviceRayQueryFeaturesKHR */
+    {12, 12, 1229, 1, 2},  /* 754 VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT */
+    {16, 16, 1230, 1, 2},  /* 755 VkMutableDescriptorTypeCreateInfoEXT */
+    {12, 12, 1231, 1, 2},  /* 756 VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT */
+    {24, 24, 1232, 1, 2},  /* 757 VkVertexInputBindingDescription2EXT */
+    {24, 24, 1233, 1, 2},  /* 758 VkVertexInputAttributeDescription2EXT */
+    {48, 48, 1234, 1, 2},  /* 759 VkPhysicalDeviceDrmPropertiesEXT */
+    {12, 12, 1235, 1, 2},  /* 760 VkPhysicalDeviceAddressBindingReportFeaturesEXT */
+    {40, 32, 1236, 4, 3},  /* 761 VkDeviceAddressBindingCallbackDataEXT */
+    {12, 12, 1240, 1, 2},  /* 762 VkPhysicalDeviceDepthClipControlFeaturesEXT */
+    {12, 12, 1241, 1, 2},  /* 763 VkPipelineViewportDepthClipControlCreateInfoEXT */
+    {16, 16, 1242, 1, 2},  /* 764 VkPhysicalDevicePrimitiveTopologyListRestartFeaturesEXT */
+    {32, 32, 1243, 1, 2},  /* 765 VkFormatProperties3 */
+    {12, 12, 1244, 1, 2},  /* 766 VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR */
+    {16, 16, 1245, 1, 2},  /* 767 VkImportMemoryZirconHandleInfoFUCHSIA */
+    {12, 12, 1246, 1, 2},  /* 768 VkMemoryZirconHandlePropertiesFUCHSIA */
+    {24, 20, 1247, 3, 3},  /* 769 VkMemoryGetZirconHandleInfoFUCHSIA */
+    {32, 28, 1250, 3, 3},  /* 770 VkImportSemaphoreZirconHandleInfoFUCHSIA */
+    {24, 20, 1253, 3, 3},  /* 771 VkSemaphoreGetZirconHandleInfoFUCHSIA */
+    {12, 12, 1256, 1, 2},  /* 772 VkBufferCollectionCreateInfoFUCHSIA */
+    {24, 20, 1257, 3, 3},  /* 773 VkImportMemoryBufferCollectionFUCHSIA */
+    {24, 20, 1260, 3, 3},  /* 774 VkBufferCollectionImageCreateInfoFUCHSIA */
+    {80, 76, 1263, 6, 3},  /* 775 VkBufferCollectionPropertiesFUCHSIA */
+    {80, 76, 1269, 5, 3},  /* 776 VkBufferConstraintsInfoFUCHSIA */
+    {24, 20, 1274, 3, 3},  /* 777 VkBufferCollectionBufferCreateInfoFUCHSIA */
+    {48, 48, 1277, 6, 3},  /* 778 VkImageConstraintsInfoFUCHSIA */
+    {104, 100, 1283, 6, 3},  /* 779 VkImageFormatConstraintsInfoFUCHSIA */
+    {12, 12, 1289, 1, 2},  /* 780 VkSysmemColorSpaceFUCHSIA */
+    {28, 28, 1290, 1, 2},  /* 781 VkBufferCollectionConstraintsInfoFUCHSIA */
+    {24, 20, 1291, 3, 3},  /* 782 VkSubpassShadingPipelineCreateInfoHUAWEI */
+    {12, 12, 1294, 1, 2},  /* 783 VkPhysicalDeviceSubpassShadingFeaturesHUAWEI */
+    {12, 12, 1295, 1, 2},  /* 784 VkPhysicalDeviceSubpassShadingPropertiesHUAWEI */
+    {12, 12, 1296, 1, 2},  /* 785 VkPhysicalDeviceInvocationMaskFeaturesHUAWEI */
+    {24, 20, 1297, 3, 3},  /* 786 VkMemoryGetRemoteAddressInfoNV */
+    {12, 12, 1300, 1, 2},  /* 787 VkPhysicalDeviceExternalMemoryRDMAFeaturesNV */
+    {24, 24, 1301, 1, 2},  /* 788 VkPipelinePropertiesIdentifierEXT */
+    {12, 12, 1302, 1, 2},  /* 789 VkPhysicalDevicePipelinePropertiesFeaturesEXT */
+    {24, 24, 1303, 1, 2},  /* 790 VkImportFenceSciSyncInfoNV */
+    {12, 12, 1304, 1, 2},  /* 791 VkExportFenceSciSyncInfoNV */
+    {24, 20, 1305, 3, 3},  /* 792 VkFenceGetSciSyncInfoNV */
+    {16, 16, 1308, 1, 2},  /* 793 VkSciSyncAttributesInfoNV */
+    {24, 24, 1309, 1, 2},  /* 794 VkImportSemaphoreSciSyncInfoNV */
+    {12, 12, 1310, 1, 2},  /* 795 VkExportSemaphoreSciSyncInfoNV */
+    {24, 20, 1311, 3, 3},  /* 796 VkSemaphoreGetSciSyncInfoNV */
+    {24, 24, 1314, 1, 2},  /* 797 VkPhysicalDeviceExternalSciSyncFeaturesNV */
+    {16, 16, 1315, 1, 2},  /* 798 VkImportMemorySciBufInfoNV */
+    {12, 12, 1316, 1, 2},  /* 799 VkExportMemorySciBufInfoNV */
+    {24, 20, 1317, 3, 3},  /* 800 VkMemoryGetSciBufInfoNV */
+    {12, 12, 1320, 1, 2},  /* 801 VkMemorySciBufPropertiesNV */
+    {16, 16, 1321, 1, 2},  /* 802 VkPhysicalDeviceExternalMemorySciBufFeaturesNV */
+    {12, 12, 1322, 1, 2},  /* 803 VkPhysicalDeviceFrameBoundaryFeaturesEXT */
+    {56, 52, 1323, 4, 3},  /* 804 VkFrameBoundaryEXT */
+    {12, 12, 1327, 1, 2},  /* 805 VkPhysicalDeviceMultisampledRenderToSingleSampledFeaturesEXT */
+    {12, 12, 1328, 1, 2},  /* 806 VkSubpassResolvePerformanceQueryEXT */
+    {16, 16, 1329, 1, 2},  /* 807 VkMultisampledRenderToSingleSampledInfoEXT */
+    {20, 20, 1330, 1, 2},  /* 808 VkPhysicalDeviceExtendedDynamicState2FeaturesEXT */
+    {20, 20, 1331, 1, 2},  /* 809 VkScreenSurfaceCreateInfoQNX */
+    {12, 12, 1332, 1, 2},  /* 810 VkPhysicalDeviceColorWriteEnableFeaturesEXT */
+    {16, 16, 1333, 1, 2},  /* 811 VkPipelineColorWriteCreateInfoEXT */
+    {20, 20, 1334, 1, 2},  /* 812 VkPhysicalDevicePrimitivesGeneratedQueryFeaturesEXT */
+    {16, 16, 1335, 1, 2},  /* 813 VkPhysicalDeviceRayTracingMaintenance1FeaturesKHR */
+    {12, 12, 1336, 1, 2},  /* 814 VkPhysicalDeviceShaderUntypedPointersFeaturesKHR */
+    {12, 12, 1337, 1, 2},  /* 815 VkPhysicalDeviceGlobalPriorityQueryFeatures */
+    {76, 76, 1338, 1, 2},  /* 816 VkQueueFamilyGlobalPriorityProperties */
+    {12, 12, 1339, 1, 2},  /* 817 VkPhysicalDeviceVideoEncodeRgbConversionFeaturesVALVE */
+    {24, 24, 1340, 1, 2},  /* 818 VkVideoEncodeRgbConversionCapabilitiesVALVE */
+    {12, 12, 1341, 1, 2},  /* 819 VkVideoEncodeProfileRgbConversionInfoVALVE */
+    {24, 24, 1342, 1, 2},  /* 820 VkVideoEncodeSessionRgbConversionCreateInfoVALVE */
+    {12, 12, 1343, 1, 2},  /* 821 VkPhysicalDeviceImageViewMinLodFeaturesEXT */
+    {12, 12, 1344, 1, 2},  /* 822 VkImageViewMinLodCreateInfoEXT */
+    {12, 12, 1345, 1, 2},  /* 823 VkPhysicalDeviceMultiDrawFeaturesEXT */
+    {12, 12, 1346, 1, 2},  /* 824 VkPhysicalDeviceMultiDrawPropertiesEXT */
+    {16, 16, 1347, 1, 2},  /* 825 VkPhysicalDeviceImage2DViewOf3DFeaturesEXT */
+    {20, 20, 1348, 1, 2},  /* 826 VkPhysicalDeviceShaderTileImageFeaturesEXT */
+    {20, 20, 1349, 1, 2},  /* 827 VkPhysicalDeviceShaderTileImagePropertiesEXT */
+    {80, 72, 1350, 5, 3},  /* 828 VkMicromapBuildInfoEXT */
+    {12, 12, 1355, 1, 2},  /* 829 VkMicromapVersionInfoEXT */
+    {32, 28, 1356, 3, 3},  /* 830 VkCopyMicromapInfoEXT */
+    {32, 28, 1359, 3, 3},  /* 831 VkCopyMicromapToMemoryInfoEXT */
+    {32, 28, 1362, 3, 3},  /* 832 VkCopyMemoryToMicromapInfoEXT */
+    {20, 20, 1365, 1, 2},  /* 833 VkPhysicalDeviceOpacityMicromapFeaturesEXT */
+    {16, 16, 1366, 1, 2},  /* 834 VkPhysicalDeviceOpacityMicromapPropertiesEXT */
+    {56, 48, 1367, 5, 3},  /* 835 VkMicromapCreateInfoEXT */
+    {32, 28, 1372, 3, 3},  /* 836 VkMicromapBuildSizesInfoEXT */
+    {56, 52, 1375, 4, 3},  /* 837 VkAccelerationStructureTrianglesOpacityMicromapEXT */
+    {12, 12, 1379, 1, 2},  /* 838 VkPhysicalDeviceDisplacementMicromapFeaturesNV */
+    {12, 12, 1380, 1, 2},  /* 839 VkPhysicalDeviceDisplacementMicromapPropertiesNV */
+    {112, 108, 1381, 4, 3},  /* 840 VkAccelerationStructureTrianglesDisplacementMicromapNV */
+    {16, 16, 1385, 1, 2},  /* 841 VkPhysicalDeviceClusterCullingShaderFeaturesHUAWEI */
+    {48, 44, 1386, 4, 3},  /* 842 VkPhysicalDeviceClusterCullingShaderPropertiesHUAWEI */
+    {12, 12, 1390, 1, 2},  /* 843 VkPhysicalDeviceClusterCullingShaderVrsFeaturesHUAWEI */
+    {16, 16, 1391, 1, 2},  /* 844 VkPhysicalDeviceBorderColorSwizzleFeaturesEXT */
+    {28, 28, 1392, 1, 2},  /* 845 VkSamplerBorderColorComponentMappingCreateInfoEXT */
+    {12, 12, 1393, 1, 2},  /* 846 VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT */
+    {12, 12, 1394, 1, 2},  /* 847 VkPhysicalDeviceMaintenance4Features */
+    {16, 16, 1395, 1, 2},  /* 848 VkPhysicalDeviceMaintenance4Properties */
+    {12, 12, 1396, 3, 3},  /* 849 VkDeviceBufferMemoryRequirements */
+    {16, 16, 1399, 2, 2},  /* 850 VkDeviceImageMemoryRequirements */
+    {20, 20, 1401, 1, 2},  /* 851 VkPhysicalDeviceShaderCorePropertiesARM */
+    {16, 16, 1402, 1, 2},  /* 852 VkPhysicalDeviceShaderSubgroupRotateFeatures */
+    {12, 12, 1403, 1, 2},  /* 853 VkDeviceQueueShaderCoreControlCreateInfoARM */
+    {12, 12, 1404, 1, 2},  /* 854 VkPhysicalDeviceSchedulingControlsFeaturesARM */
+    {16, 16, 1405, 1, 2},  /* 855 VkPhysicalDeviceSchedulingControlsPropertiesARM */
+    {20, 20, 1406, 1, 2},  /* 856 VkDispatchParametersARM */
+    {20, 20, 1407, 1, 2},  /* 857 VkPhysicalDeviceSchedulingControlsDispatchParametersPropertiesARM */
+    {12, 12, 1408, 1, 2},  /* 858 VkPhysicalDeviceImageSlicedViewOf3DFeaturesEXT */
+    {16, 16, 1409, 1, 2},  /* 859 VkImageViewSlicedCreateInfoEXT */
+    {12, 12, 1410, 1, 2},  /* 860 VkPhysicalDeviceDescriptorSetHostMappingFeaturesVALVE */
+    {24, 20, 1411, 3, 3},  /* 861 VkDescriptorSetBindingReferenceVALVE */
+    {16, 16, 1414, 1, 2},  /* 862 VkDescriptorSetLayoutHostMappingInfoVALVE */
+    {12, 12, 1415, 1, 2},  /* 863 VkPhysicalDeviceDepthClampZeroOneFeaturesKHR */
+    {12, 12, 1416, 1, 2},  /* 864 VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT */
+    {12, 12, 1417, 1, 2},  /* 865 VkPhysicalDeviceRenderPassStripedFeaturesARM */
+    {20, 20, 1418, 1, 2},  /* 866 VkPhysicalDeviceRenderPassStripedPropertiesARM */
+    {16, 16, 1419, 2, 2},  /* 867 VkRenderPassStripeBeginInfoARM */
+    {24, 24, 1421, 1, 2},  /* 868 VkRenderPassStripeInfoARM */
+    {16, 16, 1422, 4, 3},  /* 869 VkRenderPassStripeSubmitInfoARM */
+    {12, 12, 1426, 1, 2},  /* 870 VkPhysicalDeviceFragmentDensityMapOffsetFeaturesEXT */
+    {16, 16, 1427, 1, 2},  /* 871 VkPhysicalDeviceFragmentDensityMapOffsetPropertiesEXT */
+    {16, 16, 1428, 1, 2},  /* 872 VkRenderPassFragmentDensityMapOffsetEndInfoEXT */
+    {12, 12, 1429, 1, 2},  /* 873 VkPhysicalDeviceCopyMemoryIndirectFeaturesNV */
+    {12, 12, 1430, 1, 2},  /* 874 VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR */
+    {12, 12, 1431, 1, 2},  /* 875 VkPhysicalDeviceMemoryDecompressionFeaturesEXT */
+    {24, 24, 1432, 1, 2},  /* 876 VkPhysicalDeviceMemoryDecompressionPropertiesEXT */
+    {20, 20, 1433, 1, 2},  /* 877 VkPhysicalDeviceDeviceGeneratedCommandsComputeFeaturesNV */
+    {32, 32, 1434, 1, 2},  /* 878 VkComputePipelineIndirectBufferInfoNV */
+    {24, 20, 1435, 4, 3},  /* 879 VkPipelineIndirectDeviceAddressInfoNV */
+    {16, 16, 1439, 1, 2},  /* 880 VkPhysicalDeviceRayTracingLinearSweptSpheresFeaturesNV */
+    {88, 76, 1440, 6, 3},  /* 881 VkAccelerationStructureGeometryLinearSweptSpheresDataNV */
+    {80, 68, 1446, 6, 3},  /* 882 VkAccelerationStructureGeometrySpheresDataNV */
+    {12, 12, 1452, 1, 2},  /* 883 VkPhysicalDeviceLinearColorAttachmentFeaturesNV */
+    {12, 12, 1453, 1, 2},  /* 884 VkPhysicalDeviceShaderMaximalReconvergenceFeaturesKHR */
+    {32, 28, 1454, 4, 3},  /* 885 VkApplicationParametersEXT */
+    {12, 12, 1458, 1, 2},  /* 886 VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT */
+    {20, 20, 1459, 1, 2},  /* 887 VkPhysicalDeviceImageProcessingFeaturesQCOM */
+    {36, 36, 1460, 1, 2},  /* 888 VkPhysicalDeviceImageProcessingPropertiesQCOM */
+    {28, 28, 1461, 1, 2},  /* 889 VkImageViewSampleWeightCreateInfoQCOM */
+    {20, 20, 1462, 1, 2},  /* 890 VkPhysicalDeviceNestedCommandBufferFeaturesEXT */
+    {12, 12, 1463, 1, 2},  /* 891 VkPhysicalDeviceNestedCommandBufferPropertiesEXT */
+    {16, 16, 1464, 1, 2},  /* 892 VkNativeBufferUsageOHOS */
+    {24, 20, 1465, 3, 3},  /* 893 VkNativeBufferPropertiesOHOS */
+    {64, 56, 1468, 4, 3},  /* 894 VkNativeBufferFormatPropertiesOHOS */
+    {12, 12, 1472, 1, 2},  /* 895 VkImportNativeBufferInfoOHOS */
+    {16, 16, 1473, 1, 2},  /* 896 VkMemoryGetNativeBufferInfoOHOS */
+    {16, 16, 1474, 1, 2},  /* 897 VkExternalFormatOHOS */
+    {12, 12, 1475, 1, 2},  /* 898 VkExternalMemoryAcquireUnmodifiedEXT */
+    {12, 12, 1476, 1, 2},  /* 899 VkNativeBufferOHOS */
+    {12, 12, 1477, 1, 2},  /* 900 VkSwapchainImageCreateInfoOHOS */
+    {12, 12, 1478, 1, 2},  /* 901 VkPhysicalDevicePresentationPropertiesOHOS */
+    {132, 132, 1479, 1, 2},  /* 902 VkPhysicalDeviceExtendedDynamicState3FeaturesEXT */
+    {12, 12, 1480, 1, 2},  /* 903 VkPhysicalDeviceExtendedDynamicState3PropertiesEXT */
+    {12, 12, 1481, 1, 2},  /* 904 VkPhysicalDeviceSubpassMergeFeedbackFeaturesEXT */
+    {12, 12, 1482, 1, 2},  /* 905 VkRenderPassCreationControlEXT */
+    {12, 12, 1483, 1, 2},  /* 906 VkRenderPassCreationFeedbackCreateInfoEXT */
+    {12, 12, 1484, 1, 2},  /* 907 VkRenderPassSubpassFeedbackCreateInfoEXT */
+    {16, 16, 1485, 0, 7},  /* 908 VkDirectDriverLoadingInfoLUNARG */
+    {20, 20, 1485, 0, 7},  /* 909 VkDirectDriverLoadingListLUNARG */
+    {32, 32, 1485, 5, 3},  /* 910 VkTensorCreateInfoARM */
+    {32, 28, 1490, 3, 3},  /* 911 VkTensorViewCreateInfoARM */
+    {32, 32, 1493, 1, 2},  /* 912 VkBindTensorMemoryInfoARM */
+    {16, 16, 1494, 1, 2},  /* 913 VkWriteDescriptorSetTensorARM */
+    {80, 76, 1495, 4, 3},  /* 914 VkPhysicalDeviceTensorPropertiesARM */
+    {24, 24, 1499, 1, 2},  /* 915 VkTensorFormatPropertiesARM */
+    {40, 36, 1500, 4, 3},  /* 916 VkTensorDescriptionARM */
+    {16, 16, 1504, 1, 2},  /* 917 VkTensorMemoryRequirementsInfoARM */
+    {56, 56, 1505, 1, 2},  /* 918 VkTensorMemoryBarrierARM */
+    {32, 32, 1506, 1, 2},  /* 919 VkPhysicalDeviceTensorFeaturesARM */
+    {12, 12, 1507, 3, 3},  /* 920 VkDeviceTensorMemoryRequirementsARM */
+    {32, 32, 1510, 2, 2},  /* 921 VkCopyTensorInfoARM */
+    {24, 24, 1512, 1, 2},  /* 922 VkTensorCopyARM */
+    {16, 16, 1513, 2, 2},  /* 923 VkTensorDependencyInfoARM */
+    {16, 16, 1515, 1, 2},  /* 924 VkMemoryDedicatedAllocateInfoTensorARM */
+    {24, 24, 1516, 5, 3},  /* 925 VkPhysicalDeviceExternalTensorInfoARM */
+    {20, 20, 1521, 1, 2},  /* 926 VkExternalTensorPropertiesARM */
+    {12, 12, 1522, 1, 2},  /* 927 VkExternalMemoryTensorCreateInfoARM */
+    {12, 12, 1523, 1, 2},  /* 928 VkPhysicalDeviceDescriptorBufferTensorFeaturesARM */
+    {20, 20, 1524, 1, 2},  /* 929 VkPhysicalDeviceDescriptorBufferTensorPropertiesARM */
+    {16, 16, 1525, 1, 2},  /* 930 VkDescriptorGetTensorInfoARM */
+    {16, 16, 1526, 1, 2},  /* 931 VkTensorCaptureDescriptorDataInfoARM */
+    {16, 16, 1527, 1, 2},  /* 932 VkTensorViewCaptureDescriptorDataInfoARM */
+    {16, 16, 1528, 1, 2},  /* 933 VkFrameBoundaryTensorsARM */
+    {12, 12, 1529, 1, 2},  /* 934 VkPhysicalDeviceShaderModuleIdentifierFeaturesEXT */
+    {24, 24, 1530, 1, 2},  /* 935 VkPhysicalDeviceShaderModuleIdentifierPropertiesEXT */
+    {16, 16, 1531, 1, 2},  /* 936 VkPipelineShaderStageModuleIdentifierCreateInfoEXT */
+    {44, 44, 1532, 1, 2},  /* 937 VkShaderModuleIdentifierEXT */
+    {12, 12, 1533, 1, 2},  /* 938 VkPhysicalDeviceOpticalFlowFeaturesNV */
+    {52, 52, 1534, 1, 2},  /* 939 VkPhysicalDeviceOpticalFlowPropertiesNV */
+    {12, 12, 1535, 1, 2},  /* 940 VkOpticalFlowImageFormatInfoNV */
+    {12, 12, 1536, 1, 2},  /* 941 VkOpticalFlowImageFormatPropertiesNV */
+    {44, 44, 1537, 1, 2},  /* 942 VkOpticalFlowSessionCreateInfoNV */
+    {20, 20, 1538, 1, 2},  /* 943 VkOpticalFlowExecuteInfoNV */
+    {20, 20, 1539, 1, 2},  /* 944 VkOpticalFlowSessionCreatePrivateDataInfoNV */
+    {12, 12, 1540, 1, 2},  /* 945 VkPhysicalDeviceLegacyDitheringFeaturesEXT */
+    {12, 12, 1541, 1, 2},  /* 946 VkPhysicalDevicePipelineProtectedAccessFeatures */
+    {12, 12, 1542, 1, 2},  /* 947 VkPhysicalDeviceExternalFormatResolveFeaturesANDROID */
+    {20, 20, 1543, 1, 2},  /* 948 VkPhysicalDeviceExternalFormatResolvePropertiesANDROID */
+    {12, 12, 1544, 1, 2},  /* 949 VkAndroidHardwareBufferFormatResolvePropertiesANDROID */
+    {12, 12, 1545, 1, 2},  /* 950 VkPhysicalDeviceMaintenance5Features */
+    {32, 32, 1546, 1, 2},  /* 951 VkPhysicalDeviceMaintenance5Properties */
+    {28, 28, 1547, 1, 2},  /* 952 VkRenderingAreaInfo */
+    {16, 16, 1548, 3, 2},  /* 953 VkDeviceImageSubresourceInfo */
+    {16, 16, 1551, 1, 2},  /* 954 VkPipelineCreateFlags2CreateInfo */
+    {16, 16, 1552, 1, 2},  /* 955 VkBufferUsageFlags2CreateInfo */
+    {12, 12, 1553, 1, 2},  /* 956 VkPhysicalDeviceAntiLagFeaturesAMD */
+    {20, 20, 1554, 4, 3},  /* 957 VkAntiLagDataAMD */
+    {24, 20, 1558, 4, 3},  /* 958 VkAntiLagPresentationInfoAMD */
+    {12, 12, 1562, 1, 2},  /* 959 VkPhysicalDeviceDenseGeometryFormatFeaturesAMDX */
+    {48, 44, 1563, 3, 3},  /* 960 VkAccelerationStructureDenseGeometryFormatTrianglesDataAMDX */
+    {12, 12, 1566, 1, 2},  /* 961 VkSurfaceCapabilitiesPresentId2KHR */
+    {16, 16, 1567, 1, 2},  /* 962 VkPresentId2KHR */
+    {12, 12, 1568, 1, 2},  /* 963 VkPhysicalDevicePresentId2FeaturesKHR */
+    {12, 12, 1569, 1, 2},  /* 964 VkSurfaceCapabilitiesPresentWait2KHR */
+    {12, 12, 1570, 1, 2},  /* 965 VkPhysicalDevicePresentWait2FeaturesKHR */
+    {24, 24, 1571, 1, 2},  /* 966 VkPresentWait2InfoKHR */
+    {12, 12, 1572, 1, 2},  /* 967 VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR */
+    {12, 12, 1573, 1, 2},  /* 968 VkPhysicalDeviceShaderObjectFeaturesEXT */
+    {28, 28, 1574, 1, 2},  /* 969 VkPhysicalDeviceShaderObjectPropertiesEXT */
+    {56, 56, 1575, 1, 2},  /* 970 VkShaderCreateInfoEXT */
+    {12, 12, 1576, 1, 2},  /* 971 VkPhysicalDevicePipelineBinaryFeaturesKHR */
+    {32, 24, 1577, 5, 3},  /* 972 VkPipelineBinaryCreateInfoKHR */
+    {16, 16, 1582, 1, 2},  /* 973 VkPipelineBinaryInfoKHR */
+    {44, 44, 1583, 1, 2},  /* 974 VkPipelineBinaryKeyKHR */
+    {28, 28, 1584, 1, 2},  /* 975 VkPhysicalDevicePipelineBinaryPropertiesKHR */
+    {16, 16, 1585, 1, 2},  /* 976 VkReleaseCapturedPipelineDataInfoKHR */
+    {16, 16, 1586, 1, 2},  /* 977 VkPipelineBinaryDataInfoKHR */
+    {8, 8, 1587, 1, 2},  /* 978 VkPipelineCreateInfoKHR */
+    {12, 12, 1588, 1, 2},  /* 979 VkDevicePipelineBinaryInternalCacheControlKHR */
+    {16, 16, 1589, 1, 2},  /* 980 VkPipelineBinaryHandlesInfoKHR */
+    {12, 12, 1590, 1, 2},  /* 981 VkPhysicalDeviceTilePropertiesFeaturesQCOM */
+    {36, 36, 1591, 1, 2},  /* 982 VkTilePropertiesQCOM */
+    {12, 12, 1592, 1, 2},  /* 983 VkPhysicalDeviceAmigoProfilingFeaturesSEC */
+    {24, 24, 1593, 1, 2},  /* 984 VkAmigoProfilingSubmitInfoSEC */
+    {12, 12, 1594, 1, 2},  /* 985 VkPhysicalDeviceMultiviewPerViewViewportsFeaturesQCOM */
+    {12, 12, 1595, 1, 2},  /* 986 VkSemaphoreSciSyncPoolCreateInfoNV */
+    {24, 20, 1596, 3, 3},  /* 987 VkSemaphoreSciSyncCreateInfoNV */
+    {24, 24, 1599, 1, 2},  /* 988 VkPhysicalDeviceExternalSciSync2FeaturesNV */
+    {12, 12, 1600, 1, 2},  /* 989 VkDeviceSemaphoreSciSyncPoolReservationCreateInfoNV */
+    {12, 12, 1601, 1, 2},  /* 990 VkPhysicalDeviceRayTracingInvocationReorderFeaturesNV */
+    {12, 12, 1602, 1, 2},  /* 991 VkPhysicalDeviceRayTracingInvocationReorderPropertiesNV */
+    {16, 16, 1603, 1, 2},  /* 992 VkPhysicalDeviceCooperativeVectorFeaturesNV */
+    {24, 24, 1604, 1, 2},  /* 993 VkPhysicalDeviceCooperativeVectorPropertiesNV */
+    {32, 32, 1605, 1, 2},  /* 994 VkCooperativeVectorPropertiesNV */
+    {72, 64, 1606, 5, 3},  /* 995 VkConvertCooperativeVectorMatrixInfoNV */
+    {12, 12, 1611, 1, 2},  /* 996 VkPhysicalDeviceExtendedSparseAddressSpaceFeaturesNV */
+    {24, 24, 1612, 1, 2},  /* 997 VkPhysicalDeviceExtendedSparseAddressSpacePropertiesNV */
+    {12, 12, 1613, 1, 2},  /* 998 VkPhysicalDeviceLegacyVertexAttributesFeaturesEXT */
+    {12, 12, 1614, 1, 2},  /* 999 VkPhysicalDeviceLegacyVertexAttributesPropertiesEXT */
+    {16, 16, 1615, 1, 2},  /* 1000 VkLayerSettingsCreateInfoEXT */
+    {12, 12, 1616, 1, 2},  /* 1001 VkPhysicalDeviceShaderCoreBuiltinsFeaturesARM */
+    {24, 24, 1617, 1, 2},  /* 1002 VkPhysicalDeviceShaderCoreBuiltinsPropertiesARM */
+    {12, 12, 1618, 1, 2},  /* 1003 VkPhysicalDevicePipelineLibraryGroupHandlesFeaturesKHR */
+    {12, 12, 1619, 1, 2},  /* 1004 VkPhysicalDeviceDynamicRenderingUnusedAttachmentsFeaturesEXT */
+    {12, 12, 1620, 1, 2},  /* 1005 VkPhysicalDeviceInternallySynchronizedQueuesFeaturesKHR */
+    {20, 20, 1621, 1, 2},  /* 1006 VkLatencySleepModeInfoNV */
+    {24, 24, 1622, 1, 2},  /* 1007 VkLatencySleepInfoNV */
+    {24, 20, 1623, 3, 3},  /* 1008 VkSetLatencyMarkerInfoNV */
+    {16, 16, 1626, 2, 2},  /* 1009 VkGetLatencyMarkerInfoNV */
+    {120, 120, 1628, 1, 2},  /* 1010 VkLatencyTimingsFrameReportNV */
+    {16, 16, 1629, 1, 2},  /* 1011 VkLatencySubmissionPresentIdNV */
+    {12, 12, 1630, 1, 2},  /* 1012 VkOutOfBandQueueTypeInfoNV */
+    {12, 12, 1631, 1, 2},  /* 1013 VkSwapchainLatencyCreateInfoNV */
+    {16, 16, 1632, 1, 2},  /* 1014 VkLatencySurfaceCapabilitiesNV */
+    {16, 16, 1633, 1, 2},  /* 1015 VkPhysicalDeviceCooperativeMatrixFeaturesKHR */
+    {44, 44, 1634, 1, 2},  /* 1016 VkCooperativeMatrixPropertiesKHR */
+    {12, 12, 1635, 1, 2},  /* 1017 VkPhysicalDeviceCooperativeMatrixPropertiesKHR */
+    {32, 32, 1636, 2, 2},  /* 1018 VkDataGraphPipelineCreateInfoARM */
+    {24, 24, 1638, 1, 2},  /* 1019 VkDataGraphPipelineSessionCreateInfoARM */
+    {20, 20, 1639, 1, 2},  /* 1020 VkDataGraphPipelineResourceInfoARM */
+    {16, 16, 1640, 1, 2},  /* 1021 VkDataGraphPipelineConstantARM */
+    {24, 24, 1641, 1, 2},  /* 1022 VkDataGraphPipelineSessionMemoryRequirementsInfoARM */
+    {40, 40, 1642, 1, 2},  /* 1023 VkBindDataGraphPipelineSessionMemoryInfoARM */
+    {28, 28, 1643, 1, 2},  /* 1024 VkPhysicalDeviceDataGraphFeaturesARM */
+    {32, 32, 1644, 2, 2},  /* 1025 VkDataGraphPipelineShaderModuleCreateInfoARM */
+    {24, 24, 1646, 1, 2},  /* 1026 VkDataGraphPipelinePropertyQueryResultARM */
+    {16, 16, 1647, 1, 2},  /* 1027 VkDataGraphPipelineInfoARM */
+    {12, 12, 1648, 1, 2},  /* 1028 VkDataGraphPipelineCompilerControlCreateInfoARM */
+    {16, 16, 1649, 1, 2},  /* 1029 VkDataGraphPipelineSessionBindPointRequirementsInfoARM */
+    {20, 20, 1650, 1, 2},  /* 1030 VkDataGraphPipelineSessionBindPointRequirementARM */
+    {16, 16, 1651, 1, 2},  /* 1031 VkDataGraphPipelineIdentifierCreateInfoARM */
+    {16, 16, 1652, 1, 2},  /* 1032 VkDataGraphPipelineDispatchInfoARM */
+    {20, 20, 1653, 1, 2},  /* 1033 VkDataGraphPipelineConstantTensorSemiStructuredSparsityInfoARM */
+    {16, 16, 1654, 1, 2},  /* 1034 VkDataGraphProcessingEngineCreateInfoARM */
+    {16, 16, 1655, 1, 2},  /* 1035 VkQueueFamilyDataGraphProcessingEnginePropertiesARM */
+    {152, 152, 1656, 1, 2},  /* 1036 VkQueueFamilyDataGraphPropertiesARM */
+    {16, 16, 1657, 1, 2},  /* 1037 VkPhysicalDeviceQueueFamilyDataGraphProcessingEngineInfoARM */
+    {28, 28, 1658, 1, 2},  /* 1038 VkQueueFamilyDataGraphTOSAPropertiesARM */
+    {12, 12, 1659, 1, 2},  /* 1039 VkPhysicalDeviceMultiviewPerViewRenderAreasFeaturesQCOM */
+    {16, 16, 1660, 1, 2},  /* 1040 VkMultiviewPerViewRenderAreasRenderPassBeginInfoQCOM */
+    {12, 12, 1661, 1, 2},  /* 1041 VkPhysicalDeviceComputeShaderDerivativesPropertiesKHR */
+    {12, 12, 1662, 1, 2},  /* 1042 VkVideoDecodeAV1CapabilitiesKHR */
+    {56, 56, 1663, 1, 2},  /* 1043 VkVideoDecodeAV1PictureInfoKHR */
+    {16, 16, 1664, 1, 2},  /* 1044 VkVideoDecodeAV1ProfileInfoKHR */
+    {12, 12, 1665, 1, 2},  /* 1045 VkVideoDecodeAV1SessionParametersCreateInfoKHR */
+    {12, 12, 1666, 1, 2},  /* 1046 VkVideoDecodeAV1DpbSlotInfoKHR */
+    {120, 120, 1667, 1, 2},  /* 1047 VkVideoEncodeAV1CapabilitiesKHR */
+    {24, 24, 1668, 1, 2},  /* 1048 VkVideoEncodeAV1SessionParametersCreateInfoKHR */
+    {60, 60, 1669, 1, 2},  /* 1049 VkVideoEncodeAV1PictureInfoKHR */
+    {12, 12, 1670, 1, 2},  /* 1050 VkVideoEncodeAV1DpbSlotInfoKHR */
+    {12, 12, 1671, 1, 2},  /* 1051 VkPhysicalDeviceVideoEncodeAV1FeaturesKHR */
+    {12, 12, 1672, 1, 2},  /* 1052 VkVideoEncodeAV1ProfileInfoKHR */
+    {28, 28, 1673, 1, 2},  /* 1053 VkVideoEncodeAV1RateControlInfoKHR */
+    {56, 56, 1674, 1, 2},  /* 1054 VkVideoEncodeAV1RateControlLayerInfoKHR */
+    {76, 76, 1675, 1, 2},  /* 1055 VkVideoEncodeAV1QualityLevelPropertiesKHR */
+    {16, 16, 1676, 1, 2},  /* 1056 VkVideoEncodeAV1SessionCreateInfoKHR */
+    {24, 24, 1677, 1, 2},  /* 1057 VkVideoEncodeAV1GopRemainingFrameInfoKHR */
+    {12, 12, 1678, 1, 2},  /* 1058 VkPhysicalDeviceVideoDecodeVP9FeaturesKHR */
+    {12, 12, 1679, 1, 2},  /* 1059 VkVideoDecodeVP9CapabilitiesKHR */
+    {36, 36, 1680, 1, 2},  /* 1060 VkVideoDecodeVP9PictureInfoKHR */
+    {12, 12, 1681, 1, 2},  /* 1061 VkVideoDecodeVP9ProfileInfoKHR */
+    {12, 12, 1682, 1, 2},  /* 1062 VkPhysicalDeviceVideoMaintenance1FeaturesKHR */
+    {24, 24, 1683, 1, 2},  /* 1063 VkVideoInlineQueryInfoKHR */
+    {16, 16, 1684, 1, 2},  /* 1064 VkPhysicalDevicePerStageDescriptorSetFeaturesNV */
+    {12, 12, 1685, 1, 2},  /* 1065 VkPhysicalDeviceImageProcessing2FeaturesQCOM */
+    {16, 16, 1686, 1, 2},  /* 1066 VkPhysicalDeviceImageProcessing2PropertiesQCOM */
+    {20, 20, 1687, 1, 2},  /* 1067 VkSamplerBlockMatchWindowCreateInfoQCOM */
+    {12, 12, 1688, 1, 2},  /* 1068 VkSamplerCubicWeightsCreateInfoQCOM */
+    {12, 12, 1689, 1, 2},  /* 1069 VkPhysicalDeviceCubicWeightsFeaturesQCOM */
+    {12, 12, 1690, 1, 2},  /* 1070 VkBlitImageCubicWeightsInfoQCOM */
+    {12, 12, 1691, 1, 2},  /* 1071 VkPhysicalDeviceYcbcrDegammaFeaturesQCOM */
+    {16, 16, 1692, 1, 2},  /* 1072 VkSamplerYcbcrConversionYcbcrDegammaCreateInfoQCOM */
+    {12, 12, 1693, 1, 2},  /* 1073 VkPhysicalDeviceCubicClampFeaturesQCOM */
+    {12, 12, 1694, 1, 2},  /* 1074 VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT */
+    {16, 16, 1695, 1, 2},  /* 1075 VkPhysicalDeviceVertexAttributeDivisorProperties */
+    {16, 16, 1696, 1, 2},  /* 1076 VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR */
+    {12, 12, 1697, 1, 2},  /* 1077 VkAttachmentFeedbackLoopInfoEXT */
+    {12, 12, 1698, 1, 2},  /* 1078 VkPhysicalDeviceShaderFloatControls2Features */
+    {24, 20, 1699, 3, 3},  /* 1079 VkScreenBufferPropertiesQNX */
+    {72, 64, 1702, 4, 3},  /* 1080 VkScreenBufferFormatPropertiesQNX */
+    {12, 12, 1706, 1, 2},  /* 1081 VkImportScreenBufferInfoQNX */
+    {16, 16, 1707, 1, 2},  /* 1082 VkExternalFormatQNX */
+    {12, 12, 1708, 1, 2},  /* 1083 VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX */
+    {12, 12, 1709, 1, 2},  /* 1084 VkPhysicalDeviceLayeredDriverPropertiesMSFT */
+    {12, 12, 1710, 1, 2},  /* 1085 VkPhysicalDeviceShaderExpectAssumeFeatures */
+    {12, 12, 1711, 1, 2},  /* 1086 VkPhysicalDeviceMaintenance6Features */
+    {20, 20, 1712, 1, 2},  /* 1087 VkPhysicalDeviceMaintenance6Properties */
+    {12, 12, 1713, 1, 2},  /* 1088 VkBindMemoryStatus */
+    {48, 40, 1714, 4, 3},  /* 1089 VkBindDescriptorSetsInfo */
+    {32, 32, 1718, 1, 2},  /* 1090 VkPushConstantsInfo */
+    {40, 32, 1719, 5, 3},  /* 1091 VkPushDescriptorSetInfo */
+    {32, 32, 1724, 1, 2},  /* 1092 VkPushDescriptorSetWithTemplateInfo */
+    {40, 36, 1725, 4, 3},  /* 1093 VkSetDescriptorBufferOffsetsInfoEXT */
+    {32, 24, 1729, 4, 3},  /* 1094 VkBindDescriptorBufferEmbeddedSamplersInfoEXT */
+    {12, 12, 1733, 1, 2},  /* 1095 VkPhysicalDeviceDescriptorPoolOverallocationFeaturesNV */
+    {12, 12, 1734, 1, 2},  /* 1096 VkPhysicalDeviceTileMemoryHeapFeaturesQCOM */
+    {16, 16, 1735, 1, 2},  /* 1097 VkPhysicalDeviceTileMemoryHeapPropertiesQCOM */
+    {24, 24, 1736, 1, 2},  /* 1098 VkTileMemoryRequirementsQCOM */
+    {16, 16, 1737, 1, 2},  /* 1099 VkTileMemoryBindInfoQCOM */
+    {16, 16, 1738, 1, 2},  /* 1100 VkTileMemorySizeInfoQCOM */
+    {16, 16, 1739, 1, 2},  /* 1101 VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR */
+    {48, 44, 1740, 4, 3},  /* 1102 VkCopyMemoryIndirectInfoKHR */
+    {56, 56, 1744, 1, 2},  /* 1103 VkCopyMemoryToImageIndirectInfoKHR */
+    {24, 24, 1745, 1, 2},  /* 1104 VkDecompressMemoryInfoEXT */
+    {12, 12, 1746, 1, 2},  /* 1105 VkDisplaySurfaceStereoCreateInfoNV */
+    {12, 12, 1747, 1, 2},  /* 1106 VkDisplayModeStereoPropertiesNV */
+    {28, 28, 1748, 1, 2},  /* 1107 VkVideoEncodeIntraRefreshCapabilitiesKHR */
+    {12, 12, 1749, 1, 2},  /* 1108 VkVideoEncodeSessionIntraRefreshCreateInfoKHR */
+    {16, 16, 1750, 1, 2},  /* 1109 VkVideoEncodeIntraRefreshInfoKHR */
+    {12, 12, 1751, 1, 2},  /* 1110 VkVideoReferenceIntraRefreshInfoKHR */
+    {12, 12, 1752, 1, 2},  /* 1111 VkPhysicalDeviceVideoEncodeIntraRefreshFeaturesKHR */
+    {16, 16, 1753, 1, 2},  /* 1112 VkVideoEncodeQuantizationMapCapabilitiesKHR */
+    {16, 16, 1754, 1, 2},  /* 1113 VkVideoFormatQuantizationMapPropertiesKHR */
+    {24, 24, 1755, 1, 2},  /* 1114 VkVideoEncodeQuantizationMapInfoKHR */
+    {16, 16, 1756, 1, 2},  /* 1115 VkVideoEncodeH264QuantizationMapCapabilitiesKHR */
+    {16, 16, 1757, 1, 2},  /* 1116 VkVideoEncodeH265QuantizationMapCapabilitiesKHR */
+    {16, 16, 1758, 1, 2},  /* 1117 VkVideoEncodeQuantizationMapSessionParametersCreateInfoKHR */
+    {12, 12, 1759, 1, 2},  /* 1118 VkVideoFormatH265QuantizationMapPropertiesKHR */
+    {16, 16, 1760, 1, 2},  /* 1119 VkVideoEncodeAV1QuantizationMapCapabilitiesKHR */
+    {12, 12, 1761, 1, 2},  /* 1120 VkVideoFormatAV1QuantizationMapPropertiesKHR */
+    {12, 12, 1762, 1, 2},  /* 1121 VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR */
+    {12, 12, 1763, 1, 2},  /* 1122 VkPhysicalDeviceRawAccessChainsFeaturesNV */
+    {12, 12, 1764, 1, 2},  /* 1123 VkExternalComputeQueueDeviceCreateInfoNV */
+    {12, 12, 1765, 1, 2},  /* 1124 VkExternalComputeQueueCreateInfoNV */
+    {12, 12, 1766, 1, 2},  /* 1125 VkExternalComputeQueueDataParamsNV */
+    {16, 16, 1767, 1, 2},  /* 1126 VkPhysicalDeviceExternalComputeQueuePropertiesNV */
+    {12, 12, 1768, 1, 2},  /* 1127 VkPhysicalDeviceShaderRelaxedExtendedInstructionFeaturesKHR */
+    {12, 12, 1769, 1, 2},  /* 1128 VkPhysicalDeviceCommandBufferInheritanceFeaturesNV */
+    {12, 12, 1770, 1, 2},  /* 1129 VkPhysicalDeviceMaintenance7FeaturesKHR */
+    {40, 40, 1771, 1, 2},  /* 1130 VkPhysicalDeviceMaintenance7PropertiesKHR */
+    {16, 16, 1772, 2, 2},  /* 1131 VkPhysicalDeviceLayeredApiPropertiesListKHR */
+    {276, 276, 1774, 1, 2},  /* 1132 VkPhysicalDeviceLayeredApiPropertiesKHR */
+    {832, 816, 1775, 3, 3},  /* 1133 VkPhysicalDeviceLayeredApiVulkanPropertiesKHR */
+    {12, 12, 1778, 1, 2},  /* 1134 VkPhysicalDeviceShaderAtomicFloat16VectorFeaturesNV */
+    {12, 12, 1779, 1, 2},  /* 1135 VkPhysicalDeviceShaderReplicatedCompositesFeaturesEXT */
+    {48, 48, 1780, 1, 2},  /* 1136 VkTensorExplicitTilingFormatPropertiesARM */
+    {24, 24, 1781, 1, 2},  /* 1137 VkTensorRollingBackingCreateInfoARM */
+    {16, 16, 1782, 1, 2},  /* 1138 VkPhysicalDeviceShaderFloat8FeaturesEXT */
+    {12, 12, 1783, 1, 2},  /* 1139 VkPhysicalDeviceRayTracingValidationFeaturesNV */
+    {12, 12, 1784, 1, 2},  /* 1140 VkPhysicalDeviceClusterAccelerationStructureFeaturesNV */
+    {40, 40, 1785, 1, 2},  /* 1141 VkPhysicalDeviceClusterAccelerationStructurePropertiesNV */
+    {16, 16, 1786, 1, 2},  /* 1142 VkClusterAccelerationStructureClustersBottomLevelInputNV */
+    {40, 40, 1787, 1, 2},  /* 1143 VkClusterAccelerationStructureTriangleClusterInputNV */
+    {24, 24, 1788, 1, 2},  /* 1144 VkClusterAccelerationStructureMoveObjectsInputNV */
+    {28, 28, 1789, 0, 6},  /* 1145 VkClusterAccelerationStructureInputInfoNV */
+    {144, 136, 1789, 0, 7},  /* 1146 VkClusterAccelerationStructureCommandsInfoNV */
+    {12, 12, 1789, 1, 2},  /* 1147 VkRayTracingPipelineClusterAccelerationStructureCreateInfoNV */
+    {12, 12, 1790, 1, 2},  /* 1148 VkPhysicalDevicePartitionedAccelerationStructureFeaturesNV */
+    {12, 12, 1791, 1, 2},  /* 1149 VkPhysicalDevicePartitionedAccelerationStructurePropertiesNV */
+    {16, 16, 1792, 1, 2},  /* 1150 VkWriteDescriptorSetPartitionedAccelerationStructureNV */
+    {28, 28, 1793, 1, 2},  /* 1151 VkPartitionedAccelerationStructureInstancesInputNV */
+    {80, 76, 1794, 4, 3},  /* 1152 VkBuildPartitionedAccelerationStructureInfoNV */
+    {12, 12, 1798, 1, 2},  /* 1153 VkPartitionedAccelerationStructureFlagsNV */
+    {16, 16, 1799, 1, 2},  /* 1154 VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT */
+    {56, 56, 1800, 1, 2},  /* 1155 VkPhysicalDeviceDeviceGeneratedCommandsPropertiesEXT */
+    {32, 32, 1801, 1, 2},  /* 1156 VkGeneratedCommandsMemoryRequirementsInfoEXT */
+    {16, 16, 1802, 0, 7},  /* 1157 VkIndirectExecutionSetCreateInfoEXT */
+    {88, 76, 1802, 5, 3},  /* 1158 VkGeneratedCommandsInfoEXT */
+    {40, 36, 1807, 5, 3},  /* 1159 VkIndirectCommandsLayoutCreateInfoEXT */
+    {20, 20, 1812, 1, 2},  /* 1160 VkIndirectCommandsLayoutTokenEXT */
+    {24, 20, 1813, 4, 3},  /* 1161 VkWriteIndirectExecutionSetPipelineEXT */
+    {24, 20, 1817, 4, 3},  /* 1162 VkWriteIndirectExecutionSetShaderEXT */
+    {24, 20, 1821, 3, 3},  /* 1163 VkIndirectExecutionSetPipelineInfoEXT */
+    {32, 32, 1824, 2, 2},  /* 1164 VkIndirectExecutionSetShaderInfoEXT */
+    {16, 16, 1826, 1, 2},  /* 1165 VkIndirectExecutionSetShaderLayoutInfoEXT */
+    {16, 16, 1827, 1, 2},  /* 1166 VkGeneratedCommandsPipelineInfoEXT */
+    {16, 16, 1828, 1, 2},  /* 1167 VkGeneratedCommandsShaderInfoEXT */
+    {24, 24, 1829, 1, 2},  /* 1168 VkPhysicalDeviceFaultFeaturesKHR */
+    {12, 12, 1830, 1, 2},  /* 1169 VkPhysicalDeviceFaultPropertiesKHR */
+    {600, 588, 1831, 7, 3},  /* 1170 VkDeviceFaultInfoKHR */
+    {16, 16, 1838, 1, 2},  /* 1171 VkDeviceFaultDebugInfoKHR */
+    {12, 12, 1839, 1, 2},  /* 1172 VkPhysicalDeviceMaintenance8FeaturesKHR */
+    {24, 24, 1840, 1, 2},  /* 1173 VkMemoryBarrierAccessFlags3KHR */
+    {12, 12, 1841, 1, 2},  /* 1174 VkPhysicalDeviceImageAlignmentControlFeaturesMESA */
+    {12, 12, 1842, 1, 2},  /* 1175 VkPhysicalDeviceImageAlignmentControlPropertiesMESA */
+    {12, 12, 1843, 1, 2},  /* 1176 VkImageAlignmentControlCreateInfoMESA */
+    {20, 20, 1844, 1, 2},  /* 1177 VkPhysicalDeviceShaderFmaFeaturesKHR */
+    {12, 12, 1845, 1, 2},  /* 1178 VkPushConstantBankInfoNV */
+    {12, 12, 1846, 1, 2},  /* 1179 VkPhysicalDevicePushConstantBankFeaturesNV */
+    {24, 24, 1847, 1, 2},  /* 1180 VkPhysicalDevicePushConstantBankPropertiesNV */
+    {12, 12, 1848, 1, 2},  /* 1181 VkPhysicalDeviceRayTracingInvocationReorderFeaturesEXT */
+    {16, 16, 1849, 1, 2},  /* 1182 VkPhysicalDeviceRayTracingInvocationReorderPropertiesEXT */
+    {12, 12, 1850, 1, 2},  /* 1183 VkPhysicalDeviceDepthClampControlFeaturesEXT */
+    {16, 16, 1851, 1, 2},  /* 1184 VkPipelineViewportDepthClampControlCreateInfoEXT */
+    {12, 12, 1852, 1, 2},  /* 1185 VkPhysicalDeviceMaintenance9FeaturesKHR */
+    {16, 16, 1853, 1, 2},  /* 1186 VkPhysicalDeviceMaintenance9PropertiesKHR */
+    {12, 12, 1854, 1, 2},  /* 1187 VkQueueFamilyOwnershipTransferPropertiesKHR */
+    {12, 12, 1855, 1, 2},  /* 1188 VkPhysicalDeviceVideoMaintenance2FeaturesKHR */
+    {16, 16, 1856, 1, 2},  /* 1189 VkVideoDecodeH264InlineSessionParametersInfoKHR */
+    {20, 20, 1857, 1, 2},  /* 1190 VkVideoDecodeH265InlineSessionParametersInfoKHR */
+    {12, 12, 1858, 1, 2},  /* 1191 VkVideoDecodeAV1InlineSessionParametersInfoKHR */
+    {12, 12, 1859, 1, 2},  /* 1192 VkPhysicalDeviceHdrVividFeaturesHUAWEI */
+    {16, 16, 1860, 1, 2},  /* 1193 VkHdrVividDynamicMetadataHUAWEI */
+    {36, 36, 1861, 1, 2},  /* 1194 VkPhysicalDeviceCooperativeMatrix2FeaturesNV */
+    {48, 48, 1862, 1, 2},  /* 1195 VkCooperativeMatrixFlexibleDimensionsPropertiesNV */
+    {20, 20, 1863, 1, 2},  /* 1196 VkPhysicalDeviceCooperativeMatrix2PropertiesNV */
+    {12, 12, 1864, 1, 2},  /* 1197 VkPhysicalDevicePipelineOpacityMicromapFeaturesARM */
+    {12, 12, 1865, 1, 2},  /* 1198 VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR */
+    {16, 16, 1866, 1, 2},  /* 1199 VkVideoEncodeFeedback2CapabilitiesKHR */
+    {16, 16, 1867, 1, 2},  /* 1200 VkQueryPoolVideoEncodePerPartitionFeedbackCreateInfoKHR */
+    {16, 16, 1868, 1, 2},  /* 1201 VkImportMemoryMetalHandleInfoEXT */
+    {12, 12, 1869, 1, 2},  /* 1202 VkMemoryMetalHandlePropertiesEXT */
+    {24, 20, 1870, 3, 3},  /* 1203 VkMemoryGetMetalHandleInfoEXT */
+    {12, 12, 1873, 1, 2},  /* 1204 VkPhysicalDevicePerformanceCountersByRegionFeaturesARM */
+    {32, 32, 1874, 1, 2},  /* 1205 VkPhysicalDevicePerformanceCountersByRegionPropertiesARM */
+    {12, 12, 1875, 1, 2},  /* 1206 VkPerformanceCounterARM */
+    {268, 268, 1876, 1, 2},  /* 1207 VkPerformanceCounterDescriptionARM */
+    {28, 28, 1877, 1, 2},  /* 1208 VkRenderPassPerformanceCountersByRegionBeginInfoARM */
+    {12, 12, 1878, 1, 2},  /* 1209 VkPhysicalDeviceShaderInstrumentationFeaturesARM */
+    {16, 16, 1879, 1, 2},  /* 1210 VkPhysicalDeviceShaderInstrumentationPropertiesARM */
+    {8, 8, 1880, 1, 2},  /* 1211 VkShaderInstrumentationCreateInfoARM */
+    {520, 520, 1881, 1, 2},  /* 1212 VkShaderInstrumentationMetricDescriptionARM */
+    {12, 12, 1882, 1, 2},  /* 1213 VkPhysicalDeviceVertexAttributeRobustnessFeaturesEXT */
+    {12, 12, 1883, 1, 2},  /* 1214 VkPhysicalDeviceFormatPackFeaturesARM */
+    {12, 12, 1884, 1, 2},  /* 1215 VkPhysicalDeviceFragmentDensityMapLayeredFeaturesVALVE */
+    {12, 12, 1885, 1, 2},  /* 1216 VkPhysicalDeviceFragmentDensityMapLayeredPropertiesVALVE */
+    {12, 12, 1886, 1, 2},  /* 1217 VkPipelineFragmentDensityMapLayeredCreateInfoVALVE */
+    {16, 16, 1887, 1, 2},  /* 1218 VkSetPresentConfigNV */
+    {12, 12, 1888, 1, 2},  /* 1219 VkPhysicalDevicePresentMeteringFeaturesNV */
+    {12, 12, 1889, 1, 2},  /* 1220 VkPhysicalDeviceMultisampledRenderToSwapchainFeaturesEXT */
+    {12, 12, 1890, 1, 2},  /* 1221 VkSwapchainFlagsSurfaceCapabilitiesEXT */
+    {8, 8, 1891, 1, 2},  /* 1222 VkRenderingEndInfoKHR */
+    {12, 12, 1892, 1, 2},  /* 1223 VkPhysicalDeviceZeroInitializeDeviceMemoryFeaturesEXT */
+    {12, 12, 1893, 1, 2},  /* 1224 VkPhysicalDeviceOpacityMicromapFeaturesKHR */
+    {32, 28, 1894, 4, 3},  /* 1225 VkPhysicalDeviceOpacityMicromapPropertiesKHR */
+    {48, 44, 1898, 4, 3},  /* 1226 VkAccelerationStructureGeometryMicromapDataKHR */
+    {48, 40, 1902, 5, 3},  /* 1227 VkAccelerationStructureTrianglesOpacityMicromapKHR */
+    {12, 12, 1907, 1, 2},  /* 1228 VkPhysicalDeviceShader64BitIndexingFeaturesEXT */
+    {12, 12, 1908, 1, 2},  /* 1229 VkPhysicalDeviceCustomResolveFeaturesEXT */
+    {8, 8, 1909, 1, 2},  /* 1230 VkBeginCustomResolveInfoEXT */
+    {28, 28, 1910, 1, 2},  /* 1231 VkCustomResolveCreateInfoEXT */
+    {12, 12, 1911, 1, 2},  /* 1232 VkPhysicalDeviceDataGraphModelFeaturesQCOM */
+    {12, 12, 1912, 1, 2},  /* 1233 VkDataGraphPipelineBuiltinModelCreateInfoQCOM */
+    {12, 12, 1913, 1, 2},  /* 1234 VkPhysicalDeviceMaintenance10FeaturesKHR */
+    {20, 20, 1914, 1, 2},  /* 1235 VkPhysicalDeviceMaintenance10PropertiesKHR */
+    {12, 12, 1915, 1, 2},  /* 1236 VkRenderingAttachmentFlagsInfoKHR */
+    {20, 20, 1916, 1, 2},  /* 1237 VkResolveImageModeInfoKHR */
+    {12, 12, 1917, 1, 2},  /* 1238 VkPhysicalDeviceDataGraphOpticalFlowFeaturesARM */
+    {40, 40, 1918, 1, 2},  /* 1239 VkQueueFamilyDataGraphOpticalFlowPropertiesARM */
+    {44, 44, 1919, 1, 2},  /* 1240 VkDataGraphPipelineOpticalFlowCreateInfoARM */
+    {12, 12, 1920, 1, 2},  /* 1241 VkDataGraphOpticalFlowImageFormatInfoARM */
+    {12, 12, 1921, 1, 2},  /* 1242 VkDataGraphOpticalFlowImageFormatPropertiesARM */
+    {16, 16, 1922, 1, 2},  /* 1243 VkDataGraphPipelineOpticalFlowDispatchInfoARM */
+    {12, 12, 1923, 1, 2},  /* 1244 VkDataGraphPipelineResourceInfoImageLayoutARM */
+    {20, 20, 1924, 2, 2},  /* 1245 VkDataGraphPipelineSingleNodeCreateInfoARM */
+    {20, 20, 1926, 1, 2},  /* 1246 VkDataGraphPipelineSingleNodeConnectionARM */
+    {12, 12, 1927, 1, 2},  /* 1247 VkPhysicalDeviceShaderLongVectorFeaturesEXT */
+    {12, 12, 1928, 1, 2},  /* 1248 VkPhysicalDeviceShaderLongVectorPropertiesEXT */
+    {12, 12, 1929, 1, 2},  /* 1249 VkPhysicalDevicePipelineCacheIncrementalModeFeaturesSEC */
+    {12, 12, 1930, 1, 2},  /* 1250 VkPhysicalDeviceShaderUniformBufferUnsizedArrayFeaturesEXT */
+    {16, 16, 1931, 1, 2},  /* 1251 VkComputeOccupancyPriorityParametersNV */
+    {12, 12, 1932, 1, 2},  /* 1252 VkPhysicalDeviceComputeOccupancyPriorityFeaturesNV */
+    {12, 12, 1933, 1, 2},  /* 1253 VkPhysicalDeviceMaintenance11FeaturesKHR */
+    {20, 20, 1934, 1, 2},  /* 1254 VkQueueFamilyOptimalImageTransferGranularityPropertiesKHR */
+    {28, 28, 1935, 1, 2},  /* 1255 VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT */
+    {24, 24, 1936, 1, 2},  /* 1256 VkPhysicalDeviceCooperativeMatrixInfo2EXT */
+    {36, 36, 1937, 1, 2},  /* 1257 VkCooperativeMatrixProperties2EXT */
+    {12, 12, 1938, 1, 2},  /* 1258 VkPhysicalDeviceShaderSubgroupPartitionedFeaturesEXT */
+    {20, 20, 1939, 1, 2},  /* 1259 VkUbmSurfaceCreateInfoSEC */
+    {32, 32, 1940, 1, 2},  /* 1260 VkFormatProperties4KHR */
+    {16, 16, 1941, 1, 2},  /* 1261 VkImageCreateFlags2CreateInfoKHR */
+    {16, 16, 1942, 1, 2},  /* 1262 VkImageUsageFlags2CreateInfoKHR */
+    {16, 16, 1943, 1, 2},  /* 1263 VkImageViewUsage2CreateInfoKHR */
+    {12, 12, 1944, 1, 2},  /* 1264 VkPhysicalDeviceExtendedFlagsFeaturesKHR */
+    {16, 16, 1945, 1, 2},  /* 1265 VkImageStencilUsage2CreateInfoKHR */
+    {16, 16, 1946, 1, 2},  /* 1266 VkSharedPresentSurfaceCapabilities2KHR */
+    {24, 24, 1947, 1, 2},  /* 1267 VkPhysicalDeviceShaderOCPMicroscalingTypesFeaturesEXT */
+    {24, 24, 1948, 1, 2},  /* 1268 VkPhysicalDeviceShaderMixedFloatDotProductFeaturesVALVE */
+    {12, 12, 1949, 1, 2},  /* 1269 VkPhysicalDeviceThrottleHintFeaturesSEC */
+    {12, 12, 1950, 1, 2},  /* 1270 VkThrottleHintSubmitInfoSEC */
+    {12, 12, 1951, 1, 2},  /* 1271 VkDataGraphPipelineNeuralStatisticsCreateInfoARM */
+    {12, 12, 1952, 1, 2},  /* 1272 VkDataGraphPipelineSessionNeuralStatisticsCreateInfoARM */
+    {12, 12, 1953, 1, 2},  /* 1273 VkPhysicalDeviceDataGraphNeuralAcceleratorStatisticsFeaturesARM */
+    {12, 12, 1954, 1, 2},  /* 1274 VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT */
+    {16, 16, 1955, 1, 2},  /* 1275 VkSurfaceCreateInfoOHOS */
+    {12, 12, 1956, 1, 2},  /* 1276 VkPhysicalDeviceImageTilingControlFeaturesEXT */
+    {12, 12, 1957, 1, 2},  /* 1277 VkImageTilingControlCreateInfoEXT */
+    {12, 12, 1958, 1, 2},  /* 1278 VkPhysicalDeviceCooperativeMatrixDecodeVectorFeaturesNV */
+    {12, 12, 1959, 1, 2},  /* 1279 VkPhysicalDevicePrivateDataBaseHandleFeaturesNV */
+    {20, 20, 1960, 1, 2},  /* 1280 VkPhysicalDeviceInfoPropertiesINTEL */
+    {12, 12, 1961, 1, 2},  /* 1281 VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentFeaturesVALVE */
+    {12, 12, 1962, 1, 2},  /* 1282 VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentPropertiesVALVE */
+    {12, 12, 1963, 1, 2},  /* 1283 VkBufferDeviceAddressAlignmentAllocateInfoVALVE */
+    {56, 52, 1964, 0, 7},  /* 1284 VkAccelerationStructureGeometryDataKHR */
+    {32, 32, 1964, 1, 2},  /* 1285 VkAttachmentSampleLocationsEXT */
+    {8, 8, 1965, 1, 2},  /* 1286 VkBaseInStructure */
+    {8, 8, 1966, 1, 2},  /* 1287 VkBaseOutStructure */
+    {4, 4, 1967, 0, 6},  /* 1288 VkClusterAccelerationStructureOpInputNV */
+    {32, 32, 1967, 1, 2},  /* 1289 VkCommandPoolMemoryConsumption */
+    {24, 20, 1968, 3, 3},  /* 1290 VkCommandPoolMemoryReservationCreateInfo */
+    {8, 8, 1971, 0, 7},  /* 1291 VkDescriptorDataEXT */
+    {24, 20, 1971, 1, 3},  /* 1292 VkDescriptorImageInfo */
+    {20, 20, 1972, 1, 2},  /* 1293 VkDescriptorMappingSourceConstantOffsetEXT */
+    {48, 48, 1973, 0, 6},  /* 1294 VkDescriptorMappingSourceDataEXT */
+    {40, 40, 1973, 1, 2},  /* 1295 VkDescriptorMappingSourceIndirectIndexArrayEXT */
+    {48, 48, 1974, 1, 2},  /* 1296 VkDescriptorMappingSourceIndirectIndexEXT */
+    {40, 40, 1975, 1, 2},  /* 1297 VkDescriptorMappingSourcePushIndexEXT */
+    {40, 40, 1976, 1, 2},  /* 1298 VkDescriptorMappingSourceShaderRecordIndexEXT */
+    {24, 20, 1977, 2, 3},  /* 1299 VkDeviceFaultAddressInfoKHR */
+    {172, 172, 1979, 7, 3},  /* 1300 VkDeviceObjectReservationCreateInfo */
+    {24, 20, 1986, 2, 3},  /* 1301 VkDispatchGraphCountInfoAMDX */
+    {24, 20, 1988, 1, 3},  /* 1302 VkDisplayModePropertiesKHR */
+    {16, 12, 1989, 1, 3},  /* 1303 VkDisplayPlanePropertiesKHR */
+    {24, 20, 1990, 2, 3},  /* 1304 VkDrmFormatModifierProperties2EXT */
+    {48, 44, 1992, 1, 3},  /* 1305 VkExternalImageFormatPropertiesNV */
+    {20, 20, 1993, 0, 7},  /* 1306 VkFaultCallbackInfo */
+    {16, 16, 1993, 1, 2},  /* 1307 VkFaultData */
+    {120, 112, 1994, 2, 3},  /* 1308 VkGeometryDataNV */
+    {4, 4, 1996, 0, 7},  /* 1309 VkIndirectExecutionSetInfoEXT */
+    {16, 12, 1996, 1, 3},  /* 1310 VkMemoryHeap */
+    {24, 20, 1997, 1, 3},  /* 1311 VkMemoryRequirements */
+    {40, 36, 1998, 2, 3},  /* 1312 VkPastPresentationTimingGOOGLE */
+    {16, 12, 2000, 2, 3},  /* 1313 VkPerformanceValueINTEL */
+    {496, 488, 2002, 3, 3},  /* 1314 VkPhysicalDeviceLimits */
+    {520, 456, 2005, 2, 3},  /* 1315 VkPhysicalDeviceMemoryProperties */
+    {816, 800, 2007, 3, 3},  /* 1316 VkPhysicalDeviceProperties */
+    {12, 12, 2010, 1, 2},  /* 1317 VkPhysicalDeviceVulkanSC10Features */
+    {88, 84, 2011, 4, 3},  /* 1318 VkPhysicalDeviceVulkanSC10Properties */
+    {12, 12, 2015, 1, 2},  /* 1319 VkPipelineBinaryKeysAndDataKHR */
+    {16, 12, 2016, 2, 3},  /* 1320 VkPipelineCreationFeedback */
+    {40, 36, 2018, 4, 3},  /* 1321 VkPipelineOfflineCreateInfo */
+    {24, 20, 2022, 3, 3},  /* 1322 VkPipelinePoolSize */
+    {16, 12, 2025, 2, 3},  /* 1323 VkPresentStageTimeEXT */
+    {16, 12, 2027, 2, 3},  /* 1324 VkPresentTimeGOOGLE */
+    {24, 16, 2029, 2, 3},  /* 1325 VkRefreshObjectKHR */
+    {4, 4, 2031, 0, 7},  /* 1326 VkResourceDescriptorDataEXT */
+    {16, 16, 2031, 2, 3},  /* 1327 VkSparseBufferMemoryBindInfo */
+    {64, 56, 2033, 2, 3},  /* 1328 VkSparseImageMemoryBind */
+    {16, 16, 2035, 2, 3},  /* 1329 VkSparseImageMemoryBindInfo */
+    {16, 16, 2037, 2, 3},  /* 1330 VkSparseImageOpaqueMemoryBindInfo */
+    {40, 36, 2039, 1, 3},  /* 1331 VkSparseMemoryBind */
+    {32, 32, 2040, 1, 2},  /* 1332 VkSubpassSampleLocationsEXT */
+    {104, 100, 2041, 1, 3},  /* 1333 VkTraceRaysIndirectCommand2KHR */
+};
+const struct vkc_field vkc_fields[2042] = {
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 0, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 2, 0, 12, 12, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {20, 20, 1327, 0, 16, 16, 2, 1, 0, 0},
+    {24, 24, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {28, 28, 1330, 0, 24, 24, 2, 1, 0, 0},
+    {32, 32, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {36, 36, 1329, 0, 32, 32, 2, 1, 0, 0},
+    {40, 40, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {32, 24, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 18, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 19, 0, 65535, 65535, 2, 1, 0, 0},
+    {24, 24, 20, 0, 65535, 65535, 2, 1, 0, 0},
+    {28, 28, 21, 0, 65535, 65535, 2, 1, 0, 0},
+    {32, 32, 22, 0, 65535, 65535, 2, 1, 0, 0},
+    {36, 36, 23, 0, 65535, 65535, 2, 1, 0, 0},
+    {40, 40, 24, 0, 65535, 65535, 2, 1, 0, 0},
+    {44, 44, 25, 0, 65535, 65535, 2, 1, 0, 0},
+    {48, 48, 26, 0, 65535, 65535, 2, 1, 0, 0},
+    {52, 52, 27, 0, 65535, 65535, 2, 1, 0, 0},
+    {56, 56, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {80, 76, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 18, 1, 65535, 65535, 1, 0, 0, 0},
+    {48, 44, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {32, 32, 1292, 0, 24, 24, 2, 1, 1, 0},
+    {36, 36, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 41, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 84, 65535, 65535, 0, 0, 0, 0},
+    {96, 92, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 716, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 172, 65535, 65535, 0, 0, 0, 0},
+    {184, 180, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {200, 192, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 72, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 308, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 1311, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 73, 0, 65535, 65535, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {36, 32, 84, 0, 32, 28, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 75, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 73, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 75, 1, 65535, 65535, 1, 0, 0, 0},
+    {80, 72, 84, 0, 65535, 65535, 2, 1, 0, 0},
+    {84, 76, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {88, 80, 84, 0, 84, 76, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 107, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 110, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {20, 20, 121, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 124, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 137, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 32, 65535, 65535, 0, 0, 0, 0},
+    {40, 40, 141, 0, 36, 36, 2, 1, 0, 0},
+    {44, 44, 141, 0, 65535, 65535, 2, 1, 0, 0},
+    {48, 48, 141, 0, 65535, 65535, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1316, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1315, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1324, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 244, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {24, 24, 247, 0, 20, 20, 2, 1, 0, 0},
+    {32, 32, 247, 0, 28, 28, 2, 1, 0, 0},
+    {36, 36, 247, 0, 28, 28, 2, 1, 0, 0},
+    {40, 40, 247, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 246, 0, 12, 12, 2, 1, 0, 0},
+    {24, 24, 248, 0, 20, 20, 2, 1, 0, 0},
+    {32, 32, 249, 0, 28, 28, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1303, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1302, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {28, 28, 290, 0, 24, 24, 2, 1, 0, 0},
+    {32, 32, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {36, 36, 290, 0, 32, 32, 2, 1, 0, 0},
+    {40, 40, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {44, 44, 288, 0, 40, 40, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 48, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 18, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 611, 0, 65535, 65535, 2, 1, 0, 0},
+    {24, 24, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 15, 0, 65535, 65535, 2, 1, 0, 0},
+    {12, 12, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 132, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 317, 0, 65535, 65535, 2, 1, 0, 0},
+    {12, 12, 317, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 1285, 0, 8, 8, 2, 1, 0, 0},
+    {20, 20, 1332, 0, 16, 16, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 334, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1311, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 18, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {24, 24, 367, 0, 20, 20, 2, 1, 0, 0},
+    {28, 28, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {32, 32, 611, 0, 65535, 65535, 2, 1, 0, 0},
+    {36, 36, 369, 0, 65535, 65535, 2, 1, 0, 0},
+    {40, 40, 27, 0, 65535, 65535, 2, 1, 0, 0},
+    {48, 44, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1304, 0, 8, 8, 2, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 18, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {24, 24, 410, 0, 20, 20, 2, 1, 0, 0},
+    {28, 28, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 411, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 1308, 1, 65535, 65535, 1, 0, 0, 0},
+    {136, 124, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {24, 24, 403, 0, 20, 20, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {20, 20, 433, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1320, 0, 65535, 65535, 2, 0, 0, 0},
+    {12, 12, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 1320, 0, 12, 12, 2, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 247, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 466, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {28, 28, 469, 0, 24, 24, 2, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {28, 28, 1323, 0, 24, 24, 2, 0, 0, 0},
+    {32, 32, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 247, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 516, 65535, 65535, 0, 0, 0, 0},
+    {528, 524, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 560, 0, 28, 24, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 559, 0, 28, 24, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {32, 24, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 734, 0, 44, 36, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 18, 0, 8, 8, 2, 1, 0, 0},
+    {16, 16, 19, 0, 65535, 65535, 2, 1, 0, 0},
+    {20, 20, 21, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 584, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {20, 20, 586, 0, 16, 16, 2, 1, 0, 0},
+    {24, 24, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 0, 56, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 75, 1, 65535, 65535, 1, 0, 0, 0},
+    {80, 72, 84, 0, 65535, 65535, 2, 1, 0, 0},
+    {84, 76, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {88, 80, 84, 0, 84, 76, 2, 1, 0, 0},
+    {92, 84, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {20, 20, 623, 0, 16, 16, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 73, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1325, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 76, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 667, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {24, 24, 668, 0, 20, 20, 2, 1, 0, 0},
+    {28, 28, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {32, 32, 669, 0, 28, 28, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 672, 0, 12, 12, 2, 1, 0, 0},
+    {20, 20, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {24, 24, 673, 0, 20, 20, 2, 1, 0, 0},
+    {28, 28, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {32, 32, 672, 0, 28, 28, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 144, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 690, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {20, 20, 692, 0, 16, 16, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 695, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 60, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {28, 28, 733, 0, 24, 24, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 734, 0, 36, 32, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {32, 32, 736, 0, 28, 28, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {36, 32, 736, 0, 32, 28, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 735, 0, 36, 32, 2, 1, 0, 0},
+    {44, 40, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 737, 0, 36, 32, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 256, 65535, 65535, 0, 0, 0, 0},
+    {264, 264, 1299, 0, 65535, 65535, 2, 0, 0, 0},
+    {268, 268, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {36, 32, 780, 1, 65535, 65535, 1, 0, 0, 0},
+    {48, 44, 0, 32, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 12, 1, 65535, 65535, 1, 0, 0, 0},
+    {48, 44, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {52, 48, 781, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 779, 0, 8, 8, 2, 1, 0, 0},
+    {16, 16, 781, 1, 65535, 65535, 1, 0, 0, 0},
+    {44, 44, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 14, 1, 65535, 65535, 1, 0, 0, 0},
+    {76, 76, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {88, 84, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {100, 96, 780, 0, 96, 92, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 0, 32, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {48, 40, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 60, 65535, 65535, 0, 0, 0, 0},
+    {72, 68, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 12, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 14, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 868, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 672, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {40, 32, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {64, 52, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {40, 32, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {64, 52, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 916, 0, 65535, 65535, 2, 1, 0, 0},
+    {20, 20, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 64, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 910, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {28, 28, 922, 0, 24, 24, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 918, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 916, 0, 65535, 65535, 2, 1, 0, 0},
+    {20, 20, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 14, 0, 65535, 65535, 2, 1, 0, 0},
+    {12, 12, 741, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {16, 16, 958, 0, 65535, 65535, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1319, 0, 65535, 65535, 2, 1, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 978, 0, 65535, 65535, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {32, 24, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 1010, 0, 8, 8, 2, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {28, 28, 1020, 0, 24, 24, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {28, 28, 1021, 0, 24, 24, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 28, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 35, 0, 28, 24, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {12, 12, 1132, 0, 8, 8, 2, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 160, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 1151, 1, 65535, 65535, 1, 0, 0, 0},
+    {40, 36, 0, 40, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 52, 65535, 65535, 0, 0, 0, 0},
+    {72, 64, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {36, 32, 1160, 0, 32, 28, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 1165, 0, 8, 8, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 264, 65535, 65535, 0, 0, 0, 0},
+    {280, 276, 1299, 1, 65535, 65535, 1, 0, 0, 0},
+    {304, 296, 1299, 1, 65535, 65535, 1, 0, 0, 0},
+    {328, 316, 0, 272, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {24, 20, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {40, 32, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {16, 16, 1246, 0, 12, 12, 2, 1, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 334, 1, 65535, 65535, 1, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {8, 8, 31, 0, 65535, 65535, 2, 1, 0, 0},
+    {16, 16, 31, 0, 65535, 65535, 2, 1, 0, 0},
+    {20, 20, 31, 0, 65535, 65535, 2, 1, 0, 0},
+    {16, 16, 31, 0, 65535, 65535, 2, 1, 0, 0},
+    {16, 16, 31, 0, 65535, 65535, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 17, 0, 8, 8, 2, 1, 0, 0},
+    {16, 16, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {20, 20, 1322, 0, 16, 16, 2, 1, 0, 0},
+    {24, 24, 0, 148, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 16, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {16, 12, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 404, 1, 65535, 65535, 1, 0, 0, 0},
+    {88, 80, 405, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 32, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 44, 65535, 65535, 0, 0, 0, 0},
+    {48, 44, 0, 420, 65535, 65535, 0, 0, 0, 0},
+    {472, 464, 0, 24, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 264, 65535, 65535, 0, 0, 0, 0},
+    {264, 264, 1310, 16, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 292, 65535, 65535, 0, 0, 0, 0},
+    {296, 292, 1314, 1, 65535, 65535, 1, 0, 0, 0},
+    {792, 780, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 68, 65535, 65535, 0, 0, 0, 0},
+    {80, 76, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 974, 0, 0, 0, 2, 1, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {32, 28, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 0, 0, 65535, 65535, 3, 0, 0, 0},
+    {8, 8, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 8, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 4, 65535, 65535, 0, 0, 0, 0},
+    {8, 4, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1331, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {40, 36, 0, 20, 65535, 65535, 0, 0, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1328, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 12, 65535, 65535, 0, 0, 0, 0},
+    {12, 12, 1331, 0, 8, 8, 2, 1, 0, 0},
+    {0, 0, 0, 36, 65535, 65535, 0, 0, 0, 0},
+    {4, 4, 334, 1, 65535, 65535, 1, 0, 0, 0},
+    {0, 0, 0, 100, 65535, 65535, 0, 0, 0, 0},
+};
+const struct vkc_cond vkc_conds[1] = {
+    {28, 28, 7, {0, 1, 2, 3, 10, 1000440000, 1000440001}},
+};
+
+extern char __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate[];
+extern char __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate2[];
+extern char __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate2KHR[];
+extern char __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplateKHR[];
+extern char __aw_vulkan_1_vkCreateDebugReportCallbackEXT[];
+extern char __aw_vulkan_1_vkCreateDebugUtilsMessengerEXT[];
+extern char __aw_vulkan_1_vkCreateDescriptorUpdateTemplate[];
+extern char __aw_vulkan_1_vkCreateDescriptorUpdateTemplateKHR[];
+extern char __aw_vulkan_1_vkCreateInstance[];
+extern char __aw_vulkan_1_vkCreateWin32SurfaceKHR[];
+extern char __aw_vulkan_1_vkDestroyDebugReportCallbackEXT[];
+extern char __aw_vulkan_1_vkDestroyDebugUtilsMessengerEXT[];
+extern char __aw_vulkan_1_vkDestroyDescriptorUpdateTemplate[];
+extern char __aw_vulkan_1_vkDestroyDescriptorUpdateTemplateKHR[];
+extern char __aw_vulkan_1_vkDestroySurfaceKHR[];
+extern char __aw_vulkan_1_vkEnumerateDeviceExtensionProperties[];
+extern char __aw_vulkan_1_vkEnumerateInstanceExtensionProperties[];
+extern char __aw_vulkan_1_vkEnumerateInstanceLayerProperties[];
+extern char __aw_vulkan_1_vkEnumerateInstanceVersion[];
+extern char __aw_vulkan_1_vkGetDeviceProcAddr[];
+extern char __aw_vulkan_1_vkGetInstanceProcAddr[];
+extern char __aw_vulkan_1_vkGetPhysicalDeviceWin32PresentationSupportKHR[];
+extern char __aw_vulkan_1_vkUpdateDescriptorSetWithTemplate[];
+extern char __aw_vulkan_1_vkUpdateDescriptorSetWithTemplateKHR[];
+
+static VKA uint32_t WINAPI vk_c_vkAcquireNextImage2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 176, a1, 1);  /* VkAcquireNextImageInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[4])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkAcquirePerformanceConfigurationINTEL(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 478, a1, 1);  /* VkPerformanceConfigurationAcquireInfoINTEL */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[6])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkAcquireProfilingLockKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 267, a1, 1);  /* VkAcquireProfilingLockInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[7])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkAllocateCommandBuffers(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 40, a1, 1);  /* VkCommandBufferAllocateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[10])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkAllocateDescriptorSets(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 34, a1, 1);  /* VkDescriptorSetAllocateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[11])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkAllocateMemory(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 5, a1, 1);  /* VkMemoryAllocateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[12])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkAntiLagUpdateAMD(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 957, a1, 1);  /* VkAntiLagDataAMD */
+    ((void(*)(uint32_t, const void *))vk_slot[13])(a0, h1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkBeginCommandBuffer(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 42, a1, 1);  /* VkCommandBufferBeginInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[14])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindAccelerationStructureMemoryNV(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 406, a2, a1);  /* VkBindAccelerationStructureMemoryInfoNV */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[15])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindBufferMemory2(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 380, a2, a1);  /* VkBindBufferMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[17])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindBufferMemory2KHR(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 380, a2, a1);  /* VkBindBufferMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[18])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindDataGraphPipelineSessionMemoryARM(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1023, a2, a1);  /* VkBindDataGraphPipelineSessionMemoryInfoARM */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[19])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindImageMemory2(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 381, a2, a1);  /* VkBindImageMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[21])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindImageMemory2KHR(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 381, a2, a1);  /* VkBindImageMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[22])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindTensorMemoryARM(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 912, a2, a1);  /* VkBindTensorMemoryInfoARM */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[24])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBindVideoSessionMemoryKHR(uint32_t a0, uint64_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 77, a3, a2);  /* VkBindVideoSessionMemoryInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *))vk_slot[25])(a0, a1, a2, h3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkBuildMicromapsEXT(uint32_t a0, uint64_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 828, a3, a2);  /* VkMicromapBuildInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *))vk_slot[27])(a0, a1, a2, h3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkCmdBeginConditionalRendering2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 702, a1, 1);  /* VkConditionalRenderingBeginInfo2EXT */
+    ((void(*)(uint32_t, const void *))vk_slot[29])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginConditionalRenderingEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 220, a1, 1);  /* VkConditionalRenderingBeginInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[30])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginCustomResolveEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1230, a1, 1);  /* VkBeginCustomResolveInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[31])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginDebugUtilsLabelEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 290, a1, 1);  /* VkDebugUtilsLabelEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[32])(a0, h1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkCmdBeginGpaSampleAMD(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 304, a2, 1);  /* VkGpaSampleBeginInfoAMD */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, void *))vk_slot[33])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkCmdBeginPerTileExecutionQCOM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 651, a1, 1);  /* VkPerTileBeginInfoQCOM */
+    ((void(*)(uint32_t, const void *))vk_slot[35])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginRenderPass(uint32_t a0, void * a1, uint32_t a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 43, a1, 1);  /* VkRenderPassBeginInfo */
+    ((void(*)(uint32_t, const void *, uint32_t))vk_slot[38])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginRenderPass2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 43, a1, 1);  /* VkRenderPassBeginInfo */
+    const void *h2 = vkc_in(&A, 251, a2, 1);  /* VkSubpassBeginInfo */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[39])(a0, h1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginRenderPass2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 43, a1, 1);  /* VkRenderPassBeginInfo */
+    const void *h2 = vkc_in(&A, 251, a2, 1);  /* VkSubpassBeginInfo */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[40])(a0, h1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginRendering(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 140, a1, 1);  /* VkRenderingInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[41])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginRenderingKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 140, a1, 1);  /* VkRenderingInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[42])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginTransformFeedback2EXT(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 703, a3, a2);  /* VkBindTransformFeedbackBuffer2InfoEXT */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[44])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBeginVideoCodingKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 81, a1, 1);  /* VkVideoBeginCodingInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[46])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1094, a1, 1);  /* VkBindDescriptorBufferEmbeddedSamplersInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[47])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindDescriptorBuffersEXT(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 688, a2, a1);  /* VkDescriptorBufferBindingInfoEXT */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[49])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindDescriptorSets2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1089, a1, 1);  /* VkBindDescriptorSetsInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[51])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindDescriptorSets2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1089, a1, 1);  /* VkBindDescriptorSetsInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[52])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindIndexBuffer3KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 697, a1, 1);  /* VkBindIndexBuffer3InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[56])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindResourceHeapEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 317, a1, 1);  /* VkBindHeapInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[60])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindSamplerHeapEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 317, a1, 1);  /* VkBindHeapInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[61])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindTileMemoryQCOM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1099, a1, 1);  /* VkTileMemoryBindInfoQCOM */
+    ((void(*)(uint32_t, const void *))vk_slot[64])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindTransformFeedbackBuffers2EXT(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 703, a3, a2);  /* VkBindTransformFeedbackBuffer2InfoEXT */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[65])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBindVertexBuffers3KHR(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 698, a3, a2);  /* VkBindVertexBuffer3InfoKHR */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[70])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBlitImage2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 731, a1, 1);  /* VkBlitImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[72])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBlitImage2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 731, a1, 1);  /* VkBlitImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[73])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBuildAccelerationStructureNV(uint32_t a0, void * a1, uint64_t a2, uint64_t a3, uint32_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 411, a1, 1);  /* VkAccelerationStructureInfoNV */
+    ((void(*)(uint32_t, const void *, uint64_t, uint64_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t))vk_slot[74])(a0, h1, a2, a3, a4, a5, a6, a7, a8);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBuildMicromapsEXT(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 828, a2, a1);  /* VkMicromapBuildInfoEXT */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[78])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdBuildPartitionedAccelerationStructuresNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1152, a1, 1);  /* VkBuildPartitionedAccelerationStructureInfoNV */
+    ((void(*)(uint32_t, const void *))vk_slot[79])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdControlVideoCodingKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 83, a1, 1);  /* VkVideoCodingControlInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[83])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdConvertCooperativeVectorMatrixNV(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 995, a2, a1);  /* VkConvertCooperativeVectorMatrixInfoNV */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[84])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyAccelerationStructureKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 361, a1, 1);  /* VkCopyAccelerationStructureInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[85])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyAccelerationStructureToMemoryKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 362, a1, 1);  /* VkCopyAccelerationStructureToMemoryInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[87])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyBuffer2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 727, a1, 1);  /* VkCopyBufferInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[89])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyBuffer2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 727, a1, 1);  /* VkCopyBufferInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[90])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyBufferToImage2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 729, a1, 1);  /* VkCopyBufferToImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[92])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyBufferToImage2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 729, a1, 1);  /* VkCopyBufferToImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[93])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyImage2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 728, a1, 1);  /* VkCopyImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[96])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyImage2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 728, a1, 1);  /* VkCopyImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[97])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyImageToBuffer2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 730, a1, 1);  /* VkCopyImageToBufferInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[99])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyImageToBuffer2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 730, a1, 1);  /* VkCopyImageToBufferInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[100])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyImageToMemoryKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 693, a1, 1);  /* VkCopyDeviceMemoryImageInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[101])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryIndirectKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1102, a1, 1);  /* VkCopyMemoryIndirectInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[102])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 691, a1, 1);  /* VkCopyDeviceMemoryInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[104])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryToAccelerationStructureKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 363, a1, 1);  /* VkCopyMemoryToAccelerationStructureInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[105])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryToImageIndirectKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1103, a1, 1);  /* VkCopyMemoryToImageIndirectInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[106])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryToImageKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 693, a1, 1);  /* VkCopyDeviceMemoryImageInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[108])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMemoryToMicromapEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 832, a1, 1);  /* VkCopyMemoryToMicromapInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[109])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMicromapEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 830, a1, 1);  /* VkCopyMicromapInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[110])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyMicromapToMemoryEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 831, a1, 1);  /* VkCopyMicromapToMemoryInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[111])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCopyTensorARM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 921, a1, 1);  /* VkCopyTensorInfoARM */
+    ((void(*)(uint32_t, const void *))vk_slot[114])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCuLaunchKernelNVX(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 101, a1, 1);  /* VkCuLaunchInfoNVX */
+    ((void(*)(uint32_t, const void *))vk_slot[115])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdCudaLaunchKernelNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 644, a1, 1);  /* VkCudaLaunchInfoNV */
+    ((void(*)(uint32_t, const void *))vk_slot[116])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDebugMarkerBeginEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 72, a1, 1);  /* VkDebugMarkerMarkerInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[117])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDebugMarkerInsertEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 72, a1, 1);  /* VkDebugMarkerMarkerInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[119])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDecodeVideoKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 90, a1, 1);  /* VkVideoDecodeInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[120])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDecompressMemoryEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1104, a1, 1);  /* VkDecompressMemoryInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[121])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDispatchDataGraphARM(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1032, a2, 1);  /* VkDataGraphPipelineDispatchInfoARM */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[128])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDispatchGraphAMDX(uint32_t a0, uint64_t a1, uint64_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 1301, a3, 1);  /* VkDispatchGraphCountInfoAMDX */
+    ((void(*)(uint32_t, uint64_t, uint64_t, const void *))vk_slot[129])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDispatchGraphIndirectAMDX(uint32_t a0, uint64_t a1, uint64_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 1301, a3, 1);  /* VkDispatchGraphCountInfoAMDX */
+    ((void(*)(uint32_t, uint64_t, uint64_t, const void *))vk_slot[130])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDispatchIndirect2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 701, a1, 1);  /* VkDispatchIndirect2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[133])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDispatchTileQCOM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 653, a1, 1);  /* VkDispatchTileInfoQCOM */
+    ((void(*)(uint32_t, const void *))vk_slot[134])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawIndexedIndirect2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 699, a1, 1);  /* VkDrawIndirect2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[140])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawIndexedIndirectCount2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 700, a1, 1);  /* VkDrawIndirectCount2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[142])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawIndirect2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 699, a1, 1);  /* VkDrawIndirect2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[146])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawIndirectByteCount2EXT(uint32_t a0, uint32_t a1, uint32_t a2, void * a3, uint32_t a4, uint32_t a5)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 703, a3, 1);  /* VkBindTransformFeedbackBuffer2InfoEXT */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *, uint32_t, uint32_t))vk_slot[147])(a0, a1, a2, h3, a4, a5);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawIndirectCount2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 700, a1, 1);  /* VkDrawIndirectCount2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[150])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawMeshTasksIndirect2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 699, a1, 1);  /* VkDrawIndirect2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[154])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdDrawMeshTasksIndirectCount2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 700, a1, 1);  /* VkDrawIndirectCount2InfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[155])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEncodeVideoKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 621, a1, 1);  /* VkVideoEncodeInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[163])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndPerTileExecutionQCOM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 652, a1, 1);  /* VkPerTileEndInfoQCOM */
+    ((void(*)(uint32_t, const void *))vk_slot[168])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndRenderPass2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 252, a1, 1);  /* VkSubpassEndInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[172])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndRenderPass2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 252, a1, 1);  /* VkSubpassEndInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[173])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndRendering2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1222, a1, 1);  /* VkRenderingEndInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[175])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndRendering2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1222, a1, 1);  /* VkRenderingEndInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[176])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndTransformFeedback2EXT(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 703, a3, a2);  /* VkBindTransformFeedbackBuffer2InfoEXT */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[179])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdEndVideoCodingKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 82, a1, 1);  /* VkVideoEndCodingInfoKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[181])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdExecuteGeneratedCommandsEXT(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1158, a2, 1);  /* VkGeneratedCommandsInfoEXT */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[183])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdExecuteGeneratedCommandsNV(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 588, a2, 1);  /* VkGeneratedCommandsInfoNV */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[184])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdInsertDebugUtilsLabelEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 290, a1, 1);  /* VkDebugUtilsLabelEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[188])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdNextSubpass2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 251, a1, 1);  /* VkSubpassBeginInfo */
+    const void *h2 = vkc_in(&A, 252, a2, 1);  /* VkSubpassEndInfo */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[190])(a0, h1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdNextSubpass2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 251, a1, 1);  /* VkSubpassBeginInfo */
+    const void *h2 = vkc_in(&A, 252, a2, 1);  /* VkSubpassEndInfo */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[191])(a0, h1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdOpticalFlowExecuteNV(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 943, a2, 1);  /* VkOpticalFlowExecuteInfoNV */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[192])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPipelineBarrier(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, void * a5, uint32_t a6, void * a7, uint32_t a8, void * a9)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h5 = vkc_in(&A, 46, a5, a4);  /* VkMemoryBarrier */
+    const void *h7 = vkc_in(&A, 44, a7, a6);  /* VkBufferMemoryBarrier */
+    const void *h9 = vkc_in(&A, 45, a9, a8);  /* VkImageMemoryBarrier */
+    ((void(*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const void *, uint32_t, const void *, uint32_t, const void *))vk_slot[193])(a0, a1, a2, a3, a4, h5, a6, h7, a8, h9);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPipelineBarrier2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 670, a1, 1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[194])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPipelineBarrier2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 670, a1, 1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[195])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPreprocessGeneratedCommandsEXT(uint32_t a0, void * a1, uint32_t a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1158, a1, 1);  /* VkGeneratedCommandsInfoEXT */
+    ((void(*)(uint32_t, const void *, uint32_t))vk_slot[196])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPreprocessGeneratedCommandsNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 588, a1, 1);  /* VkGeneratedCommandsInfoNV */
+    ((void(*)(uint32_t, const void *))vk_slot[197])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushConstants2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1090, a1, 1);  /* VkPushConstantsInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[199])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushConstants2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1090, a1, 1);  /* VkPushConstantsInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[200])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushDataEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 318, a1, 1);  /* VkPushDataInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[201])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushDescriptorSet(uint32_t a0, uint32_t a1, uint64_t a2, uint32_t a3, uint32_t a4, void * a5)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h5 = vkc_in(&A, 35, a5, a4);  /* VkWriteDescriptorSet */
+    ((void(*)(uint32_t, uint32_t, uint64_t, uint32_t, uint32_t, const void *))vk_slot[202])(a0, a1, a2, a3, a4, h5);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushDescriptorSet2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1091, a1, 1);  /* VkPushDescriptorSetInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[203])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushDescriptorSet2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1091, a1, 1);  /* VkPushDescriptorSetInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[204])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdPushDescriptorSetKHR(uint32_t a0, uint32_t a1, uint64_t a2, uint32_t a3, uint32_t a4, void * a5)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h5 = vkc_in(&A, 35, a5, a4);  /* VkWriteDescriptorSet */
+    ((void(*)(uint32_t, uint32_t, uint64_t, uint32_t, uint32_t, const void *))vk_slot[205])(a0, a1, a2, a3, a4, h5);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdRefreshObjectsKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 647, a1, 1);  /* VkRefreshObjectListKHR */
+    ((void(*)(uint32_t, const void *))vk_slot[210])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdResolveImage2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 732, a1, 1);  /* VkResolveImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[216])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdResolveImage2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 732, a1, 1);  /* VkResolveImageInfo2 */
+    ((void(*)(uint32_t, const void *))vk_slot[217])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetComputeOccupancyPriorityNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1251, a1, 1);  /* VkComputeOccupancyPriorityParametersNV */
+    ((void(*)(uint32_t, const void *))vk_slot[229])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetDepthBias2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 600, a1, 1);  /* VkDepthBiasInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[240])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetDescriptorBufferOffsets2EXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1093, a1, 1);  /* VkSetDescriptorBufferOffsetsInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[256])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetDispatchParametersARM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 856, a1, 1);  /* VkDispatchParametersARM */
+    ((void(*)(uint32_t, const void *))vk_slot[263])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetEvent2(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 670, a2, 1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[265])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetEvent2KHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 670, a2, 1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[266])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkCmdSetPerformanceMarkerINTEL(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 475, a1, 1);  /* VkPerformanceMarkerInfoINTEL */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[283])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCmdSetPerformanceOverrideINTEL(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 477, a1, 1);  /* VkPerformanceOverrideInfoINTEL */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[284])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCmdSetPerformanceStreamMarkerINTEL(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 476, a1, 1);  /* VkPerformanceStreamMarkerInfoINTEL */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[285])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkCmdSetRenderingAttachmentLocations(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 502, a1, 1);  /* VkRenderingAttachmentLocationInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[298])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetRenderingAttachmentLocationsKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 502, a1, 1);  /* VkRenderingAttachmentLocationInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[299])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetRenderingInputAttachmentIndices(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 503, a1, 1);  /* VkRenderingInputAttachmentIndexInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[300])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetRenderingInputAttachmentIndicesKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 503, a1, 1);  /* VkRenderingInputAttachmentIndexInfo */
+    ((void(*)(uint32_t, const void *))vk_slot[301])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetSampleLocationsEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 334, a1, 1);  /* VkSampleLocationsInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[303])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdSetVertexInputEXT(uint32_t a0, uint32_t a1, void * a2, uint32_t a3, void * a4)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 757, a2, a1);  /* VkVertexInputBindingDescription2EXT */
+    const void *h4 = vkc_in(&A, 758, a4, a3);  /* VkVertexInputAttributeDescription2EXT */
+    ((void(*)(uint32_t, uint32_t, const void *, uint32_t, const void *))vk_slot[318])(a0, a1, h2, a3, h4);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdWaitEvents(uint32_t a0, uint32_t a1, void * a2, uint32_t a3, uint32_t a4, uint32_t a5, void * a6, uint32_t a7, void * a8, uint32_t a9, void * a10)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h6 = vkc_in(&A, 46, a6, a5);  /* VkMemoryBarrier */
+    const void *h8 = vkc_in(&A, 44, a8, a7);  /* VkBufferMemoryBarrier */
+    const void *h10 = vkc_in(&A, 45, a10, a9);  /* VkImageMemoryBarrier */
+    ((void(*)(uint32_t, uint32_t, void *, uint32_t, uint32_t, uint32_t, const void *, uint32_t, const void *, uint32_t, const void *))vk_slot[334])(a0, a1, a2, a3, a4, a5, h6, a7, h8, a9, h10);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdWaitEvents2(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 670, a3, a1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, uint32_t, void *, const void *))vk_slot[335])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdWaitEvents2KHR(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 670, a3, a1);  /* VkDependencyInfo */
+    ((void(*)(uint32_t, uint32_t, void *, const void *))vk_slot[336])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkCmdWriteMarkerToMemoryAMD(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 704, a1, 1);  /* VkMemoryMarkerInfoAMD */
+    ((void(*)(uint32_t, const void *))vk_slot[341])(a0, h1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkConvertCooperativeVectorMatrixNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 995, a1, 1);  /* VkConvertCooperativeVectorMatrixInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[347])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyAccelerationStructureKHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 361, a2, 1);  /* VkCopyAccelerationStructureInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[348])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyAccelerationStructureToMemoryKHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 362, a2, 1);  /* VkCopyAccelerationStructureToMemoryInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[349])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyImageToImage(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 564, a1, 1);  /* VkCopyImageToImageInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[350])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyImageToImageEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 564, a1, 1);  /* VkCopyImageToImageInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[351])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyImageToMemory(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 561, a1, 1);  /* VkCopyImageToMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[352])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyImageToMemoryEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 561, a1, 1);  /* VkCopyImageToMemoryInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[353])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMemoryToAccelerationStructureKHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 363, a2, 1);  /* VkCopyMemoryToAccelerationStructureInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[354])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMemoryToImage(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 562, a1, 1);  /* VkCopyMemoryToImageInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[355])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMemoryToImageEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 562, a1, 1);  /* VkCopyMemoryToImageInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[356])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMemoryToMicromapEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 832, a2, 1);  /* VkCopyMemoryToMicromapInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[357])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMicromapEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 830, a2, 1);  /* VkCopyMicromapInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[358])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCopyMicromapToMemoryEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 831, a2, 1);  /* VkCopyMicromapToMemoryInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[359])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateAccelerationStructure2KHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 705, a1, 1);  /* VkAccelerationStructureCreateInfo2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[360])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateAccelerationStructureKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 368, a1, 1);  /* VkAccelerationStructureCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[361])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateAccelerationStructureNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 402, a1, 1);  /* VkAccelerationStructureCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[362])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateAndroidSurfaceKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 63, a1, 1);  /* VkAndroidSurfaceCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[363])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateBuffer(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 12, a1, 1);  /* VkBufferCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[364])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateBufferCollectionFUCHSIA(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 772, a1, 1);  /* VkBufferCollectionCreateInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[365])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateBufferView(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 13, a1, 1);  /* VkBufferViewCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[366])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateCommandPool(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 39, a1, 1);  /* VkCommandPoolCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[367])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateComputePipelines(uint32_t a0, uint64_t a1, uint32_t a2, void * a3, void * a4, void * a5)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 29, a3, a2);  /* VkComputePipelineCreateInfo */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[368])(a0, a1, a2, h3, aw_vk_alloc_conv(a4), a5);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateCuFunctionNVX(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 100, a1, 1);  /* VkCuFunctionCreateInfoNVX */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[369])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateCuModuleNVX(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 99, a1, 1);  /* VkCuModuleCreateInfoNVX */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[370])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateCudaFunctionNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 643, a1, 1);  /* VkCudaFunctionCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[371])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateCudaModuleNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 642, a1, 1);  /* VkCudaModuleCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[372])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDataGraphPipelineSessionARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1019, a1, 1);  /* VkDataGraphPipelineSessionCreateInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[373])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDataGraphPipelinesARM(uint32_t a0, uint64_t a1, uint64_t a2, uint32_t a3, void * a4, void * a5, void * a6)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h4 = vkc_in(&A, 1018, a4, a3);  /* VkDataGraphPipelineCreateInfoARM */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[374])(a0, a1, a2, a3, h4, aw_vk_alloc_conv(a5), a6);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDescriptorPool(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 33, a1, 1);  /* VkDescriptorPoolCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[378])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDescriptorSetLayout(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 32, a1, 1);  /* VkDescriptorSetLayoutCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[379])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDevice(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 3, a1, 1);  /* VkDeviceCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[382])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDirectFBSurfaceEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 750, a1, 1);  /* VkDirectFBSurfaceCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[383])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDisplayModeKHR(uint32_t a0, uint64_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 57, a2, 1);  /* VkDisplayModeCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, const void *, void *))vk_slot[384])(a0, a1, h2, aw_vk_alloc_conv(a3), a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateDisplayPlaneSurfaceKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 58, a1, 1);  /* VkDisplaySurfaceCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[385])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateEvent(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 10, a1, 1);  /* VkEventCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[386])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateExecutionGraphPipelinesAMDX(uint32_t a0, uint64_t a1, uint32_t a2, void * a3, void * a4, void * a5)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 312, a3, a2);  /* VkExecutionGraphPipelineCreateInfoAMDX */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[387])(a0, a1, a2, h3, aw_vk_alloc_conv(a4), a5);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateExternalComputeQueueNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1124, a1, 1);  /* VkExternalComputeQueueCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[388])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateFence(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 8, a1, 1);  /* VkFenceCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[389])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateFramebuffer(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 37, a1, 1);  /* VkFramebufferCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[390])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateGpaSessionAMD(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 305, a1, 1);  /* VkGpaSessionCreateInfoAMD */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[391])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateGraphicsPipelines(uint32_t a0, uint64_t a1, uint32_t a2, void * a3, void * a4, void * a5)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 28, a3, a2);  /* VkGraphicsPipelineCreateInfo */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[392])(a0, a1, a2, h3, aw_vk_alloc_conv(a4), a5);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateHeadlessSurfaceEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 539, a1, 1);  /* VkHeadlessSurfaceCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[393])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateIOSSurfaceMVK(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 284, a1, 1);  /* VkIOSSurfaceCreateInfoMVK */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[394])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateImage(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 14, a1, 1);  /* VkImageCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[395])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateImagePipeSurfaceFUCHSIA(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 483, a1, 1);  /* VkImagePipeSurfaceCreateInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[396])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateImageView(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 15, a1, 1);  /* VkImageViewCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[397])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateIndirectCommandsLayoutEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1159, a1, 1);  /* VkIndirectCommandsLayoutCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[398])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateIndirectCommandsLayoutNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 587, a1, 1);  /* VkIndirectCommandsLayoutCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[399])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateMacOSSurfaceMVK(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 285, a1, 1);  /* VkMacOSSurfaceCreateInfoMVK */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[402])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateMetalSurfaceEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 485, a1, 1);  /* VkMetalSurfaceCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[403])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateMicromapEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 835, a1, 1);  /* VkMicromapCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[404])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateOpticalFlowSessionNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 942, a1, 1);  /* VkOpticalFlowSessionCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[405])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreatePipelineBinariesKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 972, a1, 1);  /* VkPipelineBinaryCreateInfoKHR */
+    void *h3 = vkc_out_pre(&A, 980, a3, n3);  /* VkPipelineBinaryHandlesInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, const void *))vk_slot[406])(a0, h1, aw_vk_alloc_conv(a2), h3);
+    vkc_out_post(980, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreatePipelineCache(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 17, a1, 1);  /* VkPipelineCacheCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[407])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreatePipelineLayout(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 30, a1, 1);  /* VkPipelineLayoutCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[408])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreatePrivateDataSlot(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 619, a1, 1);  /* VkPrivateDataSlotCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[409])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreatePrivateDataSlotEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 619, a1, 1);  /* VkPrivateDataSlotCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[410])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateQueryPool(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 11, a1, 1);  /* VkQueryPoolCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[411])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateRayTracingPipelinesKHR(uint32_t a0, uint64_t a1, uint64_t a2, uint32_t a3, void * a4, void * a5, void * a6)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h4 = vkc_in(&A, 366, a4, a3);  /* VkRayTracingPipelineCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[412])(a0, a1, a2, a3, h4, aw_vk_alloc_conv(a5), a6);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateRayTracingPipelinesNV(uint32_t a0, uint64_t a1, uint32_t a2, void * a3, void * a4, void * a5)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 401, a3, a2);  /* VkRayTracingPipelineCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, uint64_t, uint32_t, const void *, const void *, void *))vk_slot[413])(a0, a1, a2, h3, aw_vk_alloc_conv(a4), a5);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateRenderPass(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 38, a1, 1);  /* VkRenderPassCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[414])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateRenderPass2(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 250, a1, 1);  /* VkRenderPassCreateInfo2 */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[415])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateRenderPass2KHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 250, a1, 1);  /* VkRenderPassCreateInfo2 */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[416])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSampler(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 31, a1, 1);  /* VkSamplerCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[417])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSamplerYcbcrConversion(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 374, a1, 1);  /* VkSamplerYcbcrConversionCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[418])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSamplerYcbcrConversionKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 374, a1, 1);  /* VkSamplerYcbcrConversionCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[419])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateScreenSurfaceQNX(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 809, a1, 1);  /* VkScreenSurfaceCreateInfoQNX */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[420])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSemaphore(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 9, a1, 1);  /* VkSemaphoreCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[421])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSemaphoreSciSyncPoolNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 986, a1, 1);  /* VkSemaphoreSciSyncPoolCreateInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[422])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateShaderInstrumentationARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1211, a1, 1);  /* VkShaderInstrumentationCreateInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[423])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateShaderModule(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 16, a1, 1);  /* VkShaderModuleCreateInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[424])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateShadersEXT(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 970, a2, a1);  /* VkShaderCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, const void *, void *))vk_slot[425])(a0, a1, h2, aw_vk_alloc_conv(a3), a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSharedSwapchainsKHR(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 55, a2, a1);  /* VkSwapchainCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, const void *, void *))vk_slot[426])(a0, a1, h2, aw_vk_alloc_conv(a3), a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateStreamDescriptorSurfaceGGP(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 149, a1, 1);  /* VkStreamDescriptorSurfaceCreateInfoGGP */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[427])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSurfaceOHOS(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1275, a1, 1);  /* VkSurfaceCreateInfoOHOS */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[428])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateSwapchainKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 55, a1, 1);  /* VkSwapchainCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[429])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateTensorARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 910, a1, 1);  /* VkTensorCreateInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[430])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateTensorViewARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 911, a1, 1);  /* VkTensorViewCreateInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[431])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateUbmSurfaceSEC(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1259, a1, 1);  /* VkUbmSurfaceCreateInfoSEC */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[432])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateValidationCacheEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 388, a1, 1);  /* VkValidationCacheCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[433])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateViSurfaceNN(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 182, a1, 1);  /* VkViSurfaceCreateInfoNN */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[434])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateVideoSessionKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 78, a1, 1);  /* VkVideoSessionCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[435])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateVideoSessionParametersKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 79, a1, 1);  /* VkVideoSessionParametersCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[436])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateWaylandSurfaceKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 62, a1, 1);  /* VkWaylandSurfaceCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[437])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateXcbSurfaceKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 61, a1, 1);  /* VkXcbSurfaceCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[439])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkCreateXlibSurfaceKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 60, a1, 1);  /* VkXlibSurfaceCreateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[440])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkDebugMarkerSetObjectNameEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 70, a1, 1);  /* VkDebugMarkerObjectNameInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[441])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkDebugMarkerSetObjectTagEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 71, a1, 1);  /* VkDebugMarkerObjectTagInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[442])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkDisplayPowerControlEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 227, a2, 1);  /* VkDisplayPowerInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[501])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkEnumeratePhysicalDeviceGroups(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 190, a2, n2);  /* VkPhysicalDeviceGroupProperties */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[508])(a0, a1, h2);
+    vkc_out_post(190, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkEnumeratePhysicalDeviceGroupsKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 190, a2, n2);  /* VkPhysicalDeviceGroupProperties */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[509])(a0, a1, h2);
+    vkc_out_post(190, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    size_t n4 = a4 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1206, a3, n3);  /* VkPerformanceCounterARM */
+    void *h4 = vkc_out_pre(&A, 1207, a4, n4);  /* VkPerformanceCounterDescriptionARM */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, const void *, const void *))vk_slot[510])(a0, a1, a2, h3, h4);
+    vkc_out_post(1206, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_out_post(1207, h4, a4, (a2 && *(uint32_t *)a2 < n4 ? *(uint32_t *)a2 : n4));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    size_t n4 = a4 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 268, a3, n3);  /* VkPerformanceCounterKHR */
+    void *h4 = vkc_out_pre(&A, 269, a4, n4);  /* VkPerformanceCounterDescriptionKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, const void *, const void *))vk_slot[511])(a0, a1, a2, h3, h4);
+    vkc_out_post(268, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_out_post(269, h4, a4, (a2 && *(uint32_t *)a2 < n4 ? *(uint32_t *)a2 : n4));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkEnumeratePhysicalDeviceShaderInstrumentationMetricsARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1212, a2, n2);  /* VkShaderInstrumentationMetricDescriptionARM */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[512])(a0, a1, h2);
+    vkc_out_post(1212, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkExportMetalObjectsEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 656, a1, n1);  /* VkExportMetalObjectsInfoEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[514])(a0, h1);
+    vkc_out_post(656, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkFlushMappedMemoryRanges(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 6, a2, a1);  /* VkMappedMemoryRange */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[515])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetAccelerationStructureDeviceAddressKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 354, a1, 1);  /* VkAccelerationStructureDeviceAddressInfoKHR */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[520])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetAccelerationStructureMemoryRequirementsNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 408, a1, 1);  /* VkAccelerationStructureMemoryRequirementsInfoNV */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[522])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 686, a1, 1);  /* VkAccelerationStructureCaptureDescriptorDataInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[523])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetAndroidHardwareBufferPropertiesANDROID(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 294, a2, n2);  /* VkAndroidHardwareBufferPropertiesANDROID */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[524])(a0, a1, h2);
+    vkc_out_post(294, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetBufferCollectionPropertiesFUCHSIA(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 775, a2, n2);  /* VkBufferCollectionPropertiesFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[525])(a0, a1, h2);
+    vkc_out_post(775, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetBufferDeviceAddress(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 518, a1, 1);  /* VkBufferDeviceAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[526])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetBufferDeviceAddressEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 518, a1, 1);  /* VkBufferDeviceAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[527])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetBufferDeviceAddressKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 518, a1, 1);  /* VkBufferDeviceAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[528])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetBufferMemoryRequirements(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1311, a2, n2);  /* VkMemoryRequirements */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[529])(a0, a1, h2);
+    vkc_out_post(1311, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetBufferMemoryRequirements2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 343, a1, 1);  /* VkBufferMemoryRequirementsInfo2 */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[530])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetBufferMemoryRequirements2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 343, a1, 1);  /* VkBufferMemoryRequirementsInfo2 */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[531])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint64_t WINAPI vk_c_vkGetBufferOpaqueCaptureAddress(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 518, a1, 1);  /* VkBufferDeviceAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[532])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetBufferOpaqueCaptureAddressKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 518, a1, 1);  /* VkBufferDeviceAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[533])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetBufferOpaqueCaptureDescriptorDataEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 682, a1, 1);  /* VkBufferCaptureDescriptorDataInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[534])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetCalibratedTimestampsEXT(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 429, a2, a1);  /* VkCalibratedTimestampInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, void *, void *))vk_slot[535])(a0, a1, h2, a3, a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetCalibratedTimestampsKHR(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 429, a2, a1);  /* VkCalibratedTimestampInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, void *, void *))vk_slot[536])(a0, a1, h2, a3, a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetCommandPoolMemoryConsumption(uint32_t a0, uint64_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1289, a3, n3);  /* VkCommandPoolMemoryConsumption */
+    ((void(*)(uint32_t, uint64_t, uint32_t, const void *))vk_slot[538])(a0, a1, a2, h3);
+    vkc_out_post(1289, h3, a3, n3);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetDataGraphPipelineAvailablePropertiesARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1027, a1, 1);  /* VkDataGraphPipelineInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, void *))vk_slot[540])(a0, h1, a2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDataGraphPipelinePropertiesARM(uint32_t a0, void * a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)a2 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1027, a1, 1);  /* VkDataGraphPipelineInfoARM */
+    void *h3 = vkc_out_pre(&A, 1026, a3, n3);  /* VkDataGraphPipelinePropertyQueryResultARM */
+    r = ((uint32_t(*)(uint32_t, const void *, uint32_t, const void *))vk_slot[541])(a0, h1, a2, h3);
+    vkc_out_post(1026, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDataGraphPipelineSessionBindPointRequirementsARM(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1029, a1, 1);  /* VkDataGraphPipelineSessionBindPointRequirementsInfoARM */
+    void *h3 = vkc_out_pre(&A, 1030, a3, n3);  /* VkDataGraphPipelineSessionBindPointRequirementARM */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[542])(a0, h1, a2, h3);
+    vkc_out_post(1030, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetDataGraphPipelineSessionMemoryRequirementsARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1022, a1, 1);  /* VkDataGraphPipelineSessionMemoryRequirementsInfoARM */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[543])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDescriptorSetLayoutHostMappingInfoVALVE(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 861, a1, 1);  /* VkDescriptorSetBindingReferenceVALVE */
+    void *h2 = vkc_out_pre(&A, 862, a2, n2);  /* VkDescriptorSetLayoutHostMappingInfoVALVE */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[549])(a0, h1, h2);
+    vkc_out_post(862, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDescriptorSetLayoutSupport(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 32, a1, 1);  /* VkDescriptorSetLayoutCreateInfo */
+    void *h2 = vkc_out_pre(&A, 415, a2, n2);  /* VkDescriptorSetLayoutSupport */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[551])(a0, h1, h2);
+    vkc_out_post(415, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDescriptorSetLayoutSupportKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 32, a1, 1);  /* VkDescriptorSetLayoutCreateInfo */
+    void *h2 = vkc_out_pre(&A, 415, a2, n2);  /* VkDescriptorSetLayoutSupport */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[552])(a0, h1, h2);
+    vkc_out_post(415, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceAccelerationStructureCompatibilityKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 360, a1, 1);  /* VkAccelerationStructureVersionInfoKHR */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[553])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceBufferMemoryRequirements(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 849, a1, 1);  /* VkDeviceBufferMemoryRequirements */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[554])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceBufferMemoryRequirementsKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 849, a1, 1);  /* VkDeviceBufferMemoryRequirements */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[555])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetDeviceFaultDebugInfoKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 1171, a1, n1);  /* VkDeviceFaultDebugInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[557])(a0, h1);
+    vkc_out_post(1171, h1, a1, n1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDeviceFaultInfoEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 746, a1, n1);  /* VkDeviceFaultCountsEXT */
+    void *h2 = vkc_out_pre(&A, 747, a2, n2);  /* VkDeviceFaultInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[558])(a0, h1, h2);
+    vkc_out_post(746, h1, a1, n1);
+    vkc_out_post(747, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDeviceFaultReportsKHR(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1170, a3, n3);  /* VkDeviceFaultInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[559])(a0, a1, a2, h3);
+    vkc_out_post(1170, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDeviceGroupPresentCapabilitiesKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 173, a1, n1);  /* VkDeviceGroupPresentCapabilitiesKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[562])(a0, h1);
+    vkc_out_post(173, h1, a1, n1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDeviceGroupSurfacePresentModes2EXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 275, a1, 1);  /* VkPhysicalDeviceSurfaceInfo2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[563])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageMemoryRequirements(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 850, a1, 1);  /* VkDeviceImageMemoryRequirements */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[565])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageMemoryRequirementsKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 850, a1, 1);  /* VkDeviceImageMemoryRequirements */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[566])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageSparseMemoryRequirements(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 850, a1, 1);  /* VkDeviceImageMemoryRequirements */
+    void *h3 = vkc_out_pre(&A, 347, a3, n3);  /* VkSparseImageMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[567])(a0, h1, a2, h3);
+    vkc_out_post(347, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageSparseMemoryRequirementsKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 850, a1, 1);  /* VkDeviceImageMemoryRequirements */
+    void *h3 = vkc_out_pre(&A, 347, a3, n3);  /* VkSparseImageMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[568])(a0, h1, a2, h3);
+    vkc_out_post(347, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageSubresourceLayout(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 953, a1, 1);  /* VkDeviceImageSubresourceInfo */
+    void *h2 = vkc_out_pre(&A, 740, a2, n2);  /* VkSubresourceLayout2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[569])(a0, h1, h2);
+    vkc_out_post(740, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceImageSubresourceLayoutKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 953, a1, 1);  /* VkDeviceImageSubresourceInfo */
+    void *h2 = vkc_out_pre(&A, 740, a2, n2);  /* VkSubresourceLayout2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[570])(a0, h1, h2);
+    vkc_out_post(740, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint64_t WINAPI vk_c_vkGetDeviceMemoryOpaqueCaptureAddress(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 543, a1, 1);  /* VkDeviceMemoryOpaqueCaptureAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[572])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetDeviceMemoryOpaqueCaptureAddressKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 543, a1, 1);  /* VkDeviceMemoryOpaqueCaptureAddressInfo */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[573])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetDeviceMicromapCompatibilityEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 829, a1, 1);  /* VkMicromapVersionInfoEXT */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[574])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceQueue2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 342, a1, 1);  /* VkDeviceQueueInfo2 */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[577])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetDeviceTensorMemoryRequirementsARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 920, a1, 1);  /* VkDeviceTensorMemoryRequirementsARM */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[579])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetDisplayModeProperties2KHR(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 281, a3, n3);  /* VkDisplayModeProperties2KHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[580])(a0, a1, a2, h3);
+    vkc_out_post(281, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDisplayModePropertiesKHR(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1302, a3, n3);  /* VkDisplayModePropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[581])(a0, a1, a2, h3);
+    vkc_out_post(1302, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDisplayPlaneCapabilities2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 282, a1, 1);  /* VkDisplayPlaneInfo2KHR */
+    void *h2 = vkc_out_pre(&A, 283, a2, n2);  /* VkDisplayPlaneCapabilities2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[582])(a0, h1, h2);
+    vkc_out_post(283, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetDynamicRenderingTilePropertiesQCOM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 140, a1, 1);  /* VkRenderingInfo */
+    void *h2 = vkc_out_pre(&A, 982, a2, n2);  /* VkTilePropertiesQCOM */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[586])(a0, h1, h2);
+    vkc_out_post(982, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetEncodedVideoSessionParametersKHR(uint32_t a0, void * a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 630, a1, 1);  /* VkVideoEncodeSessionParametersGetInfoKHR */
+    void *h2 = vkc_out_pre(&A, 631, a2, n2);  /* VkVideoEncodeSessionParametersFeedbackInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *, void *))vk_slot[587])(a0, h1, h2, a3, a4);
+    vkc_out_post(631, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetExecutionGraphPipelineNodeIndexAMDX(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 313, a2, 1);  /* VkPipelineShaderStageNodeCreateInfoAMDX */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, void *))vk_slot[589])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetExecutionGraphPipelineScratchSizeAMDX(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 311, a2, n2);  /* VkExecutionGraphPipelineScratchSizeAMDX */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[590])(a0, a1, h2);
+    vkc_out_post(311, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetExternalComputeQueueDataNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 1125, a1, n1);  /* VkExternalComputeQueueDataParamsNV */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[591])(a0, h1, a2);
+    vkc_out_post(1125, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetFaultData(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n4 = a4 ? (size_t)(a3 ? *(uint32_t *)a3 : 0) : 0;
+    vkc_init(&A);
+    void *h4 = vkc_out_pre(&A, 1307, a4, n4);  /* VkFaultData */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, void *, const void *))vk_slot[592])(a0, a1, a2, a3, h4);
+    vkc_out_post(1307, h4, a4, (a3 && *(uint32_t *)a3 < n4 ? *(uint32_t *)a3 : n4));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetFenceFdKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 262, a1, 1);  /* VkFenceGetFdInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[593])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetFenceSciSyncFenceNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 792, a1, 1);  /* VkFenceGetSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[594])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetFenceSciSyncObjNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 792, a1, 1);  /* VkFenceGetSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[595])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetFenceWin32HandleKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 260, a1, 1);  /* VkFenceGetWin32HandleInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[597])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetFramebufferTilePropertiesQCOM(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 982, a3, n3);  /* VkTilePropertiesQCOM */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[598])(a0, a1, a2, h3);
+    vkc_out_post(982, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetGeneratedCommandsMemoryRequirementsEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1156, a1, 1);  /* VkGeneratedCommandsMemoryRequirementsInfoEXT */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[599])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetGeneratedCommandsMemoryRequirementsNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 589, a1, 1);  /* VkGeneratedCommandsMemoryRequirementsInfoNV */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[600])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetGpaDeviceClockInfoAMD(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 308, a1, n1);  /* VkGpaDeviceGetClockInfoAMD */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[601])(a0, h1);
+    vkc_out_post(308, h1, a1, n1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetImageDrmFormatModifierPropertiesEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 386, a2, n2);  /* VkImageDrmFormatModifierPropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[604])(a0, a1, h2);
+    vkc_out_post(386, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetImageMemoryRequirements(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1311, a2, n2);  /* VkMemoryRequirements */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[605])(a0, a1, h2);
+    vkc_out_post(1311, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageMemoryRequirements2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 344, a1, 1);  /* VkImageMemoryRequirementsInfo2 */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[606])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageMemoryRequirements2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 344, a1, 1);  /* VkImageMemoryRequirementsInfo2 */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[607])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetImageOpaqueCaptureDescriptorDataEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 683, a1, 1);  /* VkImageCaptureDescriptorDataInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[609])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetImageSparseMemoryRequirements2(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 345, a1, 1);  /* VkImageSparseMemoryRequirementsInfo2 */
+    void *h3 = vkc_out_pre(&A, 347, a3, n3);  /* VkSparseImageMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[611])(a0, h1, a2, h3);
+    vkc_out_post(347, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageSparseMemoryRequirements2KHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 345, a1, 1);  /* VkImageSparseMemoryRequirementsInfo2 */
+    void *h3 = vkc_out_pre(&A, 347, a3, n3);  /* VkSparseImageMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[612])(a0, h1, a2, h3);
+    vkc_out_post(347, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageSubresourceLayout2(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 741, a2, 1);  /* VkImageSubresource2 */
+    void *h3 = vkc_out_pre(&A, 740, a3, n3);  /* VkSubresourceLayout2 */
+    ((void(*)(uint32_t, uint64_t, const void *, const void *))vk_slot[614])(a0, a1, h2, h3);
+    vkc_out_post(740, h3, a3, n3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageSubresourceLayout2EXT(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 741, a2, 1);  /* VkImageSubresource2 */
+    void *h3 = vkc_out_pre(&A, 740, a3, n3);  /* VkSubresourceLayout2 */
+    ((void(*)(uint32_t, uint64_t, const void *, const void *))vk_slot[615])(a0, a1, h2, h3);
+    vkc_out_post(740, h3, a3, n3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetImageSubresourceLayout2KHR(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 741, a2, 1);  /* VkImageSubresource2 */
+    void *h3 = vkc_out_pre(&A, 740, a3, n3);  /* VkSubresourceLayout2 */
+    ((void(*)(uint32_t, uint64_t, const void *, const void *))vk_slot[616])(a0, a1, h2, h3);
+    vkc_out_post(740, h3, a3, n3);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetImageViewAddressNVX(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 104, a2, n2);  /* VkImageViewAddressPropertiesNVX */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[617])(a0, a1, h2);
+    vkc_out_post(104, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetImageViewHandle64NVX(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 103, a1, 1);  /* VkImageViewHandleInfoNVX */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[618])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetImageViewHandleNVX(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 103, a1, 1);  /* VkImageViewHandleInfoNVX */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[619])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetImageViewOpaqueCaptureDescriptorDataEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 684, a1, 1);  /* VkImageViewCaptureDescriptorDataInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[620])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetLatencyTimingsNV(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1009, a2, n2);  /* VkGetLatencyMarkerInfoNV */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[623])(a0, a1, h2);
+    vkc_out_post(1009, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryAndroidHardwareBufferANDROID(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 297, a1, 1);  /* VkMemoryGetAndroidHardwareBufferInfoANDROID */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[624])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryFdKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 206, a1, 1);  /* VkMemoryGetFdInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[625])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryFdPropertiesKHR(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 205, a3, n3);  /* VkMemoryFdPropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[626])(a0, a1, a2, h3);
+    vkc_out_post(205, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryHostPointerPropertiesEXT(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 424, a3, n3);  /* VkMemoryHostPointerPropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, const void *))vk_slot[627])(a0, a1, a2, h3);
+    vkc_out_post(424, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryMetalHandleEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1203, a1, 1);  /* VkMemoryGetMetalHandleInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[628])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryMetalHandlePropertiesEXT(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1202, a3, n3);  /* VkMemoryMetalHandlePropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, const void *))vk_slot[629])(a0, a1, a2, h3);
+    vkc_out_post(1202, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryNativeBufferOHOS(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 896, a1, 1);  /* VkMemoryGetNativeBufferInfoOHOS */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[630])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryRemoteAddressNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 786, a1, 1);  /* VkMemoryGetRemoteAddressInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[631])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemorySciBufNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 800, a1, 1);  /* VkMemoryGetSciBufInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[632])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryWin32HandleKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 203, a1, 1);  /* VkMemoryGetWin32HandleInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[633])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryWin32HandlePropertiesKHR(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 202, a3, n3);  /* VkMemoryWin32HandlePropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[635])(a0, a1, a2, h3);
+    vkc_out_post(202, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryZirconHandleFUCHSIA(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 769, a1, 1);  /* VkMemoryGetZirconHandleInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[636])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetMemoryZirconHandlePropertiesFUCHSIA(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 768, a3, n3);  /* VkMemoryZirconHandlePropertiesFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[637])(a0, a1, a2, h3);
+    vkc_out_post(768, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetMicromapBuildSizesEXT(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 828, a2, 1);  /* VkMicromapBuildInfoEXT */
+    void *h3 = vkc_out_pre(&A, 836, a3, n3);  /* VkMicromapBuildSizesInfoEXT */
+    ((void(*)(uint32_t, uint32_t, const void *, const void *))vk_slot[638])(a0, a1, h2, h3);
+    vkc_out_post(836, h3, a3, n3);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetNativeBufferPropertiesOHOS(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 893, a2, n2);  /* VkNativeBufferPropertiesOHOS */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[639])(a0, a1, h2);
+    vkc_out_post(893, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPartitionedAccelerationStructuresBuildSizesNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1151, a1, 1);  /* VkPartitionedAccelerationStructureInstancesInputNV */
+    void *h2 = vkc_out_pre(&A, 370, a2, n2);  /* VkAccelerationStructureBuildSizesInfoKHR */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[640])(a0, h1, h2);
+    vkc_out_post(370, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPastPresentationTimingEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 467, a1, 1);  /* VkPastPresentationTimingInfoEXT */
+    void *h2 = vkc_out_pre(&A, 468, a2, n2);  /* VkPastPresentationTimingPropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[641])(a0, h1, h2);
+    vkc_out_post(468, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPastPresentationTimingGOOGLE(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1312, a3, n3);  /* VkPastPresentationTimingGOOGLE */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[642])(a0, a1, a2, h3);
+    vkc_out_post(1312, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPerformanceParameterINTEL(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1313, a2, n2);  /* VkPerformanceValueINTEL */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[643])(a0, a1, h2);
+    vkc_out_post(1313, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1195, a2, n2);  /* VkCooperativeMatrixFlexibleDimensionsPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[646])(a0, a1, h2);
+    vkc_out_post(1195, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceCooperativeMatrixProperties2EXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1256, a1, 1);  /* VkPhysicalDeviceCooperativeMatrixInfo2EXT */
+    void *h3 = vkc_out_pre(&A, 1257, a3, n3);  /* VkCooperativeMatrixProperties2EXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[647])(a0, h1, a2, h3);
+    vkc_out_post(1257, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1016, a2, n2);  /* VkCooperativeMatrixPropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[648])(a0, a1, h2);
+    vkc_out_post(1016, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceCooperativeMatrixPropertiesNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 525, a2, n2);  /* VkCooperativeMatrixPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[649])(a0, a1, h2);
+    vkc_out_post(525, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceCooperativeVectorPropertiesNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 994, a2, n2);  /* VkCooperativeVectorPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[650])(a0, a1, h2);
+    vkc_out_post(994, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceDisplayPlaneProperties2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 280, a2, n2);  /* VkDisplayPlaneProperties2KHR */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[653])(a0, a1, h2);
+    vkc_out_post(280, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceDisplayPlanePropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1303, a2, n2);  /* VkDisplayPlanePropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[654])(a0, a1, h2);
+    vkc_out_post(1303, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceDisplayProperties2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 279, a2, n2);  /* VkDisplayProperties2KHR */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[655])(a0, a1, h2);
+    vkc_out_post(279, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalBufferProperties(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 194, a1, 1);  /* VkPhysicalDeviceExternalBufferInfo */
+    void *h2 = vkc_out_pre(&A, 195, a2, n2);  /* VkExternalBufferProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[657])(a0, h1, h2);
+    vkc_out_post(195, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalBufferPropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 194, a1, 1);  /* VkPhysicalDeviceExternalBufferInfo */
+    void *h2 = vkc_out_pre(&A, 195, a2, n2);  /* VkExternalBufferProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[658])(a0, h1, h2);
+    vkc_out_post(195, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalFenceProperties(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 255, a1, 1);  /* VkPhysicalDeviceExternalFenceInfo */
+    void *h2 = vkc_out_pre(&A, 256, a2, n2);  /* VkExternalFenceProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[659])(a0, h1, h2);
+    vkc_out_post(256, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalFencePropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 255, a1, 1);  /* VkPhysicalDeviceExternalFenceInfo */
+    void *h2 = vkc_out_pre(&A, 256, a2, n2);  /* VkExternalFenceProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[660])(a0, h1, h2);
+    vkc_out_post(256, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceExternalImageFormatPropertiesNV(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6, void * a7)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n7 = a7 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h7 = vkc_out_pre(&A, 1305, a7, n7);  /* VkExternalImageFormatPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const void *))vk_slot[661])(a0, a1, a2, a3, a4, a5, a6, h7);
+    vkc_out_post(1305, h7, a7, n7);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceExternalMemorySciBufPropertiesNV(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 801, a3, n3);  /* VkMemorySciBufPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[662])(a0, a1, a2, h3);
+    vkc_out_post(801, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalSemaphoreProperties(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 208, a1, 1);  /* VkPhysicalDeviceExternalSemaphoreInfo */
+    void *h2 = vkc_out_pre(&A, 209, a2, n2);  /* VkExternalSemaphoreProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[663])(a0, h1, h2);
+    vkc_out_post(209, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalSemaphorePropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 208, a1, 1);  /* VkPhysicalDeviceExternalSemaphoreInfo */
+    void *h2 = vkc_out_pre(&A, 209, a2, n2);  /* VkExternalSemaphoreProperties */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[664])(a0, h1, h2);
+    vkc_out_post(209, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceExternalTensorPropertiesARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 925, a1, 1);  /* VkPhysicalDeviceExternalTensorInfoARM */
+    void *h2 = vkc_out_pre(&A, 926, a2, n2);  /* VkExternalTensorPropertiesARM */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[665])(a0, h1, h2);
+    vkc_out_post(926, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceFeatures2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 159, a1, n1);  /* VkPhysicalDeviceFeatures2 */
+    ((void(*)(uint32_t, const void *))vk_slot[667])(a0, h1);
+    vkc_out_post(159, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceFeatures2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 159, a1, n1);  /* VkPhysicalDeviceFeatures2 */
+    ((void(*)(uint32_t, const void *))vk_slot[668])(a0, h1);
+    vkc_out_post(159, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceFormatProperties2(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 161, a2, n2);  /* VkFormatProperties2 */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[670])(a0, a1, h2);
+    vkc_out_post(161, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceFormatProperties2KHR(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 161, a2, n2);  /* VkFormatProperties2 */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[671])(a0, a1, h2);
+    vkc_out_post(161, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceFragmentShadingRatesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 497, a2, n2);  /* VkPhysicalDeviceFragmentShadingRateKHR */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[672])(a0, a1, h2);
+    vkc_out_post(497, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceImageFormatProperties2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 163, a1, 1);  /* VkPhysicalDeviceImageFormatInfo2 */
+    void *h2 = vkc_out_pre(&A, 162, a2, n2);  /* VkImageFormatProperties2 */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[674])(a0, h1, h2);
+    vkc_out_post(162, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceImageFormatProperties2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 163, a1, 1);  /* VkPhysicalDeviceImageFormatInfo2 */
+    void *h2 = vkc_out_pre(&A, 162, a2, n2);  /* VkImageFormatProperties2 */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[675])(a0, h1, h2);
+    vkc_out_post(162, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceMemoryProperties(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 1315, a1, n1);  /* VkPhysicalDeviceMemoryProperties */
+    ((void(*)(uint32_t, const void *))vk_slot[676])(a0, h1);
+    vkc_out_post(1315, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceMemoryProperties2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 165, a1, n1);  /* VkPhysicalDeviceMemoryProperties2 */
+    ((void(*)(uint32_t, const void *))vk_slot[677])(a0, h1);
+    vkc_out_post(165, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceMemoryProperties2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 165, a1, n1);  /* VkPhysicalDeviceMemoryProperties2 */
+    ((void(*)(uint32_t, const void *))vk_slot[678])(a0, h1);
+    vkc_out_post(165, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceMultisamplePropertiesEXT(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 338, a2, n2);  /* VkMultisamplePropertiesEXT */
+    ((void(*)(uint32_t, uint32_t, const void *))vk_slot[679])(a0, a1, h2);
+    vkc_out_post(338, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceOpticalFlowImageFormatsNV(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 940, a1, 1);  /* VkOpticalFlowImageFormatInfoNV */
+    void *h3 = vkc_out_pre(&A, 941, a3, n3);  /* VkOpticalFlowImageFormatPropertiesNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[680])(a0, h1, a2, h3);
+    vkc_out_post(941, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceProperties(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 1316, a1, n1);  /* VkPhysicalDeviceProperties */
+    ((void(*)(uint32_t, const void *))vk_slot[682])(a0, h1);
+    vkc_out_post(1316, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceProperties2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 160, a1, n1);  /* VkPhysicalDeviceProperties2 */
+    ((void(*)(uint32_t, const void *))vk_slot[683])(a0, h1);
+    vkc_out_post(160, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceProperties2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 160, a1, n1);  /* VkPhysicalDeviceProperties2 */
+    ((void(*)(uint32_t, const void *))vk_slot[684])(a0, h1);
+    vkc_out_post(160, h1, a1, n1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphEngineOperationPropertiesARM(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1036, a2, 1);  /* VkQueueFamilyDataGraphPropertiesARM */
+    void *h3 = vkc_out_pre(&A, 1287, a3, n3);  /* VkBaseOutStructure */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, const void *))vk_slot[685])(a0, a1, h2, h3);
+    vkc_out_post(1287, h3, a3, n3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphOpticalFlowImageFormatsARM(uint32_t a0, uint32_t a1, void * a2, void * a3, void * a4, void * a5)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n5 = a5 ? (size_t)(a4 ? *(uint32_t *)a4 : 0) : 0;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1036, a2, 1);  /* VkQueueFamilyDataGraphPropertiesARM */
+    const void *h3 = vkc_in(&A, 1241, a3, 1);  /* VkDataGraphOpticalFlowImageFormatInfoARM */
+    void *h5 = vkc_out_pre(&A, 1242, a5, n5);  /* VkDataGraphOpticalFlowImageFormatPropertiesARM */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, const void *, void *, const void *))vk_slot[686])(a0, a1, h2, h3, a4, h5);
+    vkc_out_post(1242, h5, a5, (a4 && *(uint32_t *)a4 < n5 ? *(uint32_t *)a4 : n5));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphProcessingEnginePropertiesARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1037, a1, 1);  /* VkPhysicalDeviceQueueFamilyDataGraphProcessingEngineInfoARM */
+    void *h2 = vkc_out_pre(&A, 1035, a2, n2);  /* VkQueueFamilyDataGraphProcessingEnginePropertiesARM */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[687])(a0, h1, h2);
+    vkc_out_post(1035, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 1036, a3, n3);  /* VkQueueFamilyDataGraphPropertiesARM */
+    r = ((uint32_t(*)(uint32_t, uint32_t, void *, const void *))vk_slot[688])(a0, a1, a2, h3);
+    vkc_out_post(1036, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 265, a1, 1);  /* VkQueryPoolPerformanceCreateInfoKHR */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[689])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyProperties2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 164, a2, n2);  /* VkQueueFamilyProperties2 */
+    ((void(*)(uint32_t, void *, const void *))vk_slot[691])(a0, a1, h2);
+    vkc_out_post(164, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceQueueFamilyProperties2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 164, a2, n2);  /* VkQueueFamilyProperties2 */
+    ((void(*)(uint32_t, void *, const void *))vk_slot[692])(a0, a1, h2);
+    vkc_out_post(164, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSciSyncAttributesNV(uint32_t a0, void * a1, uint32_t a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 793, a1, 1);  /* VkSciSyncAttributesInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, uint32_t))vk_slot[695])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 167, a1, 1);  /* VkPhysicalDeviceSparseImageFormatInfo2 */
+    void *h3 = vkc_out_pre(&A, 166, a3, n3);  /* VkSparseImageFormatProperties2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[698])(a0, h1, a2, h3);
+    vkc_out_post(166, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2KHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 167, a1, 1);  /* VkPhysicalDeviceSparseImageFormatInfo2 */
+    void *h3 = vkc_out_pre(&A, 166, a3, n3);  /* VkSparseImageFormatProperties2 */
+    ((void(*)(uint32_t, const void *, void *, const void *))vk_slot[699])(a0, h1, a2, h3);
+    vkc_out_post(166, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 529, a2, n2);  /* VkFramebufferMixedSamplesCombinationNV */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[700])(a0, a1, h2);
+    vkc_out_post(529, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSurfaceCapabilities2EXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 226, a2, n2);  /* VkSurfaceCapabilities2EXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[701])(a0, a1, h2);
+    vkc_out_post(226, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSurfaceCapabilities2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 275, a1, 1);  /* VkPhysicalDeviceSurfaceInfo2KHR */
+    void *h2 = vkc_out_pre(&A, 276, a2, n2);  /* VkSurfaceCapabilities2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[702])(a0, h1, h2);
+    vkc_out_post(276, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSurfaceFormats2KHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 275, a1, 1);  /* VkPhysicalDeviceSurfaceInfo2KHR */
+    void *h3 = vkc_out_pre(&A, 277, a3, n3);  /* VkSurfaceFormat2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[704])(a0, h1, a2, h3);
+    vkc_out_post(277, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceSurfacePresentModes2EXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 275, a1, 1);  /* VkPhysicalDeviceSurfaceInfo2KHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, void *))vk_slot[706])(a0, h1, a2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceToolProperties(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 520, a2, n2);  /* VkPhysicalDeviceToolProperties */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[709])(a0, a1, h2);
+    vkc_out_post(520, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceToolPropertiesEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 520, a2, n2);  /* VkPhysicalDeviceToolProperties */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[710])(a0, a1, h2);
+    vkc_out_post(520, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceVideoCapabilitiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 73, a1, 1);  /* VkVideoProfileInfoKHR */
+    void *h2 = vkc_out_pre(&A, 74, a2, n2);  /* VkVideoCapabilitiesKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[712])(a0, h1, h2);
+    vkc_out_post(74, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 627, a1, 1);  /* VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR */
+    void *h2 = vkc_out_pre(&A, 628, a2, n2);  /* VkVideoEncodeQualityLevelPropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[713])(a0, h1, h2);
+    vkc_out_post(628, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPhysicalDeviceVideoFormatPropertiesKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 87, a1, 1);  /* VkPhysicalDeviceVideoFormatInfoKHR */
+    void *h3 = vkc_out_pre(&A, 88, a3, n3);  /* VkVideoFormatPropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[714])(a0, h1, a2, h3);
+    vkc_out_post(88, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelineBinaryDataKHR(uint32_t a0, void * a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 977, a1, 1);  /* VkPipelineBinaryDataInfoKHR */
+    void *h2 = vkc_out_pre(&A, 974, a2, n2);  /* VkPipelineBinaryKeyKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *, void *))vk_slot[719])(a0, h1, h2, a3, a4);
+    vkc_out_post(974, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelineExecutableInternalRepresentationsKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 554, a1, 1);  /* VkPipelineExecutableInfoKHR */
+    void *h3 = vkc_out_pre(&A, 556, a3, n3);  /* VkPipelineExecutableInternalRepresentationKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[721])(a0, h1, a2, h3);
+    vkc_out_post(556, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelineExecutablePropertiesKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 552, a1, 1);  /* VkPipelineInfoKHR */
+    void *h3 = vkc_out_pre(&A, 553, a3, n3);  /* VkPipelineExecutablePropertiesKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[722])(a0, h1, a2, h3);
+    vkc_out_post(553, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelineExecutableStatisticsKHR(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 554, a1, 1);  /* VkPipelineExecutableInfoKHR */
+    void *h3 = vkc_out_pre(&A, 555, a3, n3);  /* VkPipelineExecutableStatisticKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *, const void *))vk_slot[723])(a0, h1, a2, h3);
+    vkc_out_post(555, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint64_t WINAPI vk_c_vkGetPipelineIndirectDeviceAddressNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint64_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 879, a1, 1);  /* VkPipelineIndirectDeviceAddressInfoNV */
+    r = ((uint64_t(*)(uint32_t, const void *))vk_slot[724])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetPipelineIndirectMemoryRequirementsNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 29, a1, 1);  /* VkComputePipelineCreateInfo */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[725])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelineKeyKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 978, a1, 1);  /* VkPipelineCreateInfoKHR */
+    void *h2 = vkc_out_pre(&A, 974, a2, n2);  /* VkPipelineBinaryKeyKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[726])(a0, h1, h2);
+    vkc_out_post(974, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetPipelinePropertiesEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 552, a1, 1);  /* VkPipelineInfoKHR */
+    void *h2 = vkc_out_pre(&A, 1287, a2, n2);  /* VkBaseOutStructure */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[727])(a0, h1, h2);
+    vkc_out_post(1287, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetQueueCheckpointData2NV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 676, a2, n2);  /* VkCheckpointData2NV */
+    ((void(*)(uint32_t, void *, const void *))vk_slot[731])(a0, a1, h2);
+    vkc_out_post(676, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetQueueCheckpointDataNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)(a1 ? *(uint32_t *)a1 : 0) : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 454, a2, n2);  /* VkCheckpointDataNV */
+    ((void(*)(uint32_t, void *, const void *))vk_slot[732])(a0, a1, h2);
+    vkc_out_post(454, h2, a2, (a1 && *(uint32_t *)a1 < n2 ? *(uint32_t *)a1 : n2));
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetRenderingAreaGranularity(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 952, a1, 1);  /* VkRenderingAreaInfo */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[740])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetRenderingAreaGranularityKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 952, a1, 1);  /* VkRenderingAreaInfo */
+    ((void(*)(uint32_t, const void *, void *))vk_slot[741])(a0, h1, a2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetSamplerOpaqueCaptureDescriptorDataEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 685, a1, 1);  /* VkSamplerCaptureDescriptorDataInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[742])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetScreenBufferPropertiesQNX(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 1079, a2, n2);  /* VkScreenBufferPropertiesQNX */
+    r = ((uint32_t(*)(uint32_t, void *, const void *))vk_slot[743])(a0, a1, h2);
+    vkc_out_post(1079, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetSemaphoreFdKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 216, a1, 1);  /* VkSemaphoreGetFdInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[746])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetSemaphoreSciSyncObjNV(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 796, a1, 1);  /* VkSemaphoreGetSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[747])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetSemaphoreWin32HandleKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 214, a1, 1);  /* VkSemaphoreGetWin32HandleInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[748])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetSemaphoreZirconHandleFUCHSIA(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 771, a1, 1);  /* VkSemaphoreGetZirconHandleInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[749])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetShaderModuleCreateInfoIdentifierEXT(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 16, a1, 1);  /* VkShaderModuleCreateInfo */
+    void *h2 = vkc_out_pre(&A, 937, a2, n2);  /* VkShaderModuleIdentifierEXT */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[753])(a0, h1, h2);
+    vkc_out_post(937, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkGetShaderModuleIdentifierEXT(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 937, a2, n2);  /* VkShaderModuleIdentifierEXT */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[754])(a0, a1, h2);
+    vkc_out_post(937, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetSwapchainTimeDomainPropertiesEXT(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 464, a2, n2);  /* VkSwapchainTimeDomainPropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, void *))vk_slot[762])(a0, a1, h2, a3);
+    vkc_out_post(464, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetSwapchainTimingPropertiesEXT(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h2 = vkc_out_pre(&A, 463, a2, n2);  /* VkSwapchainTimingPropertiesEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, void *))vk_slot[763])(a0, a1, h2, a3);
+    vkc_out_post(463, h2, a2, n2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkGetTensorMemoryRequirementsARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    size_t n2 = a2 ? (size_t)1 : 0;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 917, a1, 1);  /* VkTensorMemoryRequirementsInfoARM */
+    void *h2 = vkc_out_pre(&A, 346, a2, n2);  /* VkMemoryRequirements2 */
+    ((void(*)(uint32_t, const void *, const void *))vk_slot[764])(a0, h1, h2);
+    vkc_out_post(346, h2, a2, n2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkGetTensorOpaqueCaptureDescriptorDataARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 931, a1, 1);  /* VkTensorCaptureDescriptorDataInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[766])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetTensorViewOpaqueCaptureDescriptorDataARM(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 932, a1, 1);  /* VkTensorViewCaptureDescriptorDataInfoARM */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[767])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkGetVideoSessionMemoryRequirementsKHR(uint32_t a0, uint64_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n3 = a3 ? (size_t)(a2 ? *(uint32_t *)a2 : 0) : 0;
+    vkc_init(&A);
+    void *h3 = vkc_out_pre(&A, 76, a3, n3);  /* VkVideoSessionMemoryRequirementsKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, void *, const void *))vk_slot[769])(a0, a1, a2, h3);
+    vkc_out_post(76, h3, a3, (a2 && *(uint32_t *)a2 < n3 ? *(uint32_t *)a2 : n3));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportFenceFdKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 261, a1, 1);  /* VkImportFenceFdInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[771])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportFenceSciSyncFenceNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 790, a1, 1);  /* VkImportFenceSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[772])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportFenceSciSyncObjNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 790, a1, 1);  /* VkImportFenceSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[773])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportFenceWin32HandleKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 258, a1, 1);  /* VkImportFenceWin32HandleInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[774])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportSemaphoreFdKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 215, a1, 1);  /* VkImportSemaphoreFdInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[775])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportSemaphoreSciSyncObjNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 794, a1, 1);  /* VkImportSemaphoreSciSyncInfoNV */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[776])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportSemaphoreWin32HandleKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 211, a1, 1);  /* VkImportSemaphoreWin32HandleInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[777])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkImportSemaphoreZirconHandleFUCHSIA(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 770, a1, 1);  /* VkImportSemaphoreZirconHandleInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[778])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkInitializePerformanceApiINTEL(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 474, a1, 1);  /* VkInitializePerformanceApiInfoINTEL */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[779])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkInvalidateMappedMemoryRanges(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 6, a2, a1);  /* VkMappedMemoryRange */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[780])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkLatencySleepNV(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1007, a2, 1);  /* VkLatencySleepInfoNV */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[782])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkMapMemory2(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 567, a1, 1);  /* VkMemoryMapInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[784])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkMapMemory2KHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 567, a1, 1);  /* VkMemoryMapInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, void *))vk_slot[785])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkQueueBeginDebugUtilsLabelEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 290, a1, 1);  /* VkDebugUtilsLabelEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[788])(a0, h1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkQueueBindSparse(uint32_t a0, uint32_t a1, void * a2, uint64_t a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 7, a2, a1);  /* VkBindSparseInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, uint64_t))vk_slot[789])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkQueueInsertDebugUtilsLabelEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 290, a1, 1);  /* VkDebugUtilsLabelEXT */
+    ((void(*)(uint32_t, const void *))vk_slot[791])(a0, h1);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkQueueNotifyOutOfBandNV(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 1012, a1, 1);  /* VkOutOfBandQueueTypeInfoNV */
+    ((void(*)(uint32_t, const void *))vk_slot[793])(a0, h1);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkQueuePresentKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 56, a1, 1);  /* VkPresentInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[794])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkQueueSetPerfHintQCOM(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 634, a1, 1);  /* VkPerfHintInfoQCOM */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[795])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkQueueSubmit(uint32_t a0, uint32_t a1, void * a2, uint64_t a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 4, a2, a1);  /* VkSubmitInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, uint64_t))vk_slot[799])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkQueueSubmit2(uint32_t a0, uint32_t a1, void * a2, uint64_t a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 671, a2, a1);  /* VkSubmitInfo2 */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, uint64_t))vk_slot[800])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkQueueSubmit2KHR(uint32_t a0, uint32_t a1, void * a2, uint64_t a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 671, a2, a1);  /* VkSubmitInfo2 */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, uint64_t))vk_slot[801])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkRegisterCustomBorderColorEXT(uint32_t a0, void * a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 607, a1, 1);  /* VkSamplerCustomBorderColorCreateInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, uint32_t, void *))vk_slot[803])(a0, h1, a2, a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkRegisterDeviceEventEXT(uint32_t a0, void * a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 228, a1, 1);  /* VkDeviceEventInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *, void *))vk_slot[804])(a0, h1, aw_vk_alloc_conv(a2), a3);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkRegisterDisplayEventEXT(uint32_t a0, uint64_t a1, void * a2, void * a3, void * a4)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 229, a2, 1);  /* VkDisplayEventInfoEXT */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *, const void *, void *))vk_slot[805])(a0, a1, h2, aw_vk_alloc_conv(a3), a4);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkReleaseCapturedPipelineDataKHR(uint32_t a0, void * a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 976, a1, 1);  /* VkReleaseCapturedPipelineDataInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *, const void *))vk_slot[806])(a0, h1, aw_vk_alloc_conv(a2));
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkReleaseSwapchainImagesEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 581, a1, 1);  /* VkReleaseSwapchainImagesInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[811])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkReleaseSwapchainImagesKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 581, a1, 1);  /* VkReleaseSwapchainImagesInfoKHR */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[812])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSetBufferCollectionBufferConstraintsFUCHSIA(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 776, a2, 1);  /* VkBufferConstraintsInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[821])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSetBufferCollectionImageConstraintsFUCHSIA(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 778, a2, 1);  /* VkImageConstraintsInfoFUCHSIA */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[822])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSetDebugUtilsObjectNameEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 288, a1, 1);  /* VkDebugUtilsObjectNameInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[823])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSetDebugUtilsObjectTagEXT(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 289, a1, 1);  /* VkDebugUtilsObjectTagInfoEXT */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[824])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSetGpaDeviceClockModeAMD(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    size_t n1 = a1 ? (size_t)1 : 0;
+    vkc_init(&A);
+    void *h1 = vkc_out_pre(&A, 306, a1, n1);  /* VkGpaDeviceClockModeInfoAMD */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[827])(a0, h1);
+    vkc_out_post(306, h1, a1, n1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkSetHdrMetadataEXT(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 241, a3, a1);  /* VkHdrMetadataEXT */
+    ((void(*)(uint32_t, uint32_t, void *, const void *))vk_slot[828])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkSetLatencyMarkerNV(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1008, a2, 1);  /* VkSetLatencyMarkerInfoNV */
+    ((void(*)(uint32_t, uint64_t, const void *))vk_slot[830])(a0, a1, h2);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkSetLatencySleepModeNV(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 1006, a2, 1);  /* VkLatencySleepModeInfoNV */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[832])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSignalSemaphore(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 461, a1, 1);  /* VkSemaphoreSignalInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[838])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkSignalSemaphoreKHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 461, a1, 1);  /* VkSemaphoreSignalInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[839])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkSubmitDebugUtilsMessageEXT(uint32_t a0, uint32_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 291, a3, 1);  /* VkDebugUtilsMessengerCallbackDataEXT */
+    ((void(*)(uint32_t, uint32_t, uint32_t, const void *))vk_slot[840])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkTransitionImageLayout(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 563, a2, a1);  /* VkHostImageLayoutTransitionInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[841])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkTransitionImageLayoutEXT(uint32_t a0, uint32_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 563, a2, a1);  /* VkHostImageLayoutTransitionInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *))vk_slot[842])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkUnmapMemory2(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 568, a1, 1);  /* VkMemoryUnmapInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[847])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkUnmapMemory2KHR(uint32_t a0, void * a1)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 568, a1, 1);  /* VkMemoryUnmapInfo */
+    r = ((uint32_t(*)(uint32_t, const void *))vk_slot[848])(a0, h1);
+    vkc_done(&A);
+    return r;
+}
+static VKA void WINAPI vk_c_vkUpdateDescriptorSets(uint32_t a0, uint32_t a1, void * a2, uint32_t a3, void * a4)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 35, a2, a1);  /* VkWriteDescriptorSet */
+    const void *h4 = vkc_in(&A, 36, a4, a3);  /* VkCopyDescriptorSet */
+    ((void(*)(uint32_t, uint32_t, const void *, uint32_t, const void *))vk_slot[852])(a0, a1, h2, a3, h4);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkUpdateIndirectExecutionSetPipelineEXT(uint32_t a0, uint64_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 1161, a3, a2);  /* VkWriteIndirectExecutionSetPipelineEXT */
+    ((void(*)(uint32_t, uint64_t, uint32_t, const void *))vk_slot[853])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA void WINAPI vk_c_vkUpdateIndirectExecutionSetShaderEXT(uint32_t a0, uint64_t a1, uint32_t a2, void * a3)
+{
+    struct vkc_arena A;
+    vkc_init(&A);
+    const void *h3 = vkc_in(&A, 1162, a3, a2);  /* VkWriteIndirectExecutionSetShaderEXT */
+    ((void(*)(uint32_t, uint64_t, uint32_t, const void *))vk_slot[854])(a0, a1, a2, h3);
+    vkc_done(&A);
+}
+static VKA uint32_t WINAPI vk_c_vkUpdateVideoSessionParametersKHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 80, a2, 1);  /* VkVideoSessionParametersUpdateInfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[855])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkWaitForPresent2KHR(uint32_t a0, uint64_t a1, void * a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 966, a2, 1);  /* VkPresentWait2InfoKHR */
+    r = ((uint32_t(*)(uint32_t, uint64_t, const void *))vk_slot[857])(a0, a1, h2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkWaitSemaphores(uint32_t a0, void * a1, uint64_t a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 460, a1, 1);  /* VkSemaphoreWaitInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, uint64_t))vk_slot[859])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkWaitSemaphoresKHR(uint32_t a0, void * a1, uint64_t a2)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h1 = vkc_in(&A, 460, a1, 1);  /* VkSemaphoreWaitInfo */
+    r = ((uint32_t(*)(uint32_t, const void *, uint64_t))vk_slot[860])(a0, h1, a2);
+    vkc_done(&A);
+    return r;
+}
+static VKA uint32_t WINAPI vk_c_vkWriteSamplerDescriptorsEXT(uint32_t a0, uint32_t a1, void * a2, void * a3)
+{
+    struct vkc_arena A;
+    uint32_t r;
+    vkc_init(&A);
+    const void *h2 = vkc_in(&A, 31, a2, a1);  /* VkSamplerCreateInfo */
+    r = ((uint32_t(*)(uint32_t, uint32_t, const void *, void *))vk_slot[864])(a0, a1, h2, a3);
+    vkc_done(&A);
+    return r;
+}
+
+__asm__(
+    ".text\n"
+    ".p2align 4\n"
+    "aw_vk_pass_4:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $16, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $4\n"
+    ".p2align 4\n"
+    "aw_vk_pass_8:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $16, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $8\n"
+    ".p2align 4\n"
+    "aw_vk_pass_10:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $16, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $10\n"
+    ".p2align 4\n"
+    "aw_vk_pass_12:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $16, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $12\n"
+    ".p2align 4\n"
+    "aw_vk_pass_16:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $16, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $16\n"
+    ".p2align 4\n"
+    "aw_vk_pass_20:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $32, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $20\n"
+    ".p2align 4\n"
+    "aw_vk_pass_24:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $32, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $24\n"
+    ".p2align 4\n"
+    "aw_vk_pass_28:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $32, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $28\n"
+    ".p2align 4\n"
+    "aw_vk_pass_32:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $32, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $32\n"
+    ".p2align 4\n"
+    "aw_vk_pass_36:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $48, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    mov 40(%ebp), %edx\n"
+    "    mov %edx, 32(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $36\n"
+    ".p2align 4\n"
+    "aw_vk_pass_40:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $48, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    mov 40(%ebp), %edx\n"
+    "    mov %edx, 32(%esp)\n"
+    "    mov 44(%ebp), %edx\n"
+    "    mov %edx, 36(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $40\n"
+    ".p2align 4\n"
+    "aw_vk_pass_44:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $48, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    mov 40(%ebp), %edx\n"
+    "    mov %edx, 32(%esp)\n"
+    "    mov 44(%ebp), %edx\n"
+    "    mov %edx, 36(%esp)\n"
+    "    mov 48(%ebp), %edx\n"
+    "    mov %edx, 40(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $44\n"
+    ".p2align 4\n"
+    "aw_vk_pass_48:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $48, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    mov 40(%ebp), %edx\n"
+    "    mov %edx, 32(%esp)\n"
+    "    mov 44(%ebp), %edx\n"
+    "    mov %edx, 36(%esp)\n"
+    "    mov 48(%ebp), %edx\n"
+    "    mov %edx, 40(%esp)\n"
+    "    mov 52(%ebp), %edx\n"
+    "    mov %edx, 44(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $48\n"
+    ".p2align 4\n"
+    "aw_vk_pass_104:\n"
+    "    push %ebp\n"
+    "    mov %esp, %ebp\n"
+    "    push %esi\n"
+    "    push %edi\n"
+    "    mov %eax, %esi\n"
+    "    mov %ecx, %edi\n"
+    "    sub $112, %esp\n"
+    "    and $-16, %esp\n"
+    "    mov 8(%ebp), %edx\n"
+    "    mov %edx, 0(%esp)\n"
+    "    mov 12(%ebp), %edx\n"
+    "    mov %edx, 4(%esp)\n"
+    "    mov 16(%ebp), %edx\n"
+    "    mov %edx, 8(%esp)\n"
+    "    mov 20(%ebp), %edx\n"
+    "    mov %edx, 12(%esp)\n"
+    "    mov 24(%ebp), %edx\n"
+    "    mov %edx, 16(%esp)\n"
+    "    mov 28(%ebp), %edx\n"
+    "    mov %edx, 20(%esp)\n"
+    "    mov 32(%ebp), %edx\n"
+    "    mov %edx, 24(%esp)\n"
+    "    mov 36(%ebp), %edx\n"
+    "    mov %edx, 28(%esp)\n"
+    "    mov 40(%ebp), %edx\n"
+    "    mov %edx, 32(%esp)\n"
+    "    mov 44(%ebp), %edx\n"
+    "    mov %edx, 36(%esp)\n"
+    "    mov 48(%ebp), %edx\n"
+    "    mov %edx, 40(%esp)\n"
+    "    mov 52(%ebp), %edx\n"
+    "    mov %edx, 44(%esp)\n"
+    "    mov 56(%ebp), %edx\n"
+    "    mov %edx, 48(%esp)\n"
+    "    mov 60(%ebp), %edx\n"
+    "    mov %edx, 52(%esp)\n"
+    "    mov 64(%ebp), %edx\n"
+    "    mov %edx, 56(%esp)\n"
+    "    mov 68(%ebp), %edx\n"
+    "    mov %edx, 60(%esp)\n"
+    "    mov 72(%ebp), %edx\n"
+    "    mov %edx, 64(%esp)\n"
+    "    mov 76(%ebp), %edx\n"
+    "    mov %edx, 68(%esp)\n"
+    "    mov 80(%ebp), %edx\n"
+    "    mov %edx, 72(%esp)\n"
+    "    mov 84(%ebp), %edx\n"
+    "    mov %edx, 76(%esp)\n"
+    "    mov 88(%ebp), %edx\n"
+    "    mov %edx, 80(%esp)\n"
+    "    mov 92(%ebp), %edx\n"
+    "    mov %edx, 84(%esp)\n"
+    "    mov 96(%ebp), %edx\n"
+    "    mov %edx, 88(%esp)\n"
+    "    mov 100(%ebp), %edx\n"
+    "    mov %edx, 92(%esp)\n"
+    "    mov 104(%ebp), %edx\n"
+    "    mov %edx, 96(%esp)\n"
+    "    mov 108(%ebp), %edx\n"
+    "    mov %edx, 100(%esp)\n"
+    "    test %edi, %edi\n"
+    "    jz 1f\n"
+    "    mov (%esp,%edi), %eax\n"
+    "    test %eax, %eax\n"
+    "    jz 1f\n"
+    "    sub $16, %esp\n"
+    "    mov %eax, (%esp)\n"
+    "    call aw_vk_alloc_conv\n"
+    "    add $16, %esp\n"
+    "    mov %eax, (%esp,%edi)\n"
+    "1:\n"
+    "    call *(%esi)\n"
+    "    lea -8(%ebp), %esp\n"
+    "    pop %edi\n"
+    "    pop %esi\n"
+    "    pop %ebp\n"
+    "    ret $104\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireDrmDisplayEXT:\n"
+    "    mov $vk_slot+0, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireFullScreenExclusiveModeEXT:\n"
+    "    mov $vk_slot+4, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireImageANDROID:\n"
+    "    mov $vk_slot+8, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireImageOHOS:\n"
+    "    mov $vk_slot+12, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkAcquireNextImageKHR\n"
+    ".type __aw_vulkan_1_vkAcquireNextImageKHR, @function\n"
+    "__aw_vulkan_1_vkAcquireNextImageKHR:\n"
+    "vk_s_vkAcquireNextImageKHR:\n"
+    "    mov $vk_slot+20, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_40\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireWinrtDisplayNV:\n"
+    "    mov $vk_slot+32, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkAcquireXlibDisplayEXT:\n"
+    "    mov $vk_slot+36, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkBindBufferMemory\n"
+    ".type __aw_vulkan_1_vkBindBufferMemory, @function\n"
+    "__aw_vulkan_1_vkBindBufferMemory:\n"
+    "vk_s_vkBindBufferMemory:\n"
+    "    mov $vk_slot+64, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkBindImageMemory\n"
+    ".type __aw_vulkan_1_vkBindImageMemory, @function\n"
+    "__aw_vulkan_1_vkBindImageMemory:\n"
+    "vk_s_vkBindImageMemory:\n"
+    "    mov $vk_slot+80, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkBindOpticalFlowSessionImageNV:\n"
+    "    mov $vk_slot+92, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkClearShaderInstrumentationMetricsARM:\n"
+    "    mov $vk_slot+112, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBeginGpaSessionAMD:\n"
+    "    mov $vk_slot+136, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBeginQuery\n"
+    ".type __aw_vulkan_1_vkCmdBeginQuery, @function\n"
+    "__aw_vulkan_1_vkCmdBeginQuery:\n"
+    "vk_s_vkCmdBeginQuery:\n"
+    "    mov $vk_slot+144, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBeginQueryIndexedEXT:\n"
+    "    mov $vk_slot+148, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBeginShaderInstrumentationARM:\n"
+    "    mov $vk_slot+172, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBeginTransformFeedbackEXT:\n"
+    "    mov $vk_slot+180, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindDescriptorBufferEmbeddedSamplersEXT:\n"
+    "    mov $vk_slot+192, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindDescriptorSets\n"
+    ".type __aw_vulkan_1_vkCmdBindDescriptorSets, @function\n"
+    "__aw_vulkan_1_vkCmdBindDescriptorSets:\n"
+    "vk_s_vkCmdBindDescriptorSets:\n"
+    "    mov $vk_slot+200, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindIndexBuffer\n"
+    ".type __aw_vulkan_1_vkCmdBindIndexBuffer, @function\n"
+    "__aw_vulkan_1_vkCmdBindIndexBuffer:\n"
+    "vk_s_vkCmdBindIndexBuffer:\n"
+    "    mov $vk_slot+212, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindIndexBuffer2\n"
+    ".type __aw_vulkan_1_vkCmdBindIndexBuffer2, @function\n"
+    "__aw_vulkan_1_vkCmdBindIndexBuffer2:\n"
+    "vk_s_vkCmdBindIndexBuffer2:\n"
+    "    mov $vk_slot+216, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindIndexBuffer2KHR:\n"
+    "    mov $vk_slot+220, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindInvocationMaskHUAWEI:\n"
+    "    mov $vk_slot+228, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindPipeline\n"
+    ".type __aw_vulkan_1_vkCmdBindPipeline, @function\n"
+    "__aw_vulkan_1_vkCmdBindPipeline:\n"
+    "vk_s_vkCmdBindPipeline:\n"
+    "    mov $vk_slot+232, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindPipelineShaderGroupNV:\n"
+    "    mov $vk_slot+236, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindShadersEXT:\n"
+    "    mov $vk_slot+248, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindShadingRateImageNV:\n"
+    "    mov $vk_slot+252, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindTransformFeedbackBuffersEXT:\n"
+    "    mov $vk_slot+264, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindVertexBuffers\n"
+    ".type __aw_vulkan_1_vkCmdBindVertexBuffers, @function\n"
+    "__aw_vulkan_1_vkCmdBindVertexBuffers:\n"
+    "vk_s_vkCmdBindVertexBuffers:\n"
+    "    mov $vk_slot+268, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBindVertexBuffers2\n"
+    ".type __aw_vulkan_1_vkCmdBindVertexBuffers2, @function\n"
+    "__aw_vulkan_1_vkCmdBindVertexBuffers2:\n"
+    "vk_s_vkCmdBindVertexBuffers2:\n"
+    "    mov $vk_slot+272, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdBindVertexBuffers2EXT:\n"
+    "    mov $vk_slot+276, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdBlitImage\n"
+    ".type __aw_vulkan_1_vkCmdBlitImage, @function\n"
+    "__aw_vulkan_1_vkCmdBlitImage:\n"
+    "vk_s_vkCmdBlitImage:\n"
+    "    mov $vk_slot+284, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_40\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdClearAttachments\n"
+    ".type __aw_vulkan_1_vkCmdClearAttachments, @function\n"
+    "__aw_vulkan_1_vkCmdClearAttachments:\n"
+    "vk_s_vkCmdClearAttachments:\n"
+    "    mov $vk_slot+320, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdClearColorImage\n"
+    ".type __aw_vulkan_1_vkCmdClearColorImage, @function\n"
+    "__aw_vulkan_1_vkCmdClearColorImage:\n"
+    "vk_s_vkCmdClearColorImage:\n"
+    "    mov $vk_slot+324, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdClearDepthStencilImage\n"
+    ".type __aw_vulkan_1_vkCmdClearDepthStencilImage, @function\n"
+    "__aw_vulkan_1_vkCmdClearDepthStencilImage:\n"
+    "vk_s_vkCmdClearDepthStencilImage:\n"
+    "    mov $vk_slot+328, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdCopyAccelerationStructureNV:\n"
+    "    mov $vk_slot+344, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdCopyBuffer\n"
+    ".type __aw_vulkan_1_vkCmdCopyBuffer, @function\n"
+    "__aw_vulkan_1_vkCmdCopyBuffer:\n"
+    "vk_s_vkCmdCopyBuffer:\n"
+    "    mov $vk_slot+352, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdCopyBufferToImage\n"
+    ".type __aw_vulkan_1_vkCmdCopyBufferToImage, @function\n"
+    "__aw_vulkan_1_vkCmdCopyBufferToImage:\n"
+    "vk_s_vkCmdCopyBufferToImage:\n"
+    "    mov $vk_slot+364, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdCopyGpaSessionResultsAMD:\n"
+    "    mov $vk_slot+376, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdCopyImage\n"
+    ".type __aw_vulkan_1_vkCmdCopyImage, @function\n"
+    "__aw_vulkan_1_vkCmdCopyImage:\n"
+    "vk_s_vkCmdCopyImage:\n"
+    "    mov $vk_slot+380, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdCopyImageToBuffer\n"
+    ".type __aw_vulkan_1_vkCmdCopyImageToBuffer, @function\n"
+    "__aw_vulkan_1_vkCmdCopyImageToBuffer:\n"
+    "vk_s_vkCmdCopyImageToBuffer:\n"
+    "    mov $vk_slot+392, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdCopyMemoryIndirectNV:\n"
+    "    mov $vk_slot+412, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdCopyMemoryToImageIndirectNV:\n"
+    "    mov $vk_slot+428, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdCopyQueryPoolResults\n"
+    ".type __aw_vulkan_1_vkCmdCopyQueryPoolResults, @function\n"
+    "__aw_vulkan_1_vkCmdCopyQueryPoolResults:\n"
+    "vk_s_vkCmdCopyQueryPoolResults:\n"
+    "    mov $vk_slot+448, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_48\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdCopyQueryPoolResultsToMemoryKHR:\n"
+    "    mov $vk_slot+452, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDebugMarkerEndEXT:\n"
+    "    mov $vk_slot+472, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDecompressMemoryIndirectCountEXT:\n"
+    "    mov $vk_slot+488, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDecompressMemoryIndirectCountNV:\n"
+    "    mov $vk_slot+492, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDecompressMemoryNV:\n"
+    "    mov $vk_slot+496, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDispatch\n"
+    ".type __aw_vulkan_1_vkCmdDispatch, @function\n"
+    "__aw_vulkan_1_vkCmdDispatch:\n"
+    "vk_s_vkCmdDispatch:\n"
+    "    mov $vk_slot+500, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDispatchBase\n"
+    ".type __aw_vulkan_1_vkCmdDispatchBase, @function\n"
+    "__aw_vulkan_1_vkCmdDispatchBase:\n"
+    "vk_s_vkCmdDispatchBase:\n"
+    "    mov $vk_slot+504, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDispatchBaseKHR:\n"
+    "    mov $vk_slot+508, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDispatchGraphIndirectCountAMDX:\n"
+    "    mov $vk_slot+524, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDispatchIndirect\n"
+    ".type __aw_vulkan_1_vkCmdDispatchIndirect, @function\n"
+    "__aw_vulkan_1_vkCmdDispatchIndirect:\n"
+    "vk_s_vkCmdDispatchIndirect:\n"
+    "    mov $vk_slot+528, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDraw\n"
+    ".type __aw_vulkan_1_vkCmdDraw, @function\n"
+    "__aw_vulkan_1_vkCmdDraw:\n"
+    "vk_s_vkCmdDraw:\n"
+    "    mov $vk_slot+540, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawClusterHUAWEI:\n"
+    "    mov $vk_slot+544, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawClusterIndirectHUAWEI:\n"
+    "    mov $vk_slot+548, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDrawIndexed\n"
+    ".type __aw_vulkan_1_vkCmdDrawIndexed, @function\n"
+    "__aw_vulkan_1_vkCmdDrawIndexed:\n"
+    "vk_s_vkCmdDrawIndexed:\n"
+    "    mov $vk_slot+552, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDrawIndexedIndirect\n"
+    ".type __aw_vulkan_1_vkCmdDrawIndexedIndirect, @function\n"
+    "__aw_vulkan_1_vkCmdDrawIndexedIndirect:\n"
+    "vk_s_vkCmdDrawIndexedIndirect:\n"
+    "    mov $vk_slot+556, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDrawIndexedIndirectCount\n"
+    ".type __aw_vulkan_1_vkCmdDrawIndexedIndirectCount, @function\n"
+    "__aw_vulkan_1_vkCmdDrawIndexedIndirectCount:\n"
+    "vk_s_vkCmdDrawIndexedIndirectCount:\n"
+    "    mov $vk_slot+564, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawIndexedIndirectCountAMD:\n"
+    "    mov $vk_slot+572, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawIndexedIndirectCountKHR:\n"
+    "    mov $vk_slot+576, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDrawIndirect\n"
+    ".type __aw_vulkan_1_vkCmdDrawIndirect, @function\n"
+    "__aw_vulkan_1_vkCmdDrawIndirect:\n"
+    "vk_s_vkCmdDrawIndirect:\n"
+    "    mov $vk_slot+580, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawIndirectByteCountEXT:\n"
+    "    mov $vk_slot+592, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdDrawIndirectCount\n"
+    ".type __aw_vulkan_1_vkCmdDrawIndirectCount, @function\n"
+    "__aw_vulkan_1_vkCmdDrawIndirectCount:\n"
+    "vk_s_vkCmdDrawIndirectCount:\n"
+    "    mov $vk_slot+596, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawIndirectCountAMD:\n"
+    "    mov $vk_slot+604, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawIndirectCountKHR:\n"
+    "    mov $vk_slot+608, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksEXT:\n"
+    "    mov $vk_slot+612, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksIndirectCountEXT:\n"
+    "    mov $vk_slot+624, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksIndirectCountNV:\n"
+    "    mov $vk_slot+628, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_44\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksIndirectEXT:\n"
+    "    mov $vk_slot+632, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksIndirectNV:\n"
+    "    mov $vk_slot+636, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMeshTasksNV:\n"
+    "    mov $vk_slot+640, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMultiEXT:\n"
+    "    mov $vk_slot+644, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdDrawMultiIndexedEXT:\n"
+    "    mov $vk_slot+648, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndConditionalRenderingEXT:\n"
+    "    mov $vk_slot+656, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndDebugUtilsLabelEXT:\n"
+    "    mov $vk_slot+660, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndGpaSampleAMD:\n"
+    "    mov $vk_slot+664, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndGpaSessionAMD:\n"
+    "    mov $vk_slot+668, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdEndQuery\n"
+    ".type __aw_vulkan_1_vkCmdEndQuery, @function\n"
+    "__aw_vulkan_1_vkCmdEndQuery:\n"
+    "vk_s_vkCmdEndQuery:\n"
+    "    mov $vk_slot+676, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndQueryIndexedEXT:\n"
+    "    mov $vk_slot+680, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdEndRenderPass\n"
+    ".type __aw_vulkan_1_vkCmdEndRenderPass, @function\n"
+    "__aw_vulkan_1_vkCmdEndRenderPass:\n"
+    "vk_s_vkCmdEndRenderPass:\n"
+    "    mov $vk_slot+684, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdEndRendering\n"
+    ".type __aw_vulkan_1_vkCmdEndRendering, @function\n"
+    "__aw_vulkan_1_vkCmdEndRendering:\n"
+    "vk_s_vkCmdEndRendering:\n"
+    "    mov $vk_slot+696, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndRenderingKHR:\n"
+    "    mov $vk_slot+708, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndShaderInstrumentationARM:\n"
+    "    mov $vk_slot+712, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdEndTransformFeedbackEXT:\n"
+    "    mov $vk_slot+720, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdExecuteCommands\n"
+    ".type __aw_vulkan_1_vkCmdExecuteCommands, @function\n"
+    "__aw_vulkan_1_vkCmdExecuteCommands:\n"
+    "vk_s_vkCmdExecuteCommands:\n"
+    "    mov $vk_slot+728, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdFillBuffer\n"
+    ".type __aw_vulkan_1_vkCmdFillBuffer, @function\n"
+    "__aw_vulkan_1_vkCmdFillBuffer:\n"
+    "vk_s_vkCmdFillBuffer:\n"
+    "    mov $vk_slot+740, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdFillMemoryKHR:\n"
+    "    mov $vk_slot+744, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdInitializeGraphScratchMemoryAMDX:\n"
+    "    mov $vk_slot+748, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdNextSubpass\n"
+    ".type __aw_vulkan_1_vkCmdNextSubpass, @function\n"
+    "__aw_vulkan_1_vkCmdNextSubpass:\n"
+    "vk_s_vkCmdNextSubpass:\n"
+    "    mov $vk_slot+756, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdPushConstants\n"
+    ".type __aw_vulkan_1_vkCmdPushConstants, @function\n"
+    "__aw_vulkan_1_vkCmdPushConstants:\n"
+    "vk_s_vkCmdPushConstants:\n"
+    "    mov $vk_slot+792, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdResetEvent\n"
+    ".type __aw_vulkan_1_vkCmdResetEvent, @function\n"
+    "__aw_vulkan_1_vkCmdResetEvent:\n"
+    "vk_s_vkCmdResetEvent:\n"
+    "    mov $vk_slot+844, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdResetEvent2\n"
+    ".type __aw_vulkan_1_vkCmdResetEvent2, @function\n"
+    "__aw_vulkan_1_vkCmdResetEvent2:\n"
+    "vk_s_vkCmdResetEvent2:\n"
+    "    mov $vk_slot+848, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdResetEvent2KHR:\n"
+    "    mov $vk_slot+852, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdResetQueryPool\n"
+    ".type __aw_vulkan_1_vkCmdResetQueryPool, @function\n"
+    "__aw_vulkan_1_vkCmdResetQueryPool:\n"
+    "vk_s_vkCmdResetQueryPool:\n"
+    "    mov $vk_slot+856, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdResolveImage\n"
+    ".type __aw_vulkan_1_vkCmdResolveImage, @function\n"
+    "__aw_vulkan_1_vkCmdResolveImage:\n"
+    "vk_s_vkCmdResolveImage:\n"
+    "    mov $vk_slot+860, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetAlphaToCoverageEnableEXT:\n"
+    "    mov $vk_slot+872, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetAlphaToOneEnableEXT:\n"
+    "    mov $vk_slot+876, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetAttachmentFeedbackLoopEnableEXT:\n"
+    "    mov $vk_slot+880, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetBlendConstants\n"
+    ".type __aw_vulkan_1_vkCmdSetBlendConstants, @function\n"
+    "__aw_vulkan_1_vkCmdSetBlendConstants:\n"
+    "vk_s_vkCmdSetBlendConstants:\n"
+    "    mov $vk_slot+884, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCheckpointNV:\n"
+    "    mov $vk_slot+888, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoarseSampleOrderNV:\n"
+    "    mov $vk_slot+892, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetColorBlendAdvancedEXT:\n"
+    "    mov $vk_slot+896, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetColorBlendEnableEXT:\n"
+    "    mov $vk_slot+900, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetColorBlendEquationEXT:\n"
+    "    mov $vk_slot+904, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetColorWriteEnableEXT:\n"
+    "    mov $vk_slot+908, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetColorWriteMaskEXT:\n"
+    "    mov $vk_slot+912, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetConservativeRasterizationModeEXT:\n"
+    "    mov $vk_slot+920, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageModulationModeNV:\n"
+    "    mov $vk_slot+924, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageModulationTableEnableNV:\n"
+    "    mov $vk_slot+928, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageModulationTableNV:\n"
+    "    mov $vk_slot+932, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageReductionModeNV:\n"
+    "    mov $vk_slot+936, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageToColorEnableNV:\n"
+    "    mov $vk_slot+940, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCoverageToColorLocationNV:\n"
+    "    mov $vk_slot+944, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetCullMode\n"
+    ".type __aw_vulkan_1_vkCmdSetCullMode, @function\n"
+    "__aw_vulkan_1_vkCmdSetCullMode:\n"
+    "vk_s_vkCmdSetCullMode:\n"
+    "    mov $vk_slot+948, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetCullModeEXT:\n"
+    "    mov $vk_slot+952, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthBias\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthBias, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthBias:\n"
+    "vk_s_vkCmdSetDepthBias:\n"
+    "    mov $vk_slot+956, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthBiasEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthBiasEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthBiasEnable:\n"
+    "vk_s_vkCmdSetDepthBiasEnable:\n"
+    "    mov $vk_slot+964, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthBiasEnableEXT:\n"
+    "    mov $vk_slot+968, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthBounds\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthBounds, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthBounds:\n"
+    "vk_s_vkCmdSetDepthBounds:\n"
+    "    mov $vk_slot+972, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthBoundsTestEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthBoundsTestEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthBoundsTestEnable:\n"
+    "vk_s_vkCmdSetDepthBoundsTestEnable:\n"
+    "    mov $vk_slot+976, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthBoundsTestEnableEXT:\n"
+    "    mov $vk_slot+980, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthClampEnableEXT:\n"
+    "    mov $vk_slot+984, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthClampRangeEXT:\n"
+    "    mov $vk_slot+988, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthClipEnableEXT:\n"
+    "    mov $vk_slot+992, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthClipNegativeOneToOneEXT:\n"
+    "    mov $vk_slot+996, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthCompareOp\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthCompareOp, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthCompareOp:\n"
+    "vk_s_vkCmdSetDepthCompareOp:\n"
+    "    mov $vk_slot+1000, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthCompareOpEXT:\n"
+    "    mov $vk_slot+1004, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthTestEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthTestEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthTestEnable:\n"
+    "vk_s_vkCmdSetDepthTestEnable:\n"
+    "    mov $vk_slot+1008, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthTestEnableEXT:\n"
+    "    mov $vk_slot+1012, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDepthWriteEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetDepthWriteEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetDepthWriteEnable:\n"
+    "vk_s_vkCmdSetDepthWriteEnable:\n"
+    "    mov $vk_slot+1016, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDepthWriteEnableEXT:\n"
+    "    mov $vk_slot+1020, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDescriptorBufferOffsetsEXT:\n"
+    "    mov $vk_slot+1028, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetDeviceMask\n"
+    ".type __aw_vulkan_1_vkCmdSetDeviceMask, @function\n"
+    "__aw_vulkan_1_vkCmdSetDeviceMask:\n"
+    "vk_s_vkCmdSetDeviceMask:\n"
+    "    mov $vk_slot+1032, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDeviceMaskKHR:\n"
+    "    mov $vk_slot+1036, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDiscardRectangleEXT:\n"
+    "    mov $vk_slot+1040, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDiscardRectangleEnableEXT:\n"
+    "    mov $vk_slot+1044, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetDiscardRectangleModeEXT:\n"
+    "    mov $vk_slot+1048, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetEvent\n"
+    ".type __aw_vulkan_1_vkCmdSetEvent, @function\n"
+    "__aw_vulkan_1_vkCmdSetEvent:\n"
+    "vk_s_vkCmdSetEvent:\n"
+    "    mov $vk_slot+1056, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetExclusiveScissorEnableNV:\n"
+    "    mov $vk_slot+1068, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetExclusiveScissorNV:\n"
+    "    mov $vk_slot+1072, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetExtraPrimitiveOverestimationSizeEXT:\n"
+    "    mov $vk_slot+1076, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetFragmentShadingRateEnumNV:\n"
+    "    mov $vk_slot+1080, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetFragmentShadingRateKHR:\n"
+    "    mov $vk_slot+1084, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetFrontFace\n"
+    ".type __aw_vulkan_1_vkCmdSetFrontFace, @function\n"
+    "__aw_vulkan_1_vkCmdSetFrontFace:\n"
+    "vk_s_vkCmdSetFrontFace:\n"
+    "    mov $vk_slot+1088, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetFrontFaceEXT:\n"
+    "    mov $vk_slot+1092, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLineRasterizationModeEXT:\n"
+    "    mov $vk_slot+1096, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetLineStipple\n"
+    ".type __aw_vulkan_1_vkCmdSetLineStipple, @function\n"
+    "__aw_vulkan_1_vkCmdSetLineStipple:\n"
+    "vk_s_vkCmdSetLineStipple:\n"
+    "    mov $vk_slot+1100, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_10\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLineStippleEXT:\n"
+    "    mov $vk_slot+1104, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_10\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLineStippleEnableEXT:\n"
+    "    mov $vk_slot+1108, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLineStippleKHR:\n"
+    "    mov $vk_slot+1112, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_10\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetLineWidth\n"
+    ".type __aw_vulkan_1_vkCmdSetLineWidth, @function\n"
+    "__aw_vulkan_1_vkCmdSetLineWidth:\n"
+    "vk_s_vkCmdSetLineWidth:\n"
+    "    mov $vk_slot+1116, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLogicOpEXT:\n"
+    "    mov $vk_slot+1120, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetLogicOpEnableEXT:\n"
+    "    mov $vk_slot+1124, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetPatchControlPointsEXT:\n"
+    "    mov $vk_slot+1128, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetPolygonModeEXT:\n"
+    "    mov $vk_slot+1144, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetPrimitiveRestartEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetPrimitiveRestartEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetPrimitiveRestartEnable:\n"
+    "vk_s_vkCmdSetPrimitiveRestartEnable:\n"
+    "    mov $vk_slot+1148, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetPrimitiveRestartEnableEXT:\n"
+    "    mov $vk_slot+1152, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetPrimitiveRestartIndexEXT:\n"
+    "    mov $vk_slot+1156, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetPrimitiveTopology\n"
+    ".type __aw_vulkan_1_vkCmdSetPrimitiveTopology, @function\n"
+    "__aw_vulkan_1_vkCmdSetPrimitiveTopology:\n"
+    "vk_s_vkCmdSetPrimitiveTopology:\n"
+    "    mov $vk_slot+1160, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetPrimitiveTopologyEXT:\n"
+    "    mov $vk_slot+1164, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetProvokingVertexModeEXT:\n"
+    "    mov $vk_slot+1168, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetRasterizationSamplesEXT:\n"
+    "    mov $vk_slot+1172, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetRasterizationStreamEXT:\n"
+    "    mov $vk_slot+1176, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetRasterizerDiscardEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetRasterizerDiscardEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetRasterizerDiscardEnable:\n"
+    "vk_s_vkCmdSetRasterizerDiscardEnable:\n"
+    "    mov $vk_slot+1180, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetRasterizerDiscardEnableEXT:\n"
+    "    mov $vk_slot+1184, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetRayTracingPipelineStackSizeKHR:\n"
+    "    mov $vk_slot+1188, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetRepresentativeFragmentTestEnableNV:\n"
+    "    mov $vk_slot+1208, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetSampleLocationsEnableEXT:\n"
+    "    mov $vk_slot+1216, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetSampleMaskEXT:\n"
+    "    mov $vk_slot+1220, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetScissor\n"
+    ".type __aw_vulkan_1_vkCmdSetScissor, @function\n"
+    "__aw_vulkan_1_vkCmdSetScissor:\n"
+    "vk_s_vkCmdSetScissor:\n"
+    "    mov $vk_slot+1224, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetScissorWithCount\n"
+    ".type __aw_vulkan_1_vkCmdSetScissorWithCount, @function\n"
+    "__aw_vulkan_1_vkCmdSetScissorWithCount:\n"
+    "vk_s_vkCmdSetScissorWithCount:\n"
+    "    mov $vk_slot+1228, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetScissorWithCountEXT:\n"
+    "    mov $vk_slot+1232, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetShadingRateImageEnableNV:\n"
+    "    mov $vk_slot+1236, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetStencilCompareMask\n"
+    ".type __aw_vulkan_1_vkCmdSetStencilCompareMask, @function\n"
+    "__aw_vulkan_1_vkCmdSetStencilCompareMask:\n"
+    "vk_s_vkCmdSetStencilCompareMask:\n"
+    "    mov $vk_slot+1240, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetStencilOp\n"
+    ".type __aw_vulkan_1_vkCmdSetStencilOp, @function\n"
+    "__aw_vulkan_1_vkCmdSetStencilOp:\n"
+    "vk_s_vkCmdSetStencilOp:\n"
+    "    mov $vk_slot+1244, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetStencilOpEXT:\n"
+    "    mov $vk_slot+1248, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetStencilReference\n"
+    ".type __aw_vulkan_1_vkCmdSetStencilReference, @function\n"
+    "__aw_vulkan_1_vkCmdSetStencilReference:\n"
+    "vk_s_vkCmdSetStencilReference:\n"
+    "    mov $vk_slot+1252, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetStencilTestEnable\n"
+    ".type __aw_vulkan_1_vkCmdSetStencilTestEnable, @function\n"
+    "__aw_vulkan_1_vkCmdSetStencilTestEnable:\n"
+    "vk_s_vkCmdSetStencilTestEnable:\n"
+    "    mov $vk_slot+1256, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetStencilTestEnableEXT:\n"
+    "    mov $vk_slot+1260, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetStencilWriteMask\n"
+    ".type __aw_vulkan_1_vkCmdSetStencilWriteMask, @function\n"
+    "__aw_vulkan_1_vkCmdSetStencilWriteMask:\n"
+    "vk_s_vkCmdSetStencilWriteMask:\n"
+    "    mov $vk_slot+1264, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetTessellationDomainOriginEXT:\n"
+    "    mov $vk_slot+1268, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetViewport\n"
+    ".type __aw_vulkan_1_vkCmdSetViewport, @function\n"
+    "__aw_vulkan_1_vkCmdSetViewport:\n"
+    "vk_s_vkCmdSetViewport:\n"
+    "    mov $vk_slot+1276, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetViewportShadingRatePaletteNV:\n"
+    "    mov $vk_slot+1280, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetViewportSwizzleNV:\n"
+    "    mov $vk_slot+1284, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetViewportWScalingEnableNV:\n"
+    "    mov $vk_slot+1288, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetViewportWScalingNV:\n"
+    "    mov $vk_slot+1292, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdSetViewportWithCount\n"
+    ".type __aw_vulkan_1_vkCmdSetViewportWithCount, @function\n"
+    "__aw_vulkan_1_vkCmdSetViewportWithCount:\n"
+    "vk_s_vkCmdSetViewportWithCount:\n"
+    "    mov $vk_slot+1296, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSetViewportWithCountEXT:\n"
+    "    mov $vk_slot+1300, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdSubpassShadingHUAWEI:\n"
+    "    mov $vk_slot+1304, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdTraceRaysIndirect2KHR:\n"
+    "    mov $vk_slot+1308, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdTraceRaysIndirectKHR:\n"
+    "    mov $vk_slot+1312, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdTraceRaysKHR:\n"
+    "    mov $vk_slot+1316, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdTraceRaysNV:\n"
+    "    mov $vk_slot+1320, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_104\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdUpdateBuffer\n"
+    ".type __aw_vulkan_1_vkCmdUpdateBuffer, @function\n"
+    "__aw_vulkan_1_vkCmdUpdateBuffer:\n"
+    "vk_s_vkCmdUpdateBuffer:\n"
+    "    mov $vk_slot+1324, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdUpdateMemoryKHR:\n"
+    "    mov $vk_slot+1328, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdUpdatePipelineIndirectBufferNV:\n"
+    "    mov $vk_slot+1332, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteAccelerationStructuresPropertiesKHR:\n"
+    "    mov $vk_slot+1348, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteAccelerationStructuresPropertiesNV:\n"
+    "    mov $vk_slot+1352, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteBufferMarker2AMD:\n"
+    "    mov $vk_slot+1356, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteBufferMarkerAMD:\n"
+    "    mov $vk_slot+1360, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteMicromapsPropertiesEXT:\n"
+    "    mov $vk_slot+1368, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdWriteTimestamp\n"
+    ".type __aw_vulkan_1_vkCmdWriteTimestamp, @function\n"
+    "__aw_vulkan_1_vkCmdWriteTimestamp:\n"
+    "vk_s_vkCmdWriteTimestamp:\n"
+    "    mov $vk_slot+1372, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkCmdWriteTimestamp2\n"
+    ".type __aw_vulkan_1_vkCmdWriteTimestamp2, @function\n"
+    "__aw_vulkan_1_vkCmdWriteTimestamp2:\n"
+    "vk_s_vkCmdWriteTimestamp2:\n"
+    "    mov $vk_slot+1376, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCmdWriteTimestamp2KHR:\n"
+    "    mov $vk_slot+1380, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkCompileDeferredNV:\n"
+    "    mov $vk_slot+1384, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkCreateDeferredOperationKHR:\n"
+    "    mov $vk_slot+1508, %eax\n"
+    "    mov $4, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkDebugReportMessageEXT:\n"
+    "    mov $vk_slot+1772, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    "vk_s_vkDeferredOperationJoinKHR:\n"
+    "    mov $vk_slot+1776, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyAccelerationStructureKHR:\n"
+    "    mov $vk_slot+1780, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyAccelerationStructureNV:\n"
+    "    mov $vk_slot+1784, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyBuffer\n"
+    ".type __aw_vulkan_1_vkDestroyBuffer, @function\n"
+    "__aw_vulkan_1_vkDestroyBuffer:\n"
+    "vk_s_vkDestroyBuffer:\n"
+    "    mov $vk_slot+1788, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyBufferCollectionFUCHSIA:\n"
+    "    mov $vk_slot+1792, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyBufferView\n"
+    ".type __aw_vulkan_1_vkDestroyBufferView, @function\n"
+    "__aw_vulkan_1_vkDestroyBufferView:\n"
+    "vk_s_vkDestroyBufferView:\n"
+    "    mov $vk_slot+1796, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyCommandPool\n"
+    ".type __aw_vulkan_1_vkDestroyCommandPool, @function\n"
+    "__aw_vulkan_1_vkDestroyCommandPool:\n"
+    "vk_s_vkDestroyCommandPool:\n"
+    "    mov $vk_slot+1800, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyCuFunctionNVX:\n"
+    "    mov $vk_slot+1804, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyCuModuleNVX:\n"
+    "    mov $vk_slot+1808, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyCudaFunctionNV:\n"
+    "    mov $vk_slot+1812, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyCudaModuleNV:\n"
+    "    mov $vk_slot+1816, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyDataGraphPipelineSessionARM:\n"
+    "    mov $vk_slot+1820, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyDeferredOperationKHR:\n"
+    "    mov $vk_slot+1832, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyDescriptorPool\n"
+    ".type __aw_vulkan_1_vkDestroyDescriptorPool, @function\n"
+    "__aw_vulkan_1_vkDestroyDescriptorPool:\n"
+    "vk_s_vkDestroyDescriptorPool:\n"
+    "    mov $vk_slot+1836, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyDescriptorSetLayout\n"
+    ".type __aw_vulkan_1_vkDestroyDescriptorSetLayout, @function\n"
+    "__aw_vulkan_1_vkDestroyDescriptorSetLayout:\n"
+    "vk_s_vkDestroyDescriptorSetLayout:\n"
+    "    mov $vk_slot+1840, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyDevice\n"
+    ".type __aw_vulkan_1_vkDestroyDevice, @function\n"
+    "__aw_vulkan_1_vkDestroyDevice:\n"
+    "vk_s_vkDestroyDevice:\n"
+    "    mov $vk_slot+1852, %eax\n"
+    "    mov $4, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyEvent\n"
+    ".type __aw_vulkan_1_vkDestroyEvent, @function\n"
+    "__aw_vulkan_1_vkDestroyEvent:\n"
+    "vk_s_vkDestroyEvent:\n"
+    "    mov $vk_slot+1856, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyExternalComputeQueueNV:\n"
+    "    mov $vk_slot+1860, %eax\n"
+    "    mov $8, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyFence\n"
+    ".type __aw_vulkan_1_vkDestroyFence, @function\n"
+    "__aw_vulkan_1_vkDestroyFence:\n"
+    "vk_s_vkDestroyFence:\n"
+    "    mov $vk_slot+1864, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyFramebuffer\n"
+    ".type __aw_vulkan_1_vkDestroyFramebuffer, @function\n"
+    "__aw_vulkan_1_vkDestroyFramebuffer:\n"
+    "vk_s_vkDestroyFramebuffer:\n"
+    "    mov $vk_slot+1868, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyGpaSessionAMD:\n"
+    "    mov $vk_slot+1872, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyImage\n"
+    ".type __aw_vulkan_1_vkDestroyImage, @function\n"
+    "__aw_vulkan_1_vkDestroyImage:\n"
+    "vk_s_vkDestroyImage:\n"
+    "    mov $vk_slot+1876, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyImageView\n"
+    ".type __aw_vulkan_1_vkDestroyImageView, @function\n"
+    "__aw_vulkan_1_vkDestroyImageView:\n"
+    "vk_s_vkDestroyImageView:\n"
+    "    mov $vk_slot+1880, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyIndirectCommandsLayoutEXT:\n"
+    "    mov $vk_slot+1884, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyIndirectCommandsLayoutNV:\n"
+    "    mov $vk_slot+1888, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyIndirectExecutionSetEXT:\n"
+    "    mov $vk_slot+1892, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyInstance\n"
+    ".type __aw_vulkan_1_vkDestroyInstance, @function\n"
+    "__aw_vulkan_1_vkDestroyInstance:\n"
+    "vk_s_vkDestroyInstance:\n"
+    "    mov $vk_slot+1896, %eax\n"
+    "    mov $4, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyMicromapEXT:\n"
+    "    mov $vk_slot+1900, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyOpticalFlowSessionNV:\n"
+    "    mov $vk_slot+1904, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyPipeline\n"
+    ".type __aw_vulkan_1_vkDestroyPipeline, @function\n"
+    "__aw_vulkan_1_vkDestroyPipeline:\n"
+    "vk_s_vkDestroyPipeline:\n"
+    "    mov $vk_slot+1908, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyPipelineBinaryKHR:\n"
+    "    mov $vk_slot+1912, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyPipelineCache\n"
+    ".type __aw_vulkan_1_vkDestroyPipelineCache, @function\n"
+    "__aw_vulkan_1_vkDestroyPipelineCache:\n"
+    "vk_s_vkDestroyPipelineCache:\n"
+    "    mov $vk_slot+1916, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyPipelineLayout\n"
+    ".type __aw_vulkan_1_vkDestroyPipelineLayout, @function\n"
+    "__aw_vulkan_1_vkDestroyPipelineLayout:\n"
+    "vk_s_vkDestroyPipelineLayout:\n"
+    "    mov $vk_slot+1920, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyPrivateDataSlot\n"
+    ".type __aw_vulkan_1_vkDestroyPrivateDataSlot, @function\n"
+    "__aw_vulkan_1_vkDestroyPrivateDataSlot:\n"
+    "vk_s_vkDestroyPrivateDataSlot:\n"
+    "    mov $vk_slot+1924, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyPrivateDataSlotEXT:\n"
+    "    mov $vk_slot+1928, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyQueryPool\n"
+    ".type __aw_vulkan_1_vkDestroyQueryPool, @function\n"
+    "__aw_vulkan_1_vkDestroyQueryPool:\n"
+    "vk_s_vkDestroyQueryPool:\n"
+    "    mov $vk_slot+1932, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyRenderPass\n"
+    ".type __aw_vulkan_1_vkDestroyRenderPass, @function\n"
+    "__aw_vulkan_1_vkDestroyRenderPass:\n"
+    "vk_s_vkDestroyRenderPass:\n"
+    "    mov $vk_slot+1936, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroySampler\n"
+    ".type __aw_vulkan_1_vkDestroySampler, @function\n"
+    "__aw_vulkan_1_vkDestroySampler:\n"
+    "vk_s_vkDestroySampler:\n"
+    "    mov $vk_slot+1940, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroySamplerYcbcrConversion\n"
+    ".type __aw_vulkan_1_vkDestroySamplerYcbcrConversion, @function\n"
+    "__aw_vulkan_1_vkDestroySamplerYcbcrConversion:\n"
+    "vk_s_vkDestroySamplerYcbcrConversion:\n"
+    "    mov $vk_slot+1944, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroySamplerYcbcrConversionKHR:\n"
+    "    mov $vk_slot+1948, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroySemaphore\n"
+    ".type __aw_vulkan_1_vkDestroySemaphore, @function\n"
+    "__aw_vulkan_1_vkDestroySemaphore:\n"
+    "vk_s_vkDestroySemaphore:\n"
+    "    mov $vk_slot+1952, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroySemaphoreSciSyncPoolNV:\n"
+    "    mov $vk_slot+1956, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyShaderEXT:\n"
+    "    mov $vk_slot+1960, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyShaderInstrumentationARM:\n"
+    "    mov $vk_slot+1964, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroyShaderModule\n"
+    ".type __aw_vulkan_1_vkDestroyShaderModule, @function\n"
+    "__aw_vulkan_1_vkDestroyShaderModule:\n"
+    "vk_s_vkDestroyShaderModule:\n"
+    "    mov $vk_slot+1968, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDestroySwapchainKHR\n"
+    ".type __aw_vulkan_1_vkDestroySwapchainKHR, @function\n"
+    "__aw_vulkan_1_vkDestroySwapchainKHR:\n"
+    "vk_s_vkDestroySwapchainKHR:\n"
+    "    mov $vk_slot+1976, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyTensorARM:\n"
+    "    mov $vk_slot+1980, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyTensorViewARM:\n"
+    "    mov $vk_slot+1984, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyValidationCacheEXT:\n"
+    "    mov $vk_slot+1988, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyVideoSessionKHR:\n"
+    "    mov $vk_slot+1992, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkDestroyVideoSessionParametersKHR:\n"
+    "    mov $vk_slot+1996, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkDeviceWaitIdle\n"
+    ".type __aw_vulkan_1_vkDeviceWaitIdle, @function\n"
+    "__aw_vulkan_1_vkDeviceWaitIdle:\n"
+    "vk_s_vkDeviceWaitIdle:\n"
+    "    mov $vk_slot+2000, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkEndCommandBuffer\n"
+    ".type __aw_vulkan_1_vkEndCommandBuffer, @function\n"
+    "__aw_vulkan_1_vkEndCommandBuffer:\n"
+    "vk_s_vkEndCommandBuffer:\n"
+    "    mov $vk_slot+2008, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkEnumerateDeviceLayerProperties\n"
+    ".type __aw_vulkan_1_vkEnumerateDeviceLayerProperties, @function\n"
+    "__aw_vulkan_1_vkEnumerateDeviceLayerProperties:\n"
+    "vk_s_vkEnumerateDeviceLayerProperties:\n"
+    "    mov $vk_slot+2016, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkEnumeratePhysicalDevices\n"
+    ".type __aw_vulkan_1_vkEnumeratePhysicalDevices, @function\n"
+    "__aw_vulkan_1_vkEnumeratePhysicalDevices:\n"
+    "vk_s_vkEnumeratePhysicalDevices:\n"
+    "    mov $vk_slot+2052, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkFreeCommandBuffers\n"
+    ".type __aw_vulkan_1_vkFreeCommandBuffers, @function\n"
+    "__aw_vulkan_1_vkFreeCommandBuffers:\n"
+    "vk_s_vkFreeCommandBuffers:\n"
+    "    mov $vk_slot+2064, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkFreeDescriptorSets\n"
+    ".type __aw_vulkan_1_vkFreeDescriptorSets, @function\n"
+    "__aw_vulkan_1_vkFreeDescriptorSets:\n"
+    "vk_s_vkFreeDescriptorSets:\n"
+    "    mov $vk_slot+2068, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkFreeMemory\n"
+    ".type __aw_vulkan_1_vkFreeMemory, @function\n"
+    "__aw_vulkan_1_vkFreeMemory:\n"
+    "vk_s_vkFreeMemory:\n"
+    "    mov $vk_slot+2072, %eax\n"
+    "    mov $12, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetAccelerationStructureHandleNV:\n"
+    "    mov $vk_slot+2084, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetCudaModuleCacheNV:\n"
+    "    mov $vk_slot+2156, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDeferredOperationMaxConcurrencyKHR:\n"
+    "    mov $vk_slot+2176, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDeferredOperationResultKHR:\n"
+    "    mov $vk_slot+2180, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDescriptorSetHostMappingVALVE:\n"
+    "    mov $vk_slot+2188, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDescriptorSetLayoutBindingOffsetEXT:\n"
+    "    mov $vk_slot+2192, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDescriptorSetLayoutSizeEXT:\n"
+    "    mov $vk_slot+2200, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDeviceCombinedImageSamplerIndexNVX:\n"
+    "    mov $vk_slot+2224, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDeviceGroupPeerMemoryFeatures\n"
+    ".type __aw_vulkan_1_vkGetDeviceGroupPeerMemoryFeatures, @function\n"
+    "__aw_vulkan_1_vkGetDeviceGroupPeerMemoryFeatures:\n"
+    "vk_s_vkGetDeviceGroupPeerMemoryFeatures:\n"
+    "    mov $vk_slot+2240, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDeviceGroupPeerMemoryFeaturesKHR:\n"
+    "    mov $vk_slot+2244, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDeviceGroupSurfacePresentModesKHR\n"
+    ".type __aw_vulkan_1_vkGetDeviceGroupSurfacePresentModesKHR, @function\n"
+    "__aw_vulkan_1_vkGetDeviceGroupSurfacePresentModesKHR:\n"
+    "vk_s_vkGetDeviceGroupSurfacePresentModesKHR:\n"
+    "    mov $vk_slot+2256, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDeviceMemoryCommitment\n"
+    ".type __aw_vulkan_1_vkGetDeviceMemoryCommitment, @function\n"
+    "__aw_vulkan_1_vkGetDeviceMemoryCommitment:\n"
+    "vk_s_vkGetDeviceMemoryCommitment:\n"
+    "    mov $vk_slot+2284, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDeviceQueue\n"
+    ".type __aw_vulkan_1_vkGetDeviceQueue, @function\n"
+    "__aw_vulkan_1_vkGetDeviceQueue:\n"
+    "vk_s_vkGetDeviceQueue:\n"
+    "    mov $vk_slot+2304, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDeviceSubpassShadingMaxWorkgroupSizeHUAWEI:\n"
+    "    mov $vk_slot+2312, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDisplayPlaneCapabilitiesKHR\n"
+    ".type __aw_vulkan_1_vkGetDisplayPlaneCapabilitiesKHR, @function\n"
+    "__aw_vulkan_1_vkGetDisplayPlaneCapabilitiesKHR:\n"
+    "vk_s_vkGetDisplayPlaneCapabilitiesKHR:\n"
+    "    mov $vk_slot+2332, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetDisplayPlaneSupportedDisplaysKHR\n"
+    ".type __aw_vulkan_1_vkGetDisplayPlaneSupportedDisplaysKHR, @function\n"
+    "__aw_vulkan_1_vkGetDisplayPlaneSupportedDisplaysKHR:\n"
+    "vk_s_vkGetDisplayPlaneSupportedDisplaysKHR:\n"
+    "    mov $vk_slot+2336, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetDrmDisplayEXT:\n"
+    "    mov $vk_slot+2340, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetEventStatus\n"
+    ".type __aw_vulkan_1_vkGetEventStatus, @function\n"
+    "__aw_vulkan_1_vkGetEventStatus:\n"
+    "vk_s_vkGetEventStatus:\n"
+    "    mov $vk_slot+2352, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetFenceStatus\n"
+    ".type __aw_vulkan_1_vkGetFenceStatus, @function\n"
+    "__aw_vulkan_1_vkGetFenceStatus:\n"
+    "vk_s_vkGetFenceStatus:\n"
+    "    mov $vk_slot+2384, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetGpaSessionResultsAMD:\n"
+    "    mov $vk_slot+2408, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkGetGpaSessionStatusAMD:\n"
+    "    mov $vk_slot+2412, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetImageOpaqueCaptureDataEXT:\n"
+    "    mov $vk_slot+2432, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetImageSparseMemoryRequirements\n"
+    ".type __aw_vulkan_1_vkGetImageSparseMemoryRequirements, @function\n"
+    "__aw_vulkan_1_vkGetImageSparseMemoryRequirements:\n"
+    "vk_s_vkGetImageSparseMemoryRequirements:\n"
+    "    mov $vk_slot+2440, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetImageSubresourceLayout\n"
+    ".type __aw_vulkan_1_vkGetImageSubresourceLayout, @function\n"
+    "__aw_vulkan_1_vkGetImageSubresourceLayout:\n"
+    "vk_s_vkGetImageSubresourceLayout:\n"
+    "    mov $vk_slot+2452, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetLatencyTimingsLegacyNV:\n"
+    "    mov $vk_slot+2488, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkGetMemoryWin32HandleNV:\n"
+    "    mov $vk_slot+2536, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsEXT:\n"
+    "    mov $vk_slot+2576, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR:\n"
+    "    mov $vk_slot+2580, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceDescriptorSizeEXT:\n"
+    "    mov $vk_slot+2604, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceDirectFBPresentationSupportEXT:\n"
+    "    mov $vk_slot+2608, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceDisplayPropertiesKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceDisplayPropertiesKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceDisplayPropertiesKHR:\n"
+    "vk_s_vkGetPhysicalDeviceDisplayPropertiesKHR:\n"
+    "    mov $vk_slot+2624, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceFeatures\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceFeatures, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceFeatures:\n"
+    "vk_s_vkGetPhysicalDeviceFeatures:\n"
+    "    mov $vk_slot+2664, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceFormatProperties:\n"
+    "vk_s_vkGetPhysicalDeviceFormatProperties:\n"
+    "    mov $vk_slot+2676, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties:\n"
+    "vk_s_vkGetPhysicalDeviceImageFormatProperties:\n"
+    "    mov $vk_slot+2692, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDevicePresentRectanglesKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDevicePresentRectanglesKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDevicePresentRectanglesKHR:\n"
+    "vk_s_vkGetPhysicalDevicePresentRectanglesKHR:\n"
+    "    mov $vk_slot+2724, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties:\n"
+    "vk_s_vkGetPhysicalDeviceQueueFamilyProperties:\n"
+    "    mov $vk_slot+2760, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceRefreshableObjectTypesKHR:\n"
+    "    mov $vk_slot+2772, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceSciBufAttributesNV:\n"
+    "    mov $vk_slot+2776, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceScreenPresentationSupportQNX:\n"
+    "    mov $vk_slot+2784, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties:\n"
+    "vk_s_vkGetPhysicalDeviceSparseImageFormatProperties:\n"
+    "    mov $vk_slot+2788, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceSurfaceCapabilitiesKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceSurfaceCapabilitiesKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceSurfaceCapabilitiesKHR:\n"
+    "vk_s_vkGetPhysicalDeviceSurfaceCapabilitiesKHR:\n"
+    "    mov $vk_slot+2812, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceSurfaceFormatsKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceSurfaceFormatsKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceSurfaceFormatsKHR:\n"
+    "vk_s_vkGetPhysicalDeviceSurfaceFormatsKHR:\n"
+    "    mov $vk_slot+2820, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceSurfacePresentModesKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceSurfacePresentModesKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceSurfacePresentModesKHR:\n"
+    "vk_s_vkGetPhysicalDeviceSurfacePresentModesKHR:\n"
+    "    mov $vk_slot+2828, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPhysicalDeviceSurfaceSupportKHR\n"
+    ".type __aw_vulkan_1_vkGetPhysicalDeviceSurfaceSupportKHR, @function\n"
+    "__aw_vulkan_1_vkGetPhysicalDeviceSurfaceSupportKHR:\n"
+    "vk_s_vkGetPhysicalDeviceSurfaceSupportKHR:\n"
+    "    mov $vk_slot+2832, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceUbmPresentationSupportSEC:\n"
+    "    mov $vk_slot+2844, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceWaylandPresentationSupportKHR:\n"
+    "    mov $vk_slot+2860, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceXcbPresentationSupportKHR:\n"
+    "    mov $vk_slot+2868, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPhysicalDeviceXlibPresentationSupportKHR:\n"
+    "    mov $vk_slot+2872, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPipelineCacheData\n"
+    ".type __aw_vulkan_1_vkGetPipelineCacheData, @function\n"
+    "__aw_vulkan_1_vkGetPipelineCacheData:\n"
+    "vk_s_vkGetPipelineCacheData:\n"
+    "    mov $vk_slot+2880, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetPrivateData\n"
+    ".type __aw_vulkan_1_vkGetPrivateData, @function\n"
+    "__aw_vulkan_1_vkGetPrivateData:\n"
+    "vk_s_vkGetPrivateData:\n"
+    "    mov $vk_slot+2912, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkGetPrivateDataEXT:\n"
+    "    mov $vk_slot+2916, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetQueryPoolResults\n"
+    ".type __aw_vulkan_1_vkGetQueryPoolResults, @function\n"
+    "__aw_vulkan_1_vkGetQueryPoolResults:\n"
+    "vk_s_vkGetQueryPoolResults:\n"
+    "    mov $vk_slot+2920, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_40\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRandROutputDisplayEXT:\n"
+    "    mov $vk_slot+2932, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRayTracingCaptureReplayShaderGroupHandlesKHR:\n"
+    "    mov $vk_slot+2936, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRayTracingShaderGroupHandlesKHR:\n"
+    "    mov $vk_slot+2940, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRayTracingShaderGroupHandlesNV:\n"
+    "    mov $vk_slot+2944, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRayTracingShaderGroupStackSizeKHR:\n"
+    "    mov $vk_slot+2948, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetRefreshCycleDurationGOOGLE:\n"
+    "    mov $vk_slot+2952, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetRenderAreaGranularity\n"
+    ".type __aw_vulkan_1_vkGetRenderAreaGranularity, @function\n"
+    "__aw_vulkan_1_vkGetRenderAreaGranularity:\n"
+    "vk_s_vkGetRenderAreaGranularity:\n"
+    "    mov $vk_slot+2956, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetSemaphoreCounterValue\n"
+    ".type __aw_vulkan_1_vkGetSemaphoreCounterValue, @function\n"
+    "__aw_vulkan_1_vkGetSemaphoreCounterValue:\n"
+    "vk_s_vkGetSemaphoreCounterValue:\n"
+    "    mov $vk_slot+2976, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSemaphoreCounterValueKHR:\n"
+    "    mov $vk_slot+2980, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetShaderBinaryDataEXT:\n"
+    "    mov $vk_slot+3000, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetShaderInfoAMD:\n"
+    "    mov $vk_slot+3004, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkGetShaderInstrumentationValuesARM:\n"
+    "    mov $vk_slot+3008, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSleepStatusLegacyNV:\n"
+    "    mov $vk_slot+3020, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSwapchainCounterEXT:\n"
+    "    mov $vk_slot+3024, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSwapchainGrallocUsage2ANDROID:\n"
+    "    mov $vk_slot+3028, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSwapchainGrallocUsageANDROID:\n"
+    "    mov $vk_slot+3032, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSwapchainGrallocUsageOHOS:\n"
+    "    mov $vk_slot+3036, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkGetSwapchainImagesKHR\n"
+    ".type __aw_vulkan_1_vkGetSwapchainImagesKHR, @function\n"
+    "__aw_vulkan_1_vkGetSwapchainImagesKHR:\n"
+    "vk_s_vkGetSwapchainImagesKHR:\n"
+    "    mov $vk_slot+3040, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetSwapchainStatusKHR:\n"
+    "    mov $vk_slot+3044, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkGetTensorOpaqueCaptureDataARM:\n"
+    "    mov $vk_slot+3060, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkGetValidationCacheDataEXT:\n"
+    "    mov $vk_slot+3072, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkGetWinrtDisplayNV:\n"
+    "    mov $vk_slot+3080, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkLatencySleepLegacyNV:\n"
+    "    mov $vk_slot+3124, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkMapMemory\n"
+    ".type __aw_vulkan_1_vkMapMemory, @function\n"
+    "__aw_vulkan_1_vkMapMemory:\n"
+    "vk_s_vkMapMemory:\n"
+    "    mov $vk_slot+3132, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_36\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkMergePipelineCaches\n"
+    ".type __aw_vulkan_1_vkMergePipelineCaches, @function\n"
+    "__aw_vulkan_1_vkMergePipelineCaches:\n"
+    "vk_s_vkMergePipelineCaches:\n"
+    "    mov $vk_slot+3144, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkMergeValidationCachesEXT:\n"
+    "    mov $vk_slot+3148, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkQueueEndDebugUtilsLabelEXT:\n"
+    "    mov $vk_slot+3160, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkQueueNotifyOutOfBandLegacyNV:\n"
+    "    mov $vk_slot+3168, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    "vk_s_vkQueueSetPerformanceConfigurationINTEL:\n"
+    "    mov $vk_slot+3184, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkQueueSignalReleaseImageANDROID:\n"
+    "    mov $vk_slot+3188, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkQueueSignalReleaseImageOHOS:\n"
+    "    mov $vk_slot+3192, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkQueueWaitIdle\n"
+    ".type __aw_vulkan_1_vkQueueWaitIdle, @function\n"
+    "__aw_vulkan_1_vkQueueWaitIdle:\n"
+    "vk_s_vkQueueWaitIdle:\n"
+    "    mov $vk_slot+3208, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    "vk_s_vkReleaseDisplayEXT:\n"
+    "    mov $vk_slot+3228, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkReleaseFullScreenExclusiveModeEXT:\n"
+    "    mov $vk_slot+3232, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkReleasePerformanceConfigurationINTEL:\n"
+    "    mov $vk_slot+3236, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkReleaseProfilingLockKHR:\n"
+    "    mov $vk_slot+3240, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetCommandBuffer\n"
+    ".type __aw_vulkan_1_vkResetCommandBuffer, @function\n"
+    "__aw_vulkan_1_vkResetCommandBuffer:\n"
+    "vk_s_vkResetCommandBuffer:\n"
+    "    mov $vk_slot+3252, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetCommandPool\n"
+    ".type __aw_vulkan_1_vkResetCommandPool, @function\n"
+    "__aw_vulkan_1_vkResetCommandPool:\n"
+    "vk_s_vkResetCommandPool:\n"
+    "    mov $vk_slot+3256, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetDescriptorPool\n"
+    ".type __aw_vulkan_1_vkResetDescriptorPool, @function\n"
+    "__aw_vulkan_1_vkResetDescriptorPool:\n"
+    "vk_s_vkResetDescriptorPool:\n"
+    "    mov $vk_slot+3260, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetEvent\n"
+    ".type __aw_vulkan_1_vkResetEvent, @function\n"
+    "__aw_vulkan_1_vkResetEvent:\n"
+    "vk_s_vkResetEvent:\n"
+    "    mov $vk_slot+3264, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetFences\n"
+    ".type __aw_vulkan_1_vkResetFences, @function\n"
+    "__aw_vulkan_1_vkResetFences:\n"
+    "vk_s_vkResetFences:\n"
+    "    mov $vk_slot+3268, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkResetGpaSessionAMD:\n"
+    "    mov $vk_slot+3272, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkResetQueryPool\n"
+    ".type __aw_vulkan_1_vkResetQueryPool, @function\n"
+    "__aw_vulkan_1_vkResetQueryPool:\n"
+    "vk_s_vkResetQueryPool:\n"
+    "    mov $vk_slot+3276, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkResetQueryPoolEXT:\n"
+    "    mov $vk_slot+3280, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_20\n"
+    ".p2align 2\n"
+    "vk_s_vkSetDeviceMemoryPriorityEXT:\n"
+    "    mov $vk_slot+3300, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkSetEvent\n"
+    ".type __aw_vulkan_1_vkSetEvent, @function\n"
+    "__aw_vulkan_1_vkSetEvent:\n"
+    "vk_s_vkSetEvent:\n"
+    "    mov $vk_slot+3304, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkSetLatencyMarkerLegacyNV:\n"
+    "    mov $vk_slot+3316, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkSetLatencySleepModeLegacyNV:\n"
+    "    mov $vk_slot+3324, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkSetLocalDimmingAMD:\n"
+    "    mov $vk_slot+3332, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkSetPrivateData\n"
+    ".type __aw_vulkan_1_vkSetPrivateData, @function\n"
+    "__aw_vulkan_1_vkSetPrivateData:\n"
+    "vk_s_vkSetPrivateData:\n"
+    "    mov $vk_slot+3336, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkSetPrivateDataEXT:\n"
+    "    mov $vk_slot+3340, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_32\n"
+    ".p2align 2\n"
+    "vk_s_vkSetSwapchainPresentTimingQueueSizeEXT:\n"
+    "    mov $vk_slot+3344, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkShutdownLatencyDeviceLegacyNV:\n"
+    "    mov $vk_slot+3348, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkTrimCommandPool\n"
+    ".type __aw_vulkan_1_vkTrimCommandPool, @function\n"
+    "__aw_vulkan_1_vkTrimCommandPool:\n"
+    "vk_s_vkTrimCommandPool:\n"
+    "    mov $vk_slot+3372, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkTrimCommandPoolKHR:\n"
+    "    mov $vk_slot+3376, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_16\n"
+    ".p2align 2\n"
+    "vk_s_vkUninitializePerformanceApiINTEL:\n"
+    "    mov $vk_slot+3380, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_4\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkUnmapMemory\n"
+    ".type __aw_vulkan_1_vkUnmapMemory, @function\n"
+    "__aw_vulkan_1_vkUnmapMemory:\n"
+    "vk_s_vkUnmapMemory:\n"
+    "    mov $vk_slot+3384, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_12\n"
+    ".p2align 2\n"
+    "vk_s_vkUnregisterCustomBorderColorEXT:\n"
+    "    mov $vk_slot+3396, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_8\n"
+    ".p2align 2\n"
+    ".globl __aw_vulkan_1_vkWaitForFences\n"
+    ".type __aw_vulkan_1_vkWaitForFences, @function\n"
+    "__aw_vulkan_1_vkWaitForFences:\n"
+    "vk_s_vkWaitForFences:\n"
+    "    mov $vk_slot+3424, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_24\n"
+    ".p2align 2\n"
+    "vk_s_vkWaitForPresentKHR:\n"
+    "    mov $vk_slot+3432, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkWriteAccelerationStructuresPropertiesKHR:\n"
+    "    mov $vk_slot+3444, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+    ".p2align 2\n"
+    "vk_s_vkWriteMicromapsPropertiesEXT:\n"
+    "    mov $vk_slot+3448, %eax\n"
+    "    mov $0, %ecx\n"
+    "    jmp aw_vk_pass_28\n"
+);
+
+extern char vk_s_vkAcquireDrmDisplayEXT[];
+extern char vk_s_vkAcquireFullScreenExclusiveModeEXT[];
+extern char vk_s_vkAcquireImageANDROID[];
+extern char vk_s_vkAcquireImageOHOS[];
+extern char vk_s_vkAcquireNextImageKHR[];
+extern char vk_s_vkAcquireWinrtDisplayNV[];
+extern char vk_s_vkAcquireXlibDisplayEXT[];
+extern char vk_s_vkBindBufferMemory[];
+extern char vk_s_vkBindImageMemory[];
+extern char vk_s_vkBindOpticalFlowSessionImageNV[];
+extern char vk_s_vkClearShaderInstrumentationMetricsARM[];
+extern char vk_s_vkCmdBeginGpaSessionAMD[];
+extern char vk_s_vkCmdBeginQuery[];
+extern char vk_s_vkCmdBeginQueryIndexedEXT[];
+extern char vk_s_vkCmdBeginShaderInstrumentationARM[];
+extern char vk_s_vkCmdBeginTransformFeedbackEXT[];
+extern char vk_s_vkCmdBindDescriptorBufferEmbeddedSamplersEXT[];
+extern char vk_s_vkCmdBindDescriptorSets[];
+extern char vk_s_vkCmdBindIndexBuffer[];
+extern char vk_s_vkCmdBindIndexBuffer2[];
+extern char vk_s_vkCmdBindIndexBuffer2KHR[];
+extern char vk_s_vkCmdBindInvocationMaskHUAWEI[];
+extern char vk_s_vkCmdBindPipeline[];
+extern char vk_s_vkCmdBindPipelineShaderGroupNV[];
+extern char vk_s_vkCmdBindShadersEXT[];
+extern char vk_s_vkCmdBindShadingRateImageNV[];
+extern char vk_s_vkCmdBindTransformFeedbackBuffersEXT[];
+extern char vk_s_vkCmdBindVertexBuffers[];
+extern char vk_s_vkCmdBindVertexBuffers2[];
+extern char vk_s_vkCmdBindVertexBuffers2EXT[];
+extern char vk_s_vkCmdBlitImage[];
+extern char vk_s_vkCmdClearAttachments[];
+extern char vk_s_vkCmdClearColorImage[];
+extern char vk_s_vkCmdClearDepthStencilImage[];
+extern char vk_s_vkCmdCopyAccelerationStructureNV[];
+extern char vk_s_vkCmdCopyBuffer[];
+extern char vk_s_vkCmdCopyBufferToImage[];
+extern char vk_s_vkCmdCopyGpaSessionResultsAMD[];
+extern char vk_s_vkCmdCopyImage[];
+extern char vk_s_vkCmdCopyImageToBuffer[];
+extern char vk_s_vkCmdCopyMemoryIndirectNV[];
+extern char vk_s_vkCmdCopyMemoryToImageIndirectNV[];
+extern char vk_s_vkCmdCopyQueryPoolResults[];
+extern char vk_s_vkCmdCopyQueryPoolResultsToMemoryKHR[];
+extern char vk_s_vkCmdDebugMarkerEndEXT[];
+extern char vk_s_vkCmdDecompressMemoryIndirectCountEXT[];
+extern char vk_s_vkCmdDecompressMemoryIndirectCountNV[];
+extern char vk_s_vkCmdDecompressMemoryNV[];
+extern char vk_s_vkCmdDispatch[];
+extern char vk_s_vkCmdDispatchBase[];
+extern char vk_s_vkCmdDispatchBaseKHR[];
+extern char vk_s_vkCmdDispatchGraphIndirectCountAMDX[];
+extern char vk_s_vkCmdDispatchIndirect[];
+extern char vk_s_vkCmdDraw[];
+extern char vk_s_vkCmdDrawClusterHUAWEI[];
+extern char vk_s_vkCmdDrawClusterIndirectHUAWEI[];
+extern char vk_s_vkCmdDrawIndexed[];
+extern char vk_s_vkCmdDrawIndexedIndirect[];
+extern char vk_s_vkCmdDrawIndexedIndirectCount[];
+extern char vk_s_vkCmdDrawIndexedIndirectCountAMD[];
+extern char vk_s_vkCmdDrawIndexedIndirectCountKHR[];
+extern char vk_s_vkCmdDrawIndirect[];
+extern char vk_s_vkCmdDrawIndirectByteCountEXT[];
+extern char vk_s_vkCmdDrawIndirectCount[];
+extern char vk_s_vkCmdDrawIndirectCountAMD[];
+extern char vk_s_vkCmdDrawIndirectCountKHR[];
+extern char vk_s_vkCmdDrawMeshTasksEXT[];
+extern char vk_s_vkCmdDrawMeshTasksIndirectCountEXT[];
+extern char vk_s_vkCmdDrawMeshTasksIndirectCountNV[];
+extern char vk_s_vkCmdDrawMeshTasksIndirectEXT[];
+extern char vk_s_vkCmdDrawMeshTasksIndirectNV[];
+extern char vk_s_vkCmdDrawMeshTasksNV[];
+extern char vk_s_vkCmdDrawMultiEXT[];
+extern char vk_s_vkCmdDrawMultiIndexedEXT[];
+extern char vk_s_vkCmdEndConditionalRenderingEXT[];
+extern char vk_s_vkCmdEndDebugUtilsLabelEXT[];
+extern char vk_s_vkCmdEndGpaSampleAMD[];
+extern char vk_s_vkCmdEndGpaSessionAMD[];
+extern char vk_s_vkCmdEndQuery[];
+extern char vk_s_vkCmdEndQueryIndexedEXT[];
+extern char vk_s_vkCmdEndRenderPass[];
+extern char vk_s_vkCmdEndRendering[];
+extern char vk_s_vkCmdEndRenderingKHR[];
+extern char vk_s_vkCmdEndShaderInstrumentationARM[];
+extern char vk_s_vkCmdEndTransformFeedbackEXT[];
+extern char vk_s_vkCmdExecuteCommands[];
+extern char vk_s_vkCmdFillBuffer[];
+extern char vk_s_vkCmdFillMemoryKHR[];
+extern char vk_s_vkCmdInitializeGraphScratchMemoryAMDX[];
+extern char vk_s_vkCmdNextSubpass[];
+extern char vk_s_vkCmdPushConstants[];
+extern char vk_s_vkCmdResetEvent[];
+extern char vk_s_vkCmdResetEvent2[];
+extern char vk_s_vkCmdResetEvent2KHR[];
+extern char vk_s_vkCmdResetQueryPool[];
+extern char vk_s_vkCmdResolveImage[];
+extern char vk_s_vkCmdSetAlphaToCoverageEnableEXT[];
+extern char vk_s_vkCmdSetAlphaToOneEnableEXT[];
+extern char vk_s_vkCmdSetAttachmentFeedbackLoopEnableEXT[];
+extern char vk_s_vkCmdSetBlendConstants[];
+extern char vk_s_vkCmdSetCheckpointNV[];
+extern char vk_s_vkCmdSetCoarseSampleOrderNV[];
+extern char vk_s_vkCmdSetColorBlendAdvancedEXT[];
+extern char vk_s_vkCmdSetColorBlendEnableEXT[];
+extern char vk_s_vkCmdSetColorBlendEquationEXT[];
+extern char vk_s_vkCmdSetColorWriteEnableEXT[];
+extern char vk_s_vkCmdSetColorWriteMaskEXT[];
+extern char vk_s_vkCmdSetConservativeRasterizationModeEXT[];
+extern char vk_s_vkCmdSetCoverageModulationModeNV[];
+extern char vk_s_vkCmdSetCoverageModulationTableEnableNV[];
+extern char vk_s_vkCmdSetCoverageModulationTableNV[];
+extern char vk_s_vkCmdSetCoverageReductionModeNV[];
+extern char vk_s_vkCmdSetCoverageToColorEnableNV[];
+extern char vk_s_vkCmdSetCoverageToColorLocationNV[];
+extern char vk_s_vkCmdSetCullMode[];
+extern char vk_s_vkCmdSetCullModeEXT[];
+extern char vk_s_vkCmdSetDepthBias[];
+extern char vk_s_vkCmdSetDepthBiasEnable[];
+extern char vk_s_vkCmdSetDepthBiasEnableEXT[];
+extern char vk_s_vkCmdSetDepthBounds[];
+extern char vk_s_vkCmdSetDepthBoundsTestEnable[];
+extern char vk_s_vkCmdSetDepthBoundsTestEnableEXT[];
+extern char vk_s_vkCmdSetDepthClampEnableEXT[];
+extern char vk_s_vkCmdSetDepthClampRangeEXT[];
+extern char vk_s_vkCmdSetDepthClipEnableEXT[];
+extern char vk_s_vkCmdSetDepthClipNegativeOneToOneEXT[];
+extern char vk_s_vkCmdSetDepthCompareOp[];
+extern char vk_s_vkCmdSetDepthCompareOpEXT[];
+extern char vk_s_vkCmdSetDepthTestEnable[];
+extern char vk_s_vkCmdSetDepthTestEnableEXT[];
+extern char vk_s_vkCmdSetDepthWriteEnable[];
+extern char vk_s_vkCmdSetDepthWriteEnableEXT[];
+extern char vk_s_vkCmdSetDescriptorBufferOffsetsEXT[];
+extern char vk_s_vkCmdSetDeviceMask[];
+extern char vk_s_vkCmdSetDeviceMaskKHR[];
+extern char vk_s_vkCmdSetDiscardRectangleEXT[];
+extern char vk_s_vkCmdSetDiscardRectangleEnableEXT[];
+extern char vk_s_vkCmdSetDiscardRectangleModeEXT[];
+extern char vk_s_vkCmdSetEvent[];
+extern char vk_s_vkCmdSetExclusiveScissorEnableNV[];
+extern char vk_s_vkCmdSetExclusiveScissorNV[];
+extern char vk_s_vkCmdSetExtraPrimitiveOverestimationSizeEXT[];
+extern char vk_s_vkCmdSetFragmentShadingRateEnumNV[];
+extern char vk_s_vkCmdSetFragmentShadingRateKHR[];
+extern char vk_s_vkCmdSetFrontFace[];
+extern char vk_s_vkCmdSetFrontFaceEXT[];
+extern char vk_s_vkCmdSetLineRasterizationModeEXT[];
+extern char vk_s_vkCmdSetLineStipple[];
+extern char vk_s_vkCmdSetLineStippleEXT[];
+extern char vk_s_vkCmdSetLineStippleEnableEXT[];
+extern char vk_s_vkCmdSetLineStippleKHR[];
+extern char vk_s_vkCmdSetLineWidth[];
+extern char vk_s_vkCmdSetLogicOpEXT[];
+extern char vk_s_vkCmdSetLogicOpEnableEXT[];
+extern char vk_s_vkCmdSetPatchControlPointsEXT[];
+extern char vk_s_vkCmdSetPolygonModeEXT[];
+extern char vk_s_vkCmdSetPrimitiveRestartEnable[];
+extern char vk_s_vkCmdSetPrimitiveRestartEnableEXT[];
+extern char vk_s_vkCmdSetPrimitiveRestartIndexEXT[];
+extern char vk_s_vkCmdSetPrimitiveTopology[];
+extern char vk_s_vkCmdSetPrimitiveTopologyEXT[];
+extern char vk_s_vkCmdSetProvokingVertexModeEXT[];
+extern char vk_s_vkCmdSetRasterizationSamplesEXT[];
+extern char vk_s_vkCmdSetRasterizationStreamEXT[];
+extern char vk_s_vkCmdSetRasterizerDiscardEnable[];
+extern char vk_s_vkCmdSetRasterizerDiscardEnableEXT[];
+extern char vk_s_vkCmdSetRayTracingPipelineStackSizeKHR[];
+extern char vk_s_vkCmdSetRepresentativeFragmentTestEnableNV[];
+extern char vk_s_vkCmdSetSampleLocationsEnableEXT[];
+extern char vk_s_vkCmdSetSampleMaskEXT[];
+extern char vk_s_vkCmdSetScissor[];
+extern char vk_s_vkCmdSetScissorWithCount[];
+extern char vk_s_vkCmdSetScissorWithCountEXT[];
+extern char vk_s_vkCmdSetShadingRateImageEnableNV[];
+extern char vk_s_vkCmdSetStencilCompareMask[];
+extern char vk_s_vkCmdSetStencilOp[];
+extern char vk_s_vkCmdSetStencilOpEXT[];
+extern char vk_s_vkCmdSetStencilReference[];
+extern char vk_s_vkCmdSetStencilTestEnable[];
+extern char vk_s_vkCmdSetStencilTestEnableEXT[];
+extern char vk_s_vkCmdSetStencilWriteMask[];
+extern char vk_s_vkCmdSetTessellationDomainOriginEXT[];
+extern char vk_s_vkCmdSetViewport[];
+extern char vk_s_vkCmdSetViewportShadingRatePaletteNV[];
+extern char vk_s_vkCmdSetViewportSwizzleNV[];
+extern char vk_s_vkCmdSetViewportWScalingEnableNV[];
+extern char vk_s_vkCmdSetViewportWScalingNV[];
+extern char vk_s_vkCmdSetViewportWithCount[];
+extern char vk_s_vkCmdSetViewportWithCountEXT[];
+extern char vk_s_vkCmdSubpassShadingHUAWEI[];
+extern char vk_s_vkCmdTraceRaysIndirect2KHR[];
+extern char vk_s_vkCmdTraceRaysIndirectKHR[];
+extern char vk_s_vkCmdTraceRaysKHR[];
+extern char vk_s_vkCmdTraceRaysNV[];
+extern char vk_s_vkCmdUpdateBuffer[];
+extern char vk_s_vkCmdUpdateMemoryKHR[];
+extern char vk_s_vkCmdUpdatePipelineIndirectBufferNV[];
+extern char vk_s_vkCmdWriteAccelerationStructuresPropertiesKHR[];
+extern char vk_s_vkCmdWriteAccelerationStructuresPropertiesNV[];
+extern char vk_s_vkCmdWriteBufferMarker2AMD[];
+extern char vk_s_vkCmdWriteBufferMarkerAMD[];
+extern char vk_s_vkCmdWriteMicromapsPropertiesEXT[];
+extern char vk_s_vkCmdWriteTimestamp[];
+extern char vk_s_vkCmdWriteTimestamp2[];
+extern char vk_s_vkCmdWriteTimestamp2KHR[];
+extern char vk_s_vkCompileDeferredNV[];
+extern char vk_s_vkCreateDeferredOperationKHR[];
+extern char vk_s_vkDebugReportMessageEXT[];
+extern char vk_s_vkDeferredOperationJoinKHR[];
+extern char vk_s_vkDestroyAccelerationStructureKHR[];
+extern char vk_s_vkDestroyAccelerationStructureNV[];
+extern char vk_s_vkDestroyBuffer[];
+extern char vk_s_vkDestroyBufferCollectionFUCHSIA[];
+extern char vk_s_vkDestroyBufferView[];
+extern char vk_s_vkDestroyCommandPool[];
+extern char vk_s_vkDestroyCuFunctionNVX[];
+extern char vk_s_vkDestroyCuModuleNVX[];
+extern char vk_s_vkDestroyCudaFunctionNV[];
+extern char vk_s_vkDestroyCudaModuleNV[];
+extern char vk_s_vkDestroyDataGraphPipelineSessionARM[];
+extern char vk_s_vkDestroyDeferredOperationKHR[];
+extern char vk_s_vkDestroyDescriptorPool[];
+extern char vk_s_vkDestroyDescriptorSetLayout[];
+extern char vk_s_vkDestroyDevice[];
+extern char vk_s_vkDestroyEvent[];
+extern char vk_s_vkDestroyExternalComputeQueueNV[];
+extern char vk_s_vkDestroyFence[];
+extern char vk_s_vkDestroyFramebuffer[];
+extern char vk_s_vkDestroyGpaSessionAMD[];
+extern char vk_s_vkDestroyImage[];
+extern char vk_s_vkDestroyImageView[];
+extern char vk_s_vkDestroyIndirectCommandsLayoutEXT[];
+extern char vk_s_vkDestroyIndirectCommandsLayoutNV[];
+extern char vk_s_vkDestroyIndirectExecutionSetEXT[];
+extern char vk_s_vkDestroyInstance[];
+extern char vk_s_vkDestroyMicromapEXT[];
+extern char vk_s_vkDestroyOpticalFlowSessionNV[];
+extern char vk_s_vkDestroyPipeline[];
+extern char vk_s_vkDestroyPipelineBinaryKHR[];
+extern char vk_s_vkDestroyPipelineCache[];
+extern char vk_s_vkDestroyPipelineLayout[];
+extern char vk_s_vkDestroyPrivateDataSlot[];
+extern char vk_s_vkDestroyPrivateDataSlotEXT[];
+extern char vk_s_vkDestroyQueryPool[];
+extern char vk_s_vkDestroyRenderPass[];
+extern char vk_s_vkDestroySampler[];
+extern char vk_s_vkDestroySamplerYcbcrConversion[];
+extern char vk_s_vkDestroySamplerYcbcrConversionKHR[];
+extern char vk_s_vkDestroySemaphore[];
+extern char vk_s_vkDestroySemaphoreSciSyncPoolNV[];
+extern char vk_s_vkDestroyShaderEXT[];
+extern char vk_s_vkDestroyShaderInstrumentationARM[];
+extern char vk_s_vkDestroyShaderModule[];
+extern char vk_s_vkDestroySwapchainKHR[];
+extern char vk_s_vkDestroyTensorARM[];
+extern char vk_s_vkDestroyTensorViewARM[];
+extern char vk_s_vkDestroyValidationCacheEXT[];
+extern char vk_s_vkDestroyVideoSessionKHR[];
+extern char vk_s_vkDestroyVideoSessionParametersKHR[];
+extern char vk_s_vkDeviceWaitIdle[];
+extern char vk_s_vkEndCommandBuffer[];
+extern char vk_s_vkEnumerateDeviceLayerProperties[];
+extern char vk_s_vkEnumeratePhysicalDevices[];
+extern char vk_s_vkFreeCommandBuffers[];
+extern char vk_s_vkFreeDescriptorSets[];
+extern char vk_s_vkFreeMemory[];
+extern char vk_s_vkGetAccelerationStructureHandleNV[];
+extern char vk_s_vkGetCudaModuleCacheNV[];
+extern char vk_s_vkGetDeferredOperationMaxConcurrencyKHR[];
+extern char vk_s_vkGetDeferredOperationResultKHR[];
+extern char vk_s_vkGetDescriptorSetHostMappingVALVE[];
+extern char vk_s_vkGetDescriptorSetLayoutBindingOffsetEXT[];
+extern char vk_s_vkGetDescriptorSetLayoutSizeEXT[];
+extern char vk_s_vkGetDeviceCombinedImageSamplerIndexNVX[];
+extern char vk_s_vkGetDeviceGroupPeerMemoryFeatures[];
+extern char vk_s_vkGetDeviceGroupPeerMemoryFeaturesKHR[];
+extern char vk_s_vkGetDeviceGroupSurfacePresentModesKHR[];
+extern char vk_s_vkGetDeviceMemoryCommitment[];
+extern char vk_s_vkGetDeviceQueue[];
+extern char vk_s_vkGetDeviceSubpassShadingMaxWorkgroupSizeHUAWEI[];
+extern char vk_s_vkGetDisplayPlaneCapabilitiesKHR[];
+extern char vk_s_vkGetDisplayPlaneSupportedDisplaysKHR[];
+extern char vk_s_vkGetDrmDisplayEXT[];
+extern char vk_s_vkGetEventStatus[];
+extern char vk_s_vkGetFenceStatus[];
+extern char vk_s_vkGetGpaSessionResultsAMD[];
+extern char vk_s_vkGetGpaSessionStatusAMD[];
+extern char vk_s_vkGetImageOpaqueCaptureDataEXT[];
+extern char vk_s_vkGetImageSparseMemoryRequirements[];
+extern char vk_s_vkGetImageSubresourceLayout[];
+extern char vk_s_vkGetLatencyTimingsLegacyNV[];
+extern char vk_s_vkGetMemoryWin32HandleNV[];
+extern char vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsEXT[];
+extern char vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR[];
+extern char vk_s_vkGetPhysicalDeviceDescriptorSizeEXT[];
+extern char vk_s_vkGetPhysicalDeviceDirectFBPresentationSupportEXT[];
+extern char vk_s_vkGetPhysicalDeviceDisplayPropertiesKHR[];
+extern char vk_s_vkGetPhysicalDeviceFeatures[];
+extern char vk_s_vkGetPhysicalDeviceFormatProperties[];
+extern char vk_s_vkGetPhysicalDeviceImageFormatProperties[];
+extern char vk_s_vkGetPhysicalDevicePresentRectanglesKHR[];
+extern char vk_s_vkGetPhysicalDeviceQueueFamilyProperties[];
+extern char vk_s_vkGetPhysicalDeviceRefreshableObjectTypesKHR[];
+extern char vk_s_vkGetPhysicalDeviceSciBufAttributesNV[];
+extern char vk_s_vkGetPhysicalDeviceScreenPresentationSupportQNX[];
+extern char vk_s_vkGetPhysicalDeviceSparseImageFormatProperties[];
+extern char vk_s_vkGetPhysicalDeviceSurfaceCapabilitiesKHR[];
+extern char vk_s_vkGetPhysicalDeviceSurfaceFormatsKHR[];
+extern char vk_s_vkGetPhysicalDeviceSurfacePresentModesKHR[];
+extern char vk_s_vkGetPhysicalDeviceSurfaceSupportKHR[];
+extern char vk_s_vkGetPhysicalDeviceUbmPresentationSupportSEC[];
+extern char vk_s_vkGetPhysicalDeviceWaylandPresentationSupportKHR[];
+extern char vk_s_vkGetPhysicalDeviceXcbPresentationSupportKHR[];
+extern char vk_s_vkGetPhysicalDeviceXlibPresentationSupportKHR[];
+extern char vk_s_vkGetPipelineCacheData[];
+extern char vk_s_vkGetPrivateData[];
+extern char vk_s_vkGetPrivateDataEXT[];
+extern char vk_s_vkGetQueryPoolResults[];
+extern char vk_s_vkGetRandROutputDisplayEXT[];
+extern char vk_s_vkGetRayTracingCaptureReplayShaderGroupHandlesKHR[];
+extern char vk_s_vkGetRayTracingShaderGroupHandlesKHR[];
+extern char vk_s_vkGetRayTracingShaderGroupHandlesNV[];
+extern char vk_s_vkGetRayTracingShaderGroupStackSizeKHR[];
+extern char vk_s_vkGetRefreshCycleDurationGOOGLE[];
+extern char vk_s_vkGetRenderAreaGranularity[];
+extern char vk_s_vkGetSemaphoreCounterValue[];
+extern char vk_s_vkGetSemaphoreCounterValueKHR[];
+extern char vk_s_vkGetShaderBinaryDataEXT[];
+extern char vk_s_vkGetShaderInfoAMD[];
+extern char vk_s_vkGetShaderInstrumentationValuesARM[];
+extern char vk_s_vkGetSleepStatusLegacyNV[];
+extern char vk_s_vkGetSwapchainCounterEXT[];
+extern char vk_s_vkGetSwapchainGrallocUsage2ANDROID[];
+extern char vk_s_vkGetSwapchainGrallocUsageANDROID[];
+extern char vk_s_vkGetSwapchainGrallocUsageOHOS[];
+extern char vk_s_vkGetSwapchainImagesKHR[];
+extern char vk_s_vkGetSwapchainStatusKHR[];
+extern char vk_s_vkGetTensorOpaqueCaptureDataARM[];
+extern char vk_s_vkGetValidationCacheDataEXT[];
+extern char vk_s_vkGetWinrtDisplayNV[];
+extern char vk_s_vkLatencySleepLegacyNV[];
+extern char vk_s_vkMapMemory[];
+extern char vk_s_vkMergePipelineCaches[];
+extern char vk_s_vkMergeValidationCachesEXT[];
+extern char vk_s_vkQueueEndDebugUtilsLabelEXT[];
+extern char vk_s_vkQueueNotifyOutOfBandLegacyNV[];
+extern char vk_s_vkQueueSetPerformanceConfigurationINTEL[];
+extern char vk_s_vkQueueSignalReleaseImageANDROID[];
+extern char vk_s_vkQueueSignalReleaseImageOHOS[];
+extern char vk_s_vkQueueWaitIdle[];
+extern char vk_s_vkReleaseDisplayEXT[];
+extern char vk_s_vkReleaseFullScreenExclusiveModeEXT[];
+extern char vk_s_vkReleasePerformanceConfigurationINTEL[];
+extern char vk_s_vkReleaseProfilingLockKHR[];
+extern char vk_s_vkResetCommandBuffer[];
+extern char vk_s_vkResetCommandPool[];
+extern char vk_s_vkResetDescriptorPool[];
+extern char vk_s_vkResetEvent[];
+extern char vk_s_vkResetFences[];
+extern char vk_s_vkResetGpaSessionAMD[];
+extern char vk_s_vkResetQueryPool[];
+extern char vk_s_vkResetQueryPoolEXT[];
+extern char vk_s_vkSetDeviceMemoryPriorityEXT[];
+extern char vk_s_vkSetEvent[];
+extern char vk_s_vkSetLatencyMarkerLegacyNV[];
+extern char vk_s_vkSetLatencySleepModeLegacyNV[];
+extern char vk_s_vkSetLocalDimmingAMD[];
+extern char vk_s_vkSetPrivateData[];
+extern char vk_s_vkSetPrivateDataEXT[];
+extern char vk_s_vkSetSwapchainPresentTimingQueueSizeEXT[];
+extern char vk_s_vkShutdownLatencyDeviceLegacyNV[];
+extern char vk_s_vkTrimCommandPool[];
+extern char vk_s_vkTrimCommandPoolKHR[];
+extern char vk_s_vkUninitializePerformanceApiINTEL[];
+extern char vk_s_vkUnmapMemory[];
+extern char vk_s_vkUnregisterCustomBorderColorEXT[];
+extern char vk_s_vkWaitForFences[];
+extern char vk_s_vkWaitForPresentKHR[];
+extern char vk_s_vkWriteAccelerationStructuresPropertiesKHR[];
+extern char vk_s_vkWriteMicromapsPropertiesEXT[];
+
+void *const vk_stub[865] = {
+    vk_s_vkAcquireDrmDisplayEXT,
+    vk_s_vkAcquireFullScreenExclusiveModeEXT,
+    vk_s_vkAcquireImageANDROID,
+    vk_s_vkAcquireImageOHOS,
+    (void *)vk_c_vkAcquireNextImage2KHR,
+    vk_s_vkAcquireNextImageKHR,
+    (void *)vk_c_vkAcquirePerformanceConfigurationINTEL,
+    (void *)vk_c_vkAcquireProfilingLockKHR,
+    vk_s_vkAcquireWinrtDisplayNV,
+    vk_s_vkAcquireXlibDisplayEXT,
+    (void *)vk_c_vkAllocateCommandBuffers,
+    (void *)vk_c_vkAllocateDescriptorSets,
+    (void *)vk_c_vkAllocateMemory,
+    (void *)vk_c_vkAntiLagUpdateAMD,
+    (void *)vk_c_vkBeginCommandBuffer,
+    (void *)vk_c_vkBindAccelerationStructureMemoryNV,
+    vk_s_vkBindBufferMemory,
+    (void *)vk_c_vkBindBufferMemory2,
+    (void *)vk_c_vkBindBufferMemory2KHR,
+    (void *)vk_c_vkBindDataGraphPipelineSessionMemoryARM,
+    vk_s_vkBindImageMemory,
+    (void *)vk_c_vkBindImageMemory2,
+    (void *)vk_c_vkBindImageMemory2KHR,
+    vk_s_vkBindOpticalFlowSessionImageNV,
+    (void *)vk_c_vkBindTensorMemoryARM,
+    (void *)vk_c_vkBindVideoSessionMemoryKHR,
+    0,  /* vkBuildAccelerationStructuresKHR */
+    (void *)vk_c_vkBuildMicromapsEXT,
+    vk_s_vkClearShaderInstrumentationMetricsARM,
+    (void *)vk_c_vkCmdBeginConditionalRendering2EXT,
+    (void *)vk_c_vkCmdBeginConditionalRenderingEXT,
+    (void *)vk_c_vkCmdBeginCustomResolveEXT,
+    (void *)vk_c_vkCmdBeginDebugUtilsLabelEXT,
+    (void *)vk_c_vkCmdBeginGpaSampleAMD,
+    vk_s_vkCmdBeginGpaSessionAMD,
+    (void *)vk_c_vkCmdBeginPerTileExecutionQCOM,
+    vk_s_vkCmdBeginQuery,
+    vk_s_vkCmdBeginQueryIndexedEXT,
+    (void *)vk_c_vkCmdBeginRenderPass,
+    (void *)vk_c_vkCmdBeginRenderPass2,
+    (void *)vk_c_vkCmdBeginRenderPass2KHR,
+    (void *)vk_c_vkCmdBeginRendering,
+    (void *)vk_c_vkCmdBeginRenderingKHR,
+    vk_s_vkCmdBeginShaderInstrumentationARM,
+    (void *)vk_c_vkCmdBeginTransformFeedback2EXT,
+    vk_s_vkCmdBeginTransformFeedbackEXT,
+    (void *)vk_c_vkCmdBeginVideoCodingKHR,
+    (void *)vk_c_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT,
+    vk_s_vkCmdBindDescriptorBufferEmbeddedSamplersEXT,
+    (void *)vk_c_vkCmdBindDescriptorBuffersEXT,
+    vk_s_vkCmdBindDescriptorSets,
+    (void *)vk_c_vkCmdBindDescriptorSets2,
+    (void *)vk_c_vkCmdBindDescriptorSets2KHR,
+    vk_s_vkCmdBindIndexBuffer,
+    vk_s_vkCmdBindIndexBuffer2,
+    vk_s_vkCmdBindIndexBuffer2KHR,
+    (void *)vk_c_vkCmdBindIndexBuffer3KHR,
+    vk_s_vkCmdBindInvocationMaskHUAWEI,
+    vk_s_vkCmdBindPipeline,
+    vk_s_vkCmdBindPipelineShaderGroupNV,
+    (void *)vk_c_vkCmdBindResourceHeapEXT,
+    (void *)vk_c_vkCmdBindSamplerHeapEXT,
+    vk_s_vkCmdBindShadersEXT,
+    vk_s_vkCmdBindShadingRateImageNV,
+    (void *)vk_c_vkCmdBindTileMemoryQCOM,
+    (void *)vk_c_vkCmdBindTransformFeedbackBuffers2EXT,
+    vk_s_vkCmdBindTransformFeedbackBuffersEXT,
+    vk_s_vkCmdBindVertexBuffers,
+    vk_s_vkCmdBindVertexBuffers2,
+    vk_s_vkCmdBindVertexBuffers2EXT,
+    (void *)vk_c_vkCmdBindVertexBuffers3KHR,
+    vk_s_vkCmdBlitImage,
+    (void *)vk_c_vkCmdBlitImage2,
+    (void *)vk_c_vkCmdBlitImage2KHR,
+    (void *)vk_c_vkCmdBuildAccelerationStructureNV,
+    0,  /* vkCmdBuildAccelerationStructuresIndirectKHR */
+    0,  /* vkCmdBuildAccelerationStructuresKHR */
+    0,  /* vkCmdBuildClusterAccelerationStructureIndirectNV */
+    (void *)vk_c_vkCmdBuildMicromapsEXT,
+    (void *)vk_c_vkCmdBuildPartitionedAccelerationStructuresNV,
+    vk_s_vkCmdClearAttachments,
+    vk_s_vkCmdClearColorImage,
+    vk_s_vkCmdClearDepthStencilImage,
+    (void *)vk_c_vkCmdControlVideoCodingKHR,
+    (void *)vk_c_vkCmdConvertCooperativeVectorMatrixNV,
+    (void *)vk_c_vkCmdCopyAccelerationStructureKHR,
+    vk_s_vkCmdCopyAccelerationStructureNV,
+    (void *)vk_c_vkCmdCopyAccelerationStructureToMemoryKHR,
+    vk_s_vkCmdCopyBuffer,
+    (void *)vk_c_vkCmdCopyBuffer2,
+    (void *)vk_c_vkCmdCopyBuffer2KHR,
+    vk_s_vkCmdCopyBufferToImage,
+    (void *)vk_c_vkCmdCopyBufferToImage2,
+    (void *)vk_c_vkCmdCopyBufferToImage2KHR,
+    vk_s_vkCmdCopyGpaSessionResultsAMD,
+    vk_s_vkCmdCopyImage,
+    (void *)vk_c_vkCmdCopyImage2,
+    (void *)vk_c_vkCmdCopyImage2KHR,
+    vk_s_vkCmdCopyImageToBuffer,
+    (void *)vk_c_vkCmdCopyImageToBuffer2,
+    (void *)vk_c_vkCmdCopyImageToBuffer2KHR,
+    (void *)vk_c_vkCmdCopyImageToMemoryKHR,
+    (void *)vk_c_vkCmdCopyMemoryIndirectKHR,
+    vk_s_vkCmdCopyMemoryIndirectNV,
+    (void *)vk_c_vkCmdCopyMemoryKHR,
+    (void *)vk_c_vkCmdCopyMemoryToAccelerationStructureKHR,
+    (void *)vk_c_vkCmdCopyMemoryToImageIndirectKHR,
+    vk_s_vkCmdCopyMemoryToImageIndirectNV,
+    (void *)vk_c_vkCmdCopyMemoryToImageKHR,
+    (void *)vk_c_vkCmdCopyMemoryToMicromapEXT,
+    (void *)vk_c_vkCmdCopyMicromapEXT,
+    (void *)vk_c_vkCmdCopyMicromapToMemoryEXT,
+    vk_s_vkCmdCopyQueryPoolResults,
+    vk_s_vkCmdCopyQueryPoolResultsToMemoryKHR,
+    (void *)vk_c_vkCmdCopyTensorARM,
+    (void *)vk_c_vkCmdCuLaunchKernelNVX,
+    (void *)vk_c_vkCmdCudaLaunchKernelNV,
+    (void *)vk_c_vkCmdDebugMarkerBeginEXT,
+    vk_s_vkCmdDebugMarkerEndEXT,
+    (void *)vk_c_vkCmdDebugMarkerInsertEXT,
+    (void *)vk_c_vkCmdDecodeVideoKHR,
+    (void *)vk_c_vkCmdDecompressMemoryEXT,
+    vk_s_vkCmdDecompressMemoryIndirectCountEXT,
+    vk_s_vkCmdDecompressMemoryIndirectCountNV,
+    vk_s_vkCmdDecompressMemoryNV,
+    vk_s_vkCmdDispatch,
+    vk_s_vkCmdDispatchBase,
+    vk_s_vkCmdDispatchBaseKHR,
+    (void *)vk_c_vkCmdDispatchDataGraphARM,
+    (void *)vk_c_vkCmdDispatchGraphAMDX,
+    (void *)vk_c_vkCmdDispatchGraphIndirectAMDX,
+    vk_s_vkCmdDispatchGraphIndirectCountAMDX,
+    vk_s_vkCmdDispatchIndirect,
+    (void *)vk_c_vkCmdDispatchIndirect2KHR,
+    (void *)vk_c_vkCmdDispatchTileQCOM,
+    vk_s_vkCmdDraw,
+    vk_s_vkCmdDrawClusterHUAWEI,
+    vk_s_vkCmdDrawClusterIndirectHUAWEI,
+    vk_s_vkCmdDrawIndexed,
+    vk_s_vkCmdDrawIndexedIndirect,
+    (void *)vk_c_vkCmdDrawIndexedIndirect2KHR,
+    vk_s_vkCmdDrawIndexedIndirectCount,
+    (void *)vk_c_vkCmdDrawIndexedIndirectCount2KHR,
+    vk_s_vkCmdDrawIndexedIndirectCountAMD,
+    vk_s_vkCmdDrawIndexedIndirectCountKHR,
+    vk_s_vkCmdDrawIndirect,
+    (void *)vk_c_vkCmdDrawIndirect2KHR,
+    (void *)vk_c_vkCmdDrawIndirectByteCount2EXT,
+    vk_s_vkCmdDrawIndirectByteCountEXT,
+    vk_s_vkCmdDrawIndirectCount,
+    (void *)vk_c_vkCmdDrawIndirectCount2KHR,
+    vk_s_vkCmdDrawIndirectCountAMD,
+    vk_s_vkCmdDrawIndirectCountKHR,
+    vk_s_vkCmdDrawMeshTasksEXT,
+    (void *)vk_c_vkCmdDrawMeshTasksIndirect2EXT,
+    (void *)vk_c_vkCmdDrawMeshTasksIndirectCount2EXT,
+    vk_s_vkCmdDrawMeshTasksIndirectCountEXT,
+    vk_s_vkCmdDrawMeshTasksIndirectCountNV,
+    vk_s_vkCmdDrawMeshTasksIndirectEXT,
+    vk_s_vkCmdDrawMeshTasksIndirectNV,
+    vk_s_vkCmdDrawMeshTasksNV,
+    vk_s_vkCmdDrawMultiEXT,
+    vk_s_vkCmdDrawMultiIndexedEXT,
+    (void *)vk_c_vkCmdEncodeVideoKHR,
+    vk_s_vkCmdEndConditionalRenderingEXT,
+    vk_s_vkCmdEndDebugUtilsLabelEXT,
+    vk_s_vkCmdEndGpaSampleAMD,
+    vk_s_vkCmdEndGpaSessionAMD,
+    (void *)vk_c_vkCmdEndPerTileExecutionQCOM,
+    vk_s_vkCmdEndQuery,
+    vk_s_vkCmdEndQueryIndexedEXT,
+    vk_s_vkCmdEndRenderPass,
+    (void *)vk_c_vkCmdEndRenderPass2,
+    (void *)vk_c_vkCmdEndRenderPass2KHR,
+    vk_s_vkCmdEndRendering,
+    (void *)vk_c_vkCmdEndRendering2EXT,
+    (void *)vk_c_vkCmdEndRendering2KHR,
+    vk_s_vkCmdEndRenderingKHR,
+    vk_s_vkCmdEndShaderInstrumentationARM,
+    (void *)vk_c_vkCmdEndTransformFeedback2EXT,
+    vk_s_vkCmdEndTransformFeedbackEXT,
+    (void *)vk_c_vkCmdEndVideoCodingKHR,
+    vk_s_vkCmdExecuteCommands,
+    (void *)vk_c_vkCmdExecuteGeneratedCommandsEXT,
+    (void *)vk_c_vkCmdExecuteGeneratedCommandsNV,
+    vk_s_vkCmdFillBuffer,
+    vk_s_vkCmdFillMemoryKHR,
+    vk_s_vkCmdInitializeGraphScratchMemoryAMDX,
+    (void *)vk_c_vkCmdInsertDebugUtilsLabelEXT,
+    vk_s_vkCmdNextSubpass,
+    (void *)vk_c_vkCmdNextSubpass2,
+    (void *)vk_c_vkCmdNextSubpass2KHR,
+    (void *)vk_c_vkCmdOpticalFlowExecuteNV,
+    (void *)vk_c_vkCmdPipelineBarrier,
+    (void *)vk_c_vkCmdPipelineBarrier2,
+    (void *)vk_c_vkCmdPipelineBarrier2KHR,
+    (void *)vk_c_vkCmdPreprocessGeneratedCommandsEXT,
+    (void *)vk_c_vkCmdPreprocessGeneratedCommandsNV,
+    vk_s_vkCmdPushConstants,
+    (void *)vk_c_vkCmdPushConstants2,
+    (void *)vk_c_vkCmdPushConstants2KHR,
+    (void *)vk_c_vkCmdPushDataEXT,
+    (void *)vk_c_vkCmdPushDescriptorSet,
+    (void *)vk_c_vkCmdPushDescriptorSet2,
+    (void *)vk_c_vkCmdPushDescriptorSet2KHR,
+    (void *)vk_c_vkCmdPushDescriptorSetKHR,
+    __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate,
+    __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate2,
+    __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplate2KHR,
+    __aw_vulkan_1_vkCmdPushDescriptorSetWithTemplateKHR,
+    (void *)vk_c_vkCmdRefreshObjectsKHR,
+    vk_s_vkCmdResetEvent,
+    vk_s_vkCmdResetEvent2,
+    vk_s_vkCmdResetEvent2KHR,
+    vk_s_vkCmdResetQueryPool,
+    vk_s_vkCmdResolveImage,
+    (void *)vk_c_vkCmdResolveImage2,
+    (void *)vk_c_vkCmdResolveImage2KHR,
+    vk_s_vkCmdSetAlphaToCoverageEnableEXT,
+    vk_s_vkCmdSetAlphaToOneEnableEXT,
+    vk_s_vkCmdSetAttachmentFeedbackLoopEnableEXT,
+    vk_s_vkCmdSetBlendConstants,
+    vk_s_vkCmdSetCheckpointNV,
+    vk_s_vkCmdSetCoarseSampleOrderNV,
+    vk_s_vkCmdSetColorBlendAdvancedEXT,
+    vk_s_vkCmdSetColorBlendEnableEXT,
+    vk_s_vkCmdSetColorBlendEquationEXT,
+    vk_s_vkCmdSetColorWriteEnableEXT,
+    vk_s_vkCmdSetColorWriteMaskEXT,
+    (void *)vk_c_vkCmdSetComputeOccupancyPriorityNV,
+    vk_s_vkCmdSetConservativeRasterizationModeEXT,
+    vk_s_vkCmdSetCoverageModulationModeNV,
+    vk_s_vkCmdSetCoverageModulationTableEnableNV,
+    vk_s_vkCmdSetCoverageModulationTableNV,
+    vk_s_vkCmdSetCoverageReductionModeNV,
+    vk_s_vkCmdSetCoverageToColorEnableNV,
+    vk_s_vkCmdSetCoverageToColorLocationNV,
+    vk_s_vkCmdSetCullMode,
+    vk_s_vkCmdSetCullModeEXT,
+    vk_s_vkCmdSetDepthBias,
+    (void *)vk_c_vkCmdSetDepthBias2EXT,
+    vk_s_vkCmdSetDepthBiasEnable,
+    vk_s_vkCmdSetDepthBiasEnableEXT,
+    vk_s_vkCmdSetDepthBounds,
+    vk_s_vkCmdSetDepthBoundsTestEnable,
+    vk_s_vkCmdSetDepthBoundsTestEnableEXT,
+    vk_s_vkCmdSetDepthClampEnableEXT,
+    vk_s_vkCmdSetDepthClampRangeEXT,
+    vk_s_vkCmdSetDepthClipEnableEXT,
+    vk_s_vkCmdSetDepthClipNegativeOneToOneEXT,
+    vk_s_vkCmdSetDepthCompareOp,
+    vk_s_vkCmdSetDepthCompareOpEXT,
+    vk_s_vkCmdSetDepthTestEnable,
+    vk_s_vkCmdSetDepthTestEnableEXT,
+    vk_s_vkCmdSetDepthWriteEnable,
+    vk_s_vkCmdSetDepthWriteEnableEXT,
+    (void *)vk_c_vkCmdSetDescriptorBufferOffsets2EXT,
+    vk_s_vkCmdSetDescriptorBufferOffsetsEXT,
+    vk_s_vkCmdSetDeviceMask,
+    vk_s_vkCmdSetDeviceMaskKHR,
+    vk_s_vkCmdSetDiscardRectangleEXT,
+    vk_s_vkCmdSetDiscardRectangleEnableEXT,
+    vk_s_vkCmdSetDiscardRectangleModeEXT,
+    (void *)vk_c_vkCmdSetDispatchParametersARM,
+    vk_s_vkCmdSetEvent,
+    (void *)vk_c_vkCmdSetEvent2,
+    (void *)vk_c_vkCmdSetEvent2KHR,
+    vk_s_vkCmdSetExclusiveScissorEnableNV,
+    vk_s_vkCmdSetExclusiveScissorNV,
+    vk_s_vkCmdSetExtraPrimitiveOverestimationSizeEXT,
+    vk_s_vkCmdSetFragmentShadingRateEnumNV,
+    vk_s_vkCmdSetFragmentShadingRateKHR,
+    vk_s_vkCmdSetFrontFace,
+    vk_s_vkCmdSetFrontFaceEXT,
+    vk_s_vkCmdSetLineRasterizationModeEXT,
+    vk_s_vkCmdSetLineStipple,
+    vk_s_vkCmdSetLineStippleEXT,
+    vk_s_vkCmdSetLineStippleEnableEXT,
+    vk_s_vkCmdSetLineStippleKHR,
+    vk_s_vkCmdSetLineWidth,
+    vk_s_vkCmdSetLogicOpEXT,
+    vk_s_vkCmdSetLogicOpEnableEXT,
+    vk_s_vkCmdSetPatchControlPointsEXT,
+    (void *)vk_c_vkCmdSetPerformanceMarkerINTEL,
+    (void *)vk_c_vkCmdSetPerformanceOverrideINTEL,
+    (void *)vk_c_vkCmdSetPerformanceStreamMarkerINTEL,
+    vk_s_vkCmdSetPolygonModeEXT,
+    vk_s_vkCmdSetPrimitiveRestartEnable,
+    vk_s_vkCmdSetPrimitiveRestartEnableEXT,
+    vk_s_vkCmdSetPrimitiveRestartIndexEXT,
+    vk_s_vkCmdSetPrimitiveTopology,
+    vk_s_vkCmdSetPrimitiveTopologyEXT,
+    vk_s_vkCmdSetProvokingVertexModeEXT,
+    vk_s_vkCmdSetRasterizationSamplesEXT,
+    vk_s_vkCmdSetRasterizationStreamEXT,
+    vk_s_vkCmdSetRasterizerDiscardEnable,
+    vk_s_vkCmdSetRasterizerDiscardEnableEXT,
+    vk_s_vkCmdSetRayTracingPipelineStackSizeKHR,
+    (void *)vk_c_vkCmdSetRenderingAttachmentLocations,
+    (void *)vk_c_vkCmdSetRenderingAttachmentLocationsKHR,
+    (void *)vk_c_vkCmdSetRenderingInputAttachmentIndices,
+    (void *)vk_c_vkCmdSetRenderingInputAttachmentIndicesKHR,
+    vk_s_vkCmdSetRepresentativeFragmentTestEnableNV,
+    (void *)vk_c_vkCmdSetSampleLocationsEXT,
+    vk_s_vkCmdSetSampleLocationsEnableEXT,
+    vk_s_vkCmdSetSampleMaskEXT,
+    vk_s_vkCmdSetScissor,
+    vk_s_vkCmdSetScissorWithCount,
+    vk_s_vkCmdSetScissorWithCountEXT,
+    vk_s_vkCmdSetShadingRateImageEnableNV,
+    vk_s_vkCmdSetStencilCompareMask,
+    vk_s_vkCmdSetStencilOp,
+    vk_s_vkCmdSetStencilOpEXT,
+    vk_s_vkCmdSetStencilReference,
+    vk_s_vkCmdSetStencilTestEnable,
+    vk_s_vkCmdSetStencilTestEnableEXT,
+    vk_s_vkCmdSetStencilWriteMask,
+    vk_s_vkCmdSetTessellationDomainOriginEXT,
+    (void *)vk_c_vkCmdSetVertexInputEXT,
+    vk_s_vkCmdSetViewport,
+    vk_s_vkCmdSetViewportShadingRatePaletteNV,
+    vk_s_vkCmdSetViewportSwizzleNV,
+    vk_s_vkCmdSetViewportWScalingEnableNV,
+    vk_s_vkCmdSetViewportWScalingNV,
+    vk_s_vkCmdSetViewportWithCount,
+    vk_s_vkCmdSetViewportWithCountEXT,
+    vk_s_vkCmdSubpassShadingHUAWEI,
+    vk_s_vkCmdTraceRaysIndirect2KHR,
+    vk_s_vkCmdTraceRaysIndirectKHR,
+    vk_s_vkCmdTraceRaysKHR,
+    vk_s_vkCmdTraceRaysNV,
+    vk_s_vkCmdUpdateBuffer,
+    vk_s_vkCmdUpdateMemoryKHR,
+    vk_s_vkCmdUpdatePipelineIndirectBufferNV,
+    (void *)vk_c_vkCmdWaitEvents,
+    (void *)vk_c_vkCmdWaitEvents2,
+    (void *)vk_c_vkCmdWaitEvents2KHR,
+    vk_s_vkCmdWriteAccelerationStructuresPropertiesKHR,
+    vk_s_vkCmdWriteAccelerationStructuresPropertiesNV,
+    vk_s_vkCmdWriteBufferMarker2AMD,
+    vk_s_vkCmdWriteBufferMarkerAMD,
+    (void *)vk_c_vkCmdWriteMarkerToMemoryAMD,
+    vk_s_vkCmdWriteMicromapsPropertiesEXT,
+    vk_s_vkCmdWriteTimestamp,
+    vk_s_vkCmdWriteTimestamp2,
+    vk_s_vkCmdWriteTimestamp2KHR,
+    vk_s_vkCompileDeferredNV,
+    (void *)vk_c_vkConvertCooperativeVectorMatrixNV,
+    (void *)vk_c_vkCopyAccelerationStructureKHR,
+    (void *)vk_c_vkCopyAccelerationStructureToMemoryKHR,
+    (void *)vk_c_vkCopyImageToImage,
+    (void *)vk_c_vkCopyImageToImageEXT,
+    (void *)vk_c_vkCopyImageToMemory,
+    (void *)vk_c_vkCopyImageToMemoryEXT,
+    (void *)vk_c_vkCopyMemoryToAccelerationStructureKHR,
+    (void *)vk_c_vkCopyMemoryToImage,
+    (void *)vk_c_vkCopyMemoryToImageEXT,
+    (void *)vk_c_vkCopyMemoryToMicromapEXT,
+    (void *)vk_c_vkCopyMicromapEXT,
+    (void *)vk_c_vkCopyMicromapToMemoryEXT,
+    (void *)vk_c_vkCreateAccelerationStructure2KHR,
+    (void *)vk_c_vkCreateAccelerationStructureKHR,
+    (void *)vk_c_vkCreateAccelerationStructureNV,
+    (void *)vk_c_vkCreateAndroidSurfaceKHR,
+    (void *)vk_c_vkCreateBuffer,
+    (void *)vk_c_vkCreateBufferCollectionFUCHSIA,
+    (void *)vk_c_vkCreateBufferView,
+    (void *)vk_c_vkCreateCommandPool,
+    (void *)vk_c_vkCreateComputePipelines,
+    (void *)vk_c_vkCreateCuFunctionNVX,
+    (void *)vk_c_vkCreateCuModuleNVX,
+    (void *)vk_c_vkCreateCudaFunctionNV,
+    (void *)vk_c_vkCreateCudaModuleNV,
+    (void *)vk_c_vkCreateDataGraphPipelineSessionARM,
+    (void *)vk_c_vkCreateDataGraphPipelinesARM,
+    __aw_vulkan_1_vkCreateDebugReportCallbackEXT,
+    __aw_vulkan_1_vkCreateDebugUtilsMessengerEXT,
+    vk_s_vkCreateDeferredOperationKHR,
+    (void *)vk_c_vkCreateDescriptorPool,
+    (void *)vk_c_vkCreateDescriptorSetLayout,
+    __aw_vulkan_1_vkCreateDescriptorUpdateTemplate,
+    __aw_vulkan_1_vkCreateDescriptorUpdateTemplateKHR,
+    (void *)vk_c_vkCreateDevice,
+    (void *)vk_c_vkCreateDirectFBSurfaceEXT,
+    (void *)vk_c_vkCreateDisplayModeKHR,
+    (void *)vk_c_vkCreateDisplayPlaneSurfaceKHR,
+    (void *)vk_c_vkCreateEvent,
+    (void *)vk_c_vkCreateExecutionGraphPipelinesAMDX,
+    (void *)vk_c_vkCreateExternalComputeQueueNV,
+    (void *)vk_c_vkCreateFence,
+    (void *)vk_c_vkCreateFramebuffer,
+    (void *)vk_c_vkCreateGpaSessionAMD,
+    (void *)vk_c_vkCreateGraphicsPipelines,
+    (void *)vk_c_vkCreateHeadlessSurfaceEXT,
+    (void *)vk_c_vkCreateIOSSurfaceMVK,
+    (void *)vk_c_vkCreateImage,
+    (void *)vk_c_vkCreateImagePipeSurfaceFUCHSIA,
+    (void *)vk_c_vkCreateImageView,
+    (void *)vk_c_vkCreateIndirectCommandsLayoutEXT,
+    (void *)vk_c_vkCreateIndirectCommandsLayoutNV,
+    0,  /* vkCreateIndirectExecutionSetEXT */
+    __aw_vulkan_1_vkCreateInstance,
+    (void *)vk_c_vkCreateMacOSSurfaceMVK,
+    (void *)vk_c_vkCreateMetalSurfaceEXT,
+    (void *)vk_c_vkCreateMicromapEXT,
+    (void *)vk_c_vkCreateOpticalFlowSessionNV,
+    (void *)vk_c_vkCreatePipelineBinariesKHR,
+    (void *)vk_c_vkCreatePipelineCache,
+    (void *)vk_c_vkCreatePipelineLayout,
+    (void *)vk_c_vkCreatePrivateDataSlot,
+    (void *)vk_c_vkCreatePrivateDataSlotEXT,
+    (void *)vk_c_vkCreateQueryPool,
+    (void *)vk_c_vkCreateRayTracingPipelinesKHR,
+    (void *)vk_c_vkCreateRayTracingPipelinesNV,
+    (void *)vk_c_vkCreateRenderPass,
+    (void *)vk_c_vkCreateRenderPass2,
+    (void *)vk_c_vkCreateRenderPass2KHR,
+    (void *)vk_c_vkCreateSampler,
+    (void *)vk_c_vkCreateSamplerYcbcrConversion,
+    (void *)vk_c_vkCreateSamplerYcbcrConversionKHR,
+    (void *)vk_c_vkCreateScreenSurfaceQNX,
+    (void *)vk_c_vkCreateSemaphore,
+    (void *)vk_c_vkCreateSemaphoreSciSyncPoolNV,
+    (void *)vk_c_vkCreateShaderInstrumentationARM,
+    (void *)vk_c_vkCreateShaderModule,
+    (void *)vk_c_vkCreateShadersEXT,
+    (void *)vk_c_vkCreateSharedSwapchainsKHR,
+    (void *)vk_c_vkCreateStreamDescriptorSurfaceGGP,
+    (void *)vk_c_vkCreateSurfaceOHOS,
+    (void *)vk_c_vkCreateSwapchainKHR,
+    (void *)vk_c_vkCreateTensorARM,
+    (void *)vk_c_vkCreateTensorViewARM,
+    (void *)vk_c_vkCreateUbmSurfaceSEC,
+    (void *)vk_c_vkCreateValidationCacheEXT,
+    (void *)vk_c_vkCreateViSurfaceNN,
+    (void *)vk_c_vkCreateVideoSessionKHR,
+    (void *)vk_c_vkCreateVideoSessionParametersKHR,
+    (void *)vk_c_vkCreateWaylandSurfaceKHR,
+    __aw_vulkan_1_vkCreateWin32SurfaceKHR,
+    (void *)vk_c_vkCreateXcbSurfaceKHR,
+    (void *)vk_c_vkCreateXlibSurfaceKHR,
+    (void *)vk_c_vkDebugMarkerSetObjectNameEXT,
+    (void *)vk_c_vkDebugMarkerSetObjectTagEXT,
+    vk_s_vkDebugReportMessageEXT,
+    vk_s_vkDeferredOperationJoinKHR,
+    vk_s_vkDestroyAccelerationStructureKHR,
+    vk_s_vkDestroyAccelerationStructureNV,
+    vk_s_vkDestroyBuffer,
+    vk_s_vkDestroyBufferCollectionFUCHSIA,
+    vk_s_vkDestroyBufferView,
+    vk_s_vkDestroyCommandPool,
+    vk_s_vkDestroyCuFunctionNVX,
+    vk_s_vkDestroyCuModuleNVX,
+    vk_s_vkDestroyCudaFunctionNV,
+    vk_s_vkDestroyCudaModuleNV,
+    vk_s_vkDestroyDataGraphPipelineSessionARM,
+    __aw_vulkan_1_vkDestroyDebugReportCallbackEXT,
+    __aw_vulkan_1_vkDestroyDebugUtilsMessengerEXT,
+    vk_s_vkDestroyDeferredOperationKHR,
+    vk_s_vkDestroyDescriptorPool,
+    vk_s_vkDestroyDescriptorSetLayout,
+    __aw_vulkan_1_vkDestroyDescriptorUpdateTemplate,
+    __aw_vulkan_1_vkDestroyDescriptorUpdateTemplateKHR,
+    vk_s_vkDestroyDevice,
+    vk_s_vkDestroyEvent,
+    vk_s_vkDestroyExternalComputeQueueNV,
+    vk_s_vkDestroyFence,
+    vk_s_vkDestroyFramebuffer,
+    vk_s_vkDestroyGpaSessionAMD,
+    vk_s_vkDestroyImage,
+    vk_s_vkDestroyImageView,
+    vk_s_vkDestroyIndirectCommandsLayoutEXT,
+    vk_s_vkDestroyIndirectCommandsLayoutNV,
+    vk_s_vkDestroyIndirectExecutionSetEXT,
+    vk_s_vkDestroyInstance,
+    vk_s_vkDestroyMicromapEXT,
+    vk_s_vkDestroyOpticalFlowSessionNV,
+    vk_s_vkDestroyPipeline,
+    vk_s_vkDestroyPipelineBinaryKHR,
+    vk_s_vkDestroyPipelineCache,
+    vk_s_vkDestroyPipelineLayout,
+    vk_s_vkDestroyPrivateDataSlot,
+    vk_s_vkDestroyPrivateDataSlotEXT,
+    vk_s_vkDestroyQueryPool,
+    vk_s_vkDestroyRenderPass,
+    vk_s_vkDestroySampler,
+    vk_s_vkDestroySamplerYcbcrConversion,
+    vk_s_vkDestroySamplerYcbcrConversionKHR,
+    vk_s_vkDestroySemaphore,
+    vk_s_vkDestroySemaphoreSciSyncPoolNV,
+    vk_s_vkDestroyShaderEXT,
+    vk_s_vkDestroyShaderInstrumentationARM,
+    vk_s_vkDestroyShaderModule,
+    __aw_vulkan_1_vkDestroySurfaceKHR,
+    vk_s_vkDestroySwapchainKHR,
+    vk_s_vkDestroyTensorARM,
+    vk_s_vkDestroyTensorViewARM,
+    vk_s_vkDestroyValidationCacheEXT,
+    vk_s_vkDestroyVideoSessionKHR,
+    vk_s_vkDestroyVideoSessionParametersKHR,
+    vk_s_vkDeviceWaitIdle,
+    (void *)vk_c_vkDisplayPowerControlEXT,
+    vk_s_vkEndCommandBuffer,
+    __aw_vulkan_1_vkEnumerateDeviceExtensionProperties,
+    vk_s_vkEnumerateDeviceLayerProperties,
+    __aw_vulkan_1_vkEnumerateInstanceExtensionProperties,
+    __aw_vulkan_1_vkEnumerateInstanceLayerProperties,
+    __aw_vulkan_1_vkEnumerateInstanceVersion,
+    (void *)vk_c_vkEnumeratePhysicalDeviceGroups,
+    (void *)vk_c_vkEnumeratePhysicalDeviceGroupsKHR,
+    (void *)vk_c_vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM,
+    (void *)vk_c_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR,
+    (void *)vk_c_vkEnumeratePhysicalDeviceShaderInstrumentationMetricsARM,
+    vk_s_vkEnumeratePhysicalDevices,
+    (void *)vk_c_vkExportMetalObjectsEXT,
+    (void *)vk_c_vkFlushMappedMemoryRanges,
+    vk_s_vkFreeCommandBuffers,
+    vk_s_vkFreeDescriptorSets,
+    vk_s_vkFreeMemory,
+    0,  /* vkGetAccelerationStructureBuildSizesKHR */
+    (void *)vk_c_vkGetAccelerationStructureDeviceAddressKHR,
+    vk_s_vkGetAccelerationStructureHandleNV,
+    (void *)vk_c_vkGetAccelerationStructureMemoryRequirementsNV,
+    (void *)vk_c_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT,
+    (void *)vk_c_vkGetAndroidHardwareBufferPropertiesANDROID,
+    (void *)vk_c_vkGetBufferCollectionPropertiesFUCHSIA,
+    (void *)vk_c_vkGetBufferDeviceAddress,
+    (void *)vk_c_vkGetBufferDeviceAddressEXT,
+    (void *)vk_c_vkGetBufferDeviceAddressKHR,
+    (void *)vk_c_vkGetBufferMemoryRequirements,
+    (void *)vk_c_vkGetBufferMemoryRequirements2,
+    (void *)vk_c_vkGetBufferMemoryRequirements2KHR,
+    (void *)vk_c_vkGetBufferOpaqueCaptureAddress,
+    (void *)vk_c_vkGetBufferOpaqueCaptureAddressKHR,
+    (void *)vk_c_vkGetBufferOpaqueCaptureDescriptorDataEXT,
+    (void *)vk_c_vkGetCalibratedTimestampsEXT,
+    (void *)vk_c_vkGetCalibratedTimestampsKHR,
+    0,  /* vkGetClusterAccelerationStructureBuildSizesNV */
+    (void *)vk_c_vkGetCommandPoolMemoryConsumption,
+    vk_s_vkGetCudaModuleCacheNV,
+    (void *)vk_c_vkGetDataGraphPipelineAvailablePropertiesARM,
+    (void *)vk_c_vkGetDataGraphPipelinePropertiesARM,
+    (void *)vk_c_vkGetDataGraphPipelineSessionBindPointRequirementsARM,
+    (void *)vk_c_vkGetDataGraphPipelineSessionMemoryRequirementsARM,
+    vk_s_vkGetDeferredOperationMaxConcurrencyKHR,
+    vk_s_vkGetDeferredOperationResultKHR,
+    0,  /* vkGetDescriptorEXT */
+    vk_s_vkGetDescriptorSetHostMappingVALVE,
+    vk_s_vkGetDescriptorSetLayoutBindingOffsetEXT,
+    (void *)vk_c_vkGetDescriptorSetLayoutHostMappingInfoVALVE,
+    vk_s_vkGetDescriptorSetLayoutSizeEXT,
+    (void *)vk_c_vkGetDescriptorSetLayoutSupport,
+    (void *)vk_c_vkGetDescriptorSetLayoutSupportKHR,
+    (void *)vk_c_vkGetDeviceAccelerationStructureCompatibilityKHR,
+    (void *)vk_c_vkGetDeviceBufferMemoryRequirements,
+    (void *)vk_c_vkGetDeviceBufferMemoryRequirementsKHR,
+    vk_s_vkGetDeviceCombinedImageSamplerIndexNVX,
+    (void *)vk_c_vkGetDeviceFaultDebugInfoKHR,
+    (void *)vk_c_vkGetDeviceFaultInfoEXT,
+    (void *)vk_c_vkGetDeviceFaultReportsKHR,
+    vk_s_vkGetDeviceGroupPeerMemoryFeatures,
+    vk_s_vkGetDeviceGroupPeerMemoryFeaturesKHR,
+    (void *)vk_c_vkGetDeviceGroupPresentCapabilitiesKHR,
+    (void *)vk_c_vkGetDeviceGroupSurfacePresentModes2EXT,
+    vk_s_vkGetDeviceGroupSurfacePresentModesKHR,
+    (void *)vk_c_vkGetDeviceImageMemoryRequirements,
+    (void *)vk_c_vkGetDeviceImageMemoryRequirementsKHR,
+    (void *)vk_c_vkGetDeviceImageSparseMemoryRequirements,
+    (void *)vk_c_vkGetDeviceImageSparseMemoryRequirementsKHR,
+    (void *)vk_c_vkGetDeviceImageSubresourceLayout,
+    (void *)vk_c_vkGetDeviceImageSubresourceLayoutKHR,
+    vk_s_vkGetDeviceMemoryCommitment,
+    (void *)vk_c_vkGetDeviceMemoryOpaqueCaptureAddress,
+    (void *)vk_c_vkGetDeviceMemoryOpaqueCaptureAddressKHR,
+    (void *)vk_c_vkGetDeviceMicromapCompatibilityEXT,
+    __aw_vulkan_1_vkGetDeviceProcAddr,
+    vk_s_vkGetDeviceQueue,
+    (void *)vk_c_vkGetDeviceQueue2,
+    vk_s_vkGetDeviceSubpassShadingMaxWorkgroupSizeHUAWEI,
+    (void *)vk_c_vkGetDeviceTensorMemoryRequirementsARM,
+    (void *)vk_c_vkGetDisplayModeProperties2KHR,
+    (void *)vk_c_vkGetDisplayModePropertiesKHR,
+    (void *)vk_c_vkGetDisplayPlaneCapabilities2KHR,
+    vk_s_vkGetDisplayPlaneCapabilitiesKHR,
+    vk_s_vkGetDisplayPlaneSupportedDisplaysKHR,
+    vk_s_vkGetDrmDisplayEXT,
+    (void *)vk_c_vkGetDynamicRenderingTilePropertiesQCOM,
+    (void *)vk_c_vkGetEncodedVideoSessionParametersKHR,
+    vk_s_vkGetEventStatus,
+    (void *)vk_c_vkGetExecutionGraphPipelineNodeIndexAMDX,
+    (void *)vk_c_vkGetExecutionGraphPipelineScratchSizeAMDX,
+    (void *)vk_c_vkGetExternalComputeQueueDataNV,
+    (void *)vk_c_vkGetFaultData,
+    (void *)vk_c_vkGetFenceFdKHR,
+    (void *)vk_c_vkGetFenceSciSyncFenceNV,
+    (void *)vk_c_vkGetFenceSciSyncObjNV,
+    vk_s_vkGetFenceStatus,
+    (void *)vk_c_vkGetFenceWin32HandleKHR,
+    (void *)vk_c_vkGetFramebufferTilePropertiesQCOM,
+    (void *)vk_c_vkGetGeneratedCommandsMemoryRequirementsEXT,
+    (void *)vk_c_vkGetGeneratedCommandsMemoryRequirementsNV,
+    (void *)vk_c_vkGetGpaDeviceClockInfoAMD,
+    vk_s_vkGetGpaSessionResultsAMD,
+    vk_s_vkGetGpaSessionStatusAMD,
+    (void *)vk_c_vkGetImageDrmFormatModifierPropertiesEXT,
+    (void *)vk_c_vkGetImageMemoryRequirements,
+    (void *)vk_c_vkGetImageMemoryRequirements2,
+    (void *)vk_c_vkGetImageMemoryRequirements2KHR,
+    vk_s_vkGetImageOpaqueCaptureDataEXT,
+    (void *)vk_c_vkGetImageOpaqueCaptureDescriptorDataEXT,
+    vk_s_vkGetImageSparseMemoryRequirements,
+    (void *)vk_c_vkGetImageSparseMemoryRequirements2,
+    (void *)vk_c_vkGetImageSparseMemoryRequirements2KHR,
+    vk_s_vkGetImageSubresourceLayout,
+    (void *)vk_c_vkGetImageSubresourceLayout2,
+    (void *)vk_c_vkGetImageSubresourceLayout2EXT,
+    (void *)vk_c_vkGetImageSubresourceLayout2KHR,
+    (void *)vk_c_vkGetImageViewAddressNVX,
+    (void *)vk_c_vkGetImageViewHandle64NVX,
+    (void *)vk_c_vkGetImageViewHandleNVX,
+    (void *)vk_c_vkGetImageViewOpaqueCaptureDescriptorDataEXT,
+    __aw_vulkan_1_vkGetInstanceProcAddr,
+    vk_s_vkGetLatencyTimingsLegacyNV,
+    (void *)vk_c_vkGetLatencyTimingsNV,
+    (void *)vk_c_vkGetMemoryAndroidHardwareBufferANDROID,
+    (void *)vk_c_vkGetMemoryFdKHR,
+    (void *)vk_c_vkGetMemoryFdPropertiesKHR,
+    (void *)vk_c_vkGetMemoryHostPointerPropertiesEXT,
+    (void *)vk_c_vkGetMemoryMetalHandleEXT,
+    (void *)vk_c_vkGetMemoryMetalHandlePropertiesEXT,
+    (void *)vk_c_vkGetMemoryNativeBufferOHOS,
+    (void *)vk_c_vkGetMemoryRemoteAddressNV,
+    (void *)vk_c_vkGetMemorySciBufNV,
+    (void *)vk_c_vkGetMemoryWin32HandleKHR,
+    vk_s_vkGetMemoryWin32HandleNV,
+    (void *)vk_c_vkGetMemoryWin32HandlePropertiesKHR,
+    (void *)vk_c_vkGetMemoryZirconHandleFUCHSIA,
+    (void *)vk_c_vkGetMemoryZirconHandlePropertiesFUCHSIA,
+    (void *)vk_c_vkGetMicromapBuildSizesEXT,
+    (void *)vk_c_vkGetNativeBufferPropertiesOHOS,
+    (void *)vk_c_vkGetPartitionedAccelerationStructuresBuildSizesNV,
+    (void *)vk_c_vkGetPastPresentationTimingEXT,
+    (void *)vk_c_vkGetPastPresentationTimingGOOGLE,
+    (void *)vk_c_vkGetPerformanceParameterINTEL,
+    vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsEXT,
+    vk_s_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
+    (void *)vk_c_vkGetPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV,
+    (void *)vk_c_vkGetPhysicalDeviceCooperativeMatrixProperties2EXT,
+    (void *)vk_c_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceCooperativeMatrixPropertiesNV,
+    (void *)vk_c_vkGetPhysicalDeviceCooperativeVectorPropertiesNV,
+    vk_s_vkGetPhysicalDeviceDescriptorSizeEXT,
+    vk_s_vkGetPhysicalDeviceDirectFBPresentationSupportEXT,
+    (void *)vk_c_vkGetPhysicalDeviceDisplayPlaneProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceDisplayPlanePropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceDisplayProperties2KHR,
+    vk_s_vkGetPhysicalDeviceDisplayPropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceExternalBufferProperties,
+    (void *)vk_c_vkGetPhysicalDeviceExternalBufferPropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceExternalFenceProperties,
+    (void *)vk_c_vkGetPhysicalDeviceExternalFencePropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceExternalImageFormatPropertiesNV,
+    (void *)vk_c_vkGetPhysicalDeviceExternalMemorySciBufPropertiesNV,
+    (void *)vk_c_vkGetPhysicalDeviceExternalSemaphoreProperties,
+    (void *)vk_c_vkGetPhysicalDeviceExternalSemaphorePropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceExternalTensorPropertiesARM,
+    vk_s_vkGetPhysicalDeviceFeatures,
+    (void *)vk_c_vkGetPhysicalDeviceFeatures2,
+    (void *)vk_c_vkGetPhysicalDeviceFeatures2KHR,
+    vk_s_vkGetPhysicalDeviceFormatProperties,
+    (void *)vk_c_vkGetPhysicalDeviceFormatProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceFormatProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceFragmentShadingRatesKHR,
+    vk_s_vkGetPhysicalDeviceImageFormatProperties,
+    (void *)vk_c_vkGetPhysicalDeviceImageFormatProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceImageFormatProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceMemoryProperties,
+    (void *)vk_c_vkGetPhysicalDeviceMemoryProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceMemoryProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceMultisamplePropertiesEXT,
+    (void *)vk_c_vkGetPhysicalDeviceOpticalFlowImageFormatsNV,
+    vk_s_vkGetPhysicalDevicePresentRectanglesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceProperties,
+    (void *)vk_c_vkGetPhysicalDeviceProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphEngineOperationPropertiesARM,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphOpticalFlowImageFormatsARM,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphProcessingEnginePropertiesARM,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR,
+    vk_s_vkGetPhysicalDeviceQueueFamilyProperties,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceQueueFamilyProperties2KHR,
+    vk_s_vkGetPhysicalDeviceRefreshableObjectTypesKHR,
+    vk_s_vkGetPhysicalDeviceSciBufAttributesNV,
+    (void *)vk_c_vkGetPhysicalDeviceSciSyncAttributesNV,
+    vk_s_vkGetPhysicalDeviceScreenPresentationSupportQNX,
+    vk_s_vkGetPhysicalDeviceSparseImageFormatProperties,
+    (void *)vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2,
+    (void *)vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2KHR,
+    (void *)vk_c_vkGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV,
+    (void *)vk_c_vkGetPhysicalDeviceSurfaceCapabilities2EXT,
+    (void *)vk_c_vkGetPhysicalDeviceSurfaceCapabilities2KHR,
+    vk_s_vkGetPhysicalDeviceSurfaceCapabilitiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceSurfaceFormats2KHR,
+    vk_s_vkGetPhysicalDeviceSurfaceFormatsKHR,
+    (void *)vk_c_vkGetPhysicalDeviceSurfacePresentModes2EXT,
+    vk_s_vkGetPhysicalDeviceSurfacePresentModesKHR,
+    vk_s_vkGetPhysicalDeviceSurfaceSupportKHR,
+    (void *)vk_c_vkGetPhysicalDeviceToolProperties,
+    (void *)vk_c_vkGetPhysicalDeviceToolPropertiesEXT,
+    vk_s_vkGetPhysicalDeviceUbmPresentationSupportSEC,
+    (void *)vk_c_vkGetPhysicalDeviceVideoCapabilitiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR,
+    (void *)vk_c_vkGetPhysicalDeviceVideoFormatPropertiesKHR,
+    vk_s_vkGetPhysicalDeviceWaylandPresentationSupportKHR,
+    __aw_vulkan_1_vkGetPhysicalDeviceWin32PresentationSupportKHR,
+    vk_s_vkGetPhysicalDeviceXcbPresentationSupportKHR,
+    vk_s_vkGetPhysicalDeviceXlibPresentationSupportKHR,
+    (void *)vk_c_vkGetPipelineBinaryDataKHR,
+    vk_s_vkGetPipelineCacheData,
+    (void *)vk_c_vkGetPipelineExecutableInternalRepresentationsKHR,
+    (void *)vk_c_vkGetPipelineExecutablePropertiesKHR,
+    (void *)vk_c_vkGetPipelineExecutableStatisticsKHR,
+    (void *)vk_c_vkGetPipelineIndirectDeviceAddressNV,
+    (void *)vk_c_vkGetPipelineIndirectMemoryRequirementsNV,
+    (void *)vk_c_vkGetPipelineKeyKHR,
+    (void *)vk_c_vkGetPipelinePropertiesEXT,
+    vk_s_vkGetPrivateData,
+    vk_s_vkGetPrivateDataEXT,
+    vk_s_vkGetQueryPoolResults,
+    (void *)vk_c_vkGetQueueCheckpointData2NV,
+    (void *)vk_c_vkGetQueueCheckpointDataNV,
+    vk_s_vkGetRandROutputDisplayEXT,
+    vk_s_vkGetRayTracingCaptureReplayShaderGroupHandlesKHR,
+    vk_s_vkGetRayTracingShaderGroupHandlesKHR,
+    vk_s_vkGetRayTracingShaderGroupHandlesNV,
+    vk_s_vkGetRayTracingShaderGroupStackSizeKHR,
+    vk_s_vkGetRefreshCycleDurationGOOGLE,
+    vk_s_vkGetRenderAreaGranularity,
+    (void *)vk_c_vkGetRenderingAreaGranularity,
+    (void *)vk_c_vkGetRenderingAreaGranularityKHR,
+    (void *)vk_c_vkGetSamplerOpaqueCaptureDescriptorDataEXT,
+    (void *)vk_c_vkGetScreenBufferPropertiesQNX,
+    vk_s_vkGetSemaphoreCounterValue,
+    vk_s_vkGetSemaphoreCounterValueKHR,
+    (void *)vk_c_vkGetSemaphoreFdKHR,
+    (void *)vk_c_vkGetSemaphoreSciSyncObjNV,
+    (void *)vk_c_vkGetSemaphoreWin32HandleKHR,
+    (void *)vk_c_vkGetSemaphoreZirconHandleFUCHSIA,
+    vk_s_vkGetShaderBinaryDataEXT,
+    vk_s_vkGetShaderInfoAMD,
+    vk_s_vkGetShaderInstrumentationValuesARM,
+    (void *)vk_c_vkGetShaderModuleCreateInfoIdentifierEXT,
+    (void *)vk_c_vkGetShaderModuleIdentifierEXT,
+    vk_s_vkGetSleepStatusLegacyNV,
+    vk_s_vkGetSwapchainCounterEXT,
+    vk_s_vkGetSwapchainGrallocUsage2ANDROID,
+    vk_s_vkGetSwapchainGrallocUsageANDROID,
+    vk_s_vkGetSwapchainGrallocUsageOHOS,
+    vk_s_vkGetSwapchainImagesKHR,
+    vk_s_vkGetSwapchainStatusKHR,
+    (void *)vk_c_vkGetSwapchainTimeDomainPropertiesEXT,
+    (void *)vk_c_vkGetSwapchainTimingPropertiesEXT,
+    (void *)vk_c_vkGetTensorMemoryRequirementsARM,
+    vk_s_vkGetTensorOpaqueCaptureDataARM,
+    (void *)vk_c_vkGetTensorOpaqueCaptureDescriptorDataARM,
+    (void *)vk_c_vkGetTensorViewOpaqueCaptureDescriptorDataARM,
+    vk_s_vkGetValidationCacheDataEXT,
+    (void *)vk_c_vkGetVideoSessionMemoryRequirementsKHR,
+    vk_s_vkGetWinrtDisplayNV,
+    (void *)vk_c_vkImportFenceFdKHR,
+    (void *)vk_c_vkImportFenceSciSyncFenceNV,
+    (void *)vk_c_vkImportFenceSciSyncObjNV,
+    (void *)vk_c_vkImportFenceWin32HandleKHR,
+    (void *)vk_c_vkImportSemaphoreFdKHR,
+    (void *)vk_c_vkImportSemaphoreSciSyncObjNV,
+    (void *)vk_c_vkImportSemaphoreWin32HandleKHR,
+    (void *)vk_c_vkImportSemaphoreZirconHandleFUCHSIA,
+    (void *)vk_c_vkInitializePerformanceApiINTEL,
+    (void *)vk_c_vkInvalidateMappedMemoryRanges,
+    vk_s_vkLatencySleepLegacyNV,
+    (void *)vk_c_vkLatencySleepNV,
+    vk_s_vkMapMemory,
+    (void *)vk_c_vkMapMemory2,
+    (void *)vk_c_vkMapMemory2KHR,
+    vk_s_vkMergePipelineCaches,
+    vk_s_vkMergeValidationCachesEXT,
+    (void *)vk_c_vkQueueBeginDebugUtilsLabelEXT,
+    (void *)vk_c_vkQueueBindSparse,
+    vk_s_vkQueueEndDebugUtilsLabelEXT,
+    (void *)vk_c_vkQueueInsertDebugUtilsLabelEXT,
+    vk_s_vkQueueNotifyOutOfBandLegacyNV,
+    (void *)vk_c_vkQueueNotifyOutOfBandNV,
+    (void *)vk_c_vkQueuePresentKHR,
+    (void *)vk_c_vkQueueSetPerfHintQCOM,
+    vk_s_vkQueueSetPerformanceConfigurationINTEL,
+    vk_s_vkQueueSignalReleaseImageANDROID,
+    vk_s_vkQueueSignalReleaseImageOHOS,
+    (void *)vk_c_vkQueueSubmit,
+    (void *)vk_c_vkQueueSubmit2,
+    (void *)vk_c_vkQueueSubmit2KHR,
+    vk_s_vkQueueWaitIdle,
+    (void *)vk_c_vkRegisterCustomBorderColorEXT,
+    (void *)vk_c_vkRegisterDeviceEventEXT,
+    (void *)vk_c_vkRegisterDisplayEventEXT,
+    (void *)vk_c_vkReleaseCapturedPipelineDataKHR,
+    vk_s_vkReleaseDisplayEXT,
+    vk_s_vkReleaseFullScreenExclusiveModeEXT,
+    vk_s_vkReleasePerformanceConfigurationINTEL,
+    vk_s_vkReleaseProfilingLockKHR,
+    (void *)vk_c_vkReleaseSwapchainImagesEXT,
+    (void *)vk_c_vkReleaseSwapchainImagesKHR,
+    vk_s_vkResetCommandBuffer,
+    vk_s_vkResetCommandPool,
+    vk_s_vkResetDescriptorPool,
+    vk_s_vkResetEvent,
+    vk_s_vkResetFences,
+    vk_s_vkResetGpaSessionAMD,
+    vk_s_vkResetQueryPool,
+    vk_s_vkResetQueryPoolEXT,
+    (void *)vk_c_vkSetBufferCollectionBufferConstraintsFUCHSIA,
+    (void *)vk_c_vkSetBufferCollectionImageConstraintsFUCHSIA,
+    (void *)vk_c_vkSetDebugUtilsObjectNameEXT,
+    (void *)vk_c_vkSetDebugUtilsObjectTagEXT,
+    vk_s_vkSetDeviceMemoryPriorityEXT,
+    vk_s_vkSetEvent,
+    (void *)vk_c_vkSetGpaDeviceClockModeAMD,
+    (void *)vk_c_vkSetHdrMetadataEXT,
+    vk_s_vkSetLatencyMarkerLegacyNV,
+    (void *)vk_c_vkSetLatencyMarkerNV,
+    vk_s_vkSetLatencySleepModeLegacyNV,
+    (void *)vk_c_vkSetLatencySleepModeNV,
+    vk_s_vkSetLocalDimmingAMD,
+    vk_s_vkSetPrivateData,
+    vk_s_vkSetPrivateDataEXT,
+    vk_s_vkSetSwapchainPresentTimingQueueSizeEXT,
+    vk_s_vkShutdownLatencyDeviceLegacyNV,
+    (void *)vk_c_vkSignalSemaphore,
+    (void *)vk_c_vkSignalSemaphoreKHR,
+    (void *)vk_c_vkSubmitDebugUtilsMessageEXT,
+    (void *)vk_c_vkTransitionImageLayout,
+    (void *)vk_c_vkTransitionImageLayoutEXT,
+    vk_s_vkTrimCommandPool,
+    vk_s_vkTrimCommandPoolKHR,
+    vk_s_vkUninitializePerformanceApiINTEL,
+    vk_s_vkUnmapMemory,
+    (void *)vk_c_vkUnmapMemory2,
+    (void *)vk_c_vkUnmapMemory2KHR,
+    vk_s_vkUnregisterCustomBorderColorEXT,
+    __aw_vulkan_1_vkUpdateDescriptorSetWithTemplate,
+    __aw_vulkan_1_vkUpdateDescriptorSetWithTemplateKHR,
+    (void *)vk_c_vkUpdateDescriptorSets,
+    (void *)vk_c_vkUpdateIndirectExecutionSetPipelineEXT,
+    (void *)vk_c_vkUpdateIndirectExecutionSetShaderEXT,
+    (void *)vk_c_vkUpdateVideoSessionParametersKHR,
+    vk_s_vkWaitForFences,
+    (void *)vk_c_vkWaitForPresent2KHR,
+    vk_s_vkWaitForPresentKHR,
+    (void *)vk_c_vkWaitSemaphores,
+    (void *)vk_c_vkWaitSemaphoresKHR,
+    vk_s_vkWriteAccelerationStructuresPropertiesKHR,
+    vk_s_vkWriteMicromapsPropertiesEXT,
+    0,  /* vkWriteResourceDescriptorsEXT */
+    (void *)vk_c_vkWriteSamplerDescriptorsEXT,
+};
+
+/* exports of the vulkan_1 namespace (vulkan-1.dll); the hand-written ones are exported in vulkan_1.c */
+__asm__(".globl __aw_vulkan_1_vkAcquireNextImage2KHR\n\t.set __aw_vulkan_1_vkAcquireNextImage2KHR, vk_c_vkAcquireNextImage2KHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkAcquireNextImage2KHR", vk_c_vkAcquireNextImage2KHR)
+extern char __aw_vulkan_1_vkAcquireNextImageKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkAcquireNextImageKHR", __aw_vulkan_1_vkAcquireNextImageKHR)
+__asm__(".globl __aw_vulkan_1_vkAllocateCommandBuffers\n\t.set __aw_vulkan_1_vkAllocateCommandBuffers, vk_c_vkAllocateCommandBuffers");
+AW_EXPORT_ENTRY(vulkan_1, "vkAllocateCommandBuffers", vk_c_vkAllocateCommandBuffers)
+__asm__(".globl __aw_vulkan_1_vkAllocateDescriptorSets\n\t.set __aw_vulkan_1_vkAllocateDescriptorSets, vk_c_vkAllocateDescriptorSets");
+AW_EXPORT_ENTRY(vulkan_1, "vkAllocateDescriptorSets", vk_c_vkAllocateDescriptorSets)
+__asm__(".globl __aw_vulkan_1_vkAllocateMemory\n\t.set __aw_vulkan_1_vkAllocateMemory, vk_c_vkAllocateMemory");
+AW_EXPORT_ENTRY(vulkan_1, "vkAllocateMemory", vk_c_vkAllocateMemory)
+__asm__(".globl __aw_vulkan_1_vkBeginCommandBuffer\n\t.set __aw_vulkan_1_vkBeginCommandBuffer, vk_c_vkBeginCommandBuffer");
+AW_EXPORT_ENTRY(vulkan_1, "vkBeginCommandBuffer", vk_c_vkBeginCommandBuffer)
+extern char __aw_vulkan_1_vkBindBufferMemory[];
+AW_EXPORT_ENTRY(vulkan_1, "vkBindBufferMemory", __aw_vulkan_1_vkBindBufferMemory)
+__asm__(".globl __aw_vulkan_1_vkBindBufferMemory2\n\t.set __aw_vulkan_1_vkBindBufferMemory2, vk_c_vkBindBufferMemory2");
+AW_EXPORT_ENTRY(vulkan_1, "vkBindBufferMemory2", vk_c_vkBindBufferMemory2)
+extern char __aw_vulkan_1_vkBindImageMemory[];
+AW_EXPORT_ENTRY(vulkan_1, "vkBindImageMemory", __aw_vulkan_1_vkBindImageMemory)
+__asm__(".globl __aw_vulkan_1_vkBindImageMemory2\n\t.set __aw_vulkan_1_vkBindImageMemory2, vk_c_vkBindImageMemory2");
+AW_EXPORT_ENTRY(vulkan_1, "vkBindImageMemory2", vk_c_vkBindImageMemory2)
+extern char __aw_vulkan_1_vkCmdBeginQuery[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBeginQuery", __aw_vulkan_1_vkCmdBeginQuery)
+__asm__(".globl __aw_vulkan_1_vkCmdBeginRenderPass\n\t.set __aw_vulkan_1_vkCmdBeginRenderPass, vk_c_vkCmdBeginRenderPass");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBeginRenderPass", vk_c_vkCmdBeginRenderPass)
+__asm__(".globl __aw_vulkan_1_vkCmdBeginRenderPass2\n\t.set __aw_vulkan_1_vkCmdBeginRenderPass2, vk_c_vkCmdBeginRenderPass2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBeginRenderPass2", vk_c_vkCmdBeginRenderPass2)
+__asm__(".globl __aw_vulkan_1_vkCmdBeginRendering\n\t.set __aw_vulkan_1_vkCmdBeginRendering, vk_c_vkCmdBeginRendering");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBeginRendering", vk_c_vkCmdBeginRendering)
+extern char __aw_vulkan_1_vkCmdBindDescriptorSets[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindDescriptorSets", __aw_vulkan_1_vkCmdBindDescriptorSets)
+__asm__(".globl __aw_vulkan_1_vkCmdBindDescriptorSets2\n\t.set __aw_vulkan_1_vkCmdBindDescriptorSets2, vk_c_vkCmdBindDescriptorSets2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindDescriptorSets2", vk_c_vkCmdBindDescriptorSets2)
+extern char __aw_vulkan_1_vkCmdBindIndexBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindIndexBuffer", __aw_vulkan_1_vkCmdBindIndexBuffer)
+extern char __aw_vulkan_1_vkCmdBindIndexBuffer2[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindIndexBuffer2", __aw_vulkan_1_vkCmdBindIndexBuffer2)
+extern char __aw_vulkan_1_vkCmdBindPipeline[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindPipeline", __aw_vulkan_1_vkCmdBindPipeline)
+extern char __aw_vulkan_1_vkCmdBindVertexBuffers[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindVertexBuffers", __aw_vulkan_1_vkCmdBindVertexBuffers)
+extern char __aw_vulkan_1_vkCmdBindVertexBuffers2[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBindVertexBuffers2", __aw_vulkan_1_vkCmdBindVertexBuffers2)
+extern char __aw_vulkan_1_vkCmdBlitImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBlitImage", __aw_vulkan_1_vkCmdBlitImage)
+__asm__(".globl __aw_vulkan_1_vkCmdBlitImage2\n\t.set __aw_vulkan_1_vkCmdBlitImage2, vk_c_vkCmdBlitImage2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdBlitImage2", vk_c_vkCmdBlitImage2)
+extern char __aw_vulkan_1_vkCmdClearAttachments[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdClearAttachments", __aw_vulkan_1_vkCmdClearAttachments)
+extern char __aw_vulkan_1_vkCmdClearColorImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdClearColorImage", __aw_vulkan_1_vkCmdClearColorImage)
+extern char __aw_vulkan_1_vkCmdClearDepthStencilImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdClearDepthStencilImage", __aw_vulkan_1_vkCmdClearDepthStencilImage)
+extern char __aw_vulkan_1_vkCmdCopyBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyBuffer", __aw_vulkan_1_vkCmdCopyBuffer)
+__asm__(".globl __aw_vulkan_1_vkCmdCopyBuffer2\n\t.set __aw_vulkan_1_vkCmdCopyBuffer2, vk_c_vkCmdCopyBuffer2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyBuffer2", vk_c_vkCmdCopyBuffer2)
+extern char __aw_vulkan_1_vkCmdCopyBufferToImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyBufferToImage", __aw_vulkan_1_vkCmdCopyBufferToImage)
+__asm__(".globl __aw_vulkan_1_vkCmdCopyBufferToImage2\n\t.set __aw_vulkan_1_vkCmdCopyBufferToImage2, vk_c_vkCmdCopyBufferToImage2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyBufferToImage2", vk_c_vkCmdCopyBufferToImage2)
+extern char __aw_vulkan_1_vkCmdCopyImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyImage", __aw_vulkan_1_vkCmdCopyImage)
+__asm__(".globl __aw_vulkan_1_vkCmdCopyImage2\n\t.set __aw_vulkan_1_vkCmdCopyImage2, vk_c_vkCmdCopyImage2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyImage2", vk_c_vkCmdCopyImage2)
+extern char __aw_vulkan_1_vkCmdCopyImageToBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyImageToBuffer", __aw_vulkan_1_vkCmdCopyImageToBuffer)
+__asm__(".globl __aw_vulkan_1_vkCmdCopyImageToBuffer2\n\t.set __aw_vulkan_1_vkCmdCopyImageToBuffer2, vk_c_vkCmdCopyImageToBuffer2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyImageToBuffer2", vk_c_vkCmdCopyImageToBuffer2)
+extern char __aw_vulkan_1_vkCmdCopyQueryPoolResults[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdCopyQueryPoolResults", __aw_vulkan_1_vkCmdCopyQueryPoolResults)
+extern char __aw_vulkan_1_vkCmdDispatch[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDispatch", __aw_vulkan_1_vkCmdDispatch)
+extern char __aw_vulkan_1_vkCmdDispatchBase[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDispatchBase", __aw_vulkan_1_vkCmdDispatchBase)
+extern char __aw_vulkan_1_vkCmdDispatchIndirect[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDispatchIndirect", __aw_vulkan_1_vkCmdDispatchIndirect)
+extern char __aw_vulkan_1_vkCmdDraw[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDraw", __aw_vulkan_1_vkCmdDraw)
+extern char __aw_vulkan_1_vkCmdDrawIndexed[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDrawIndexed", __aw_vulkan_1_vkCmdDrawIndexed)
+extern char __aw_vulkan_1_vkCmdDrawIndexedIndirect[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDrawIndexedIndirect", __aw_vulkan_1_vkCmdDrawIndexedIndirect)
+extern char __aw_vulkan_1_vkCmdDrawIndexedIndirectCount[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDrawIndexedIndirectCount", __aw_vulkan_1_vkCmdDrawIndexedIndirectCount)
+extern char __aw_vulkan_1_vkCmdDrawIndirect[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDrawIndirect", __aw_vulkan_1_vkCmdDrawIndirect)
+extern char __aw_vulkan_1_vkCmdDrawIndirectCount[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdDrawIndirectCount", __aw_vulkan_1_vkCmdDrawIndirectCount)
+extern char __aw_vulkan_1_vkCmdEndQuery[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdEndQuery", __aw_vulkan_1_vkCmdEndQuery)
+extern char __aw_vulkan_1_vkCmdEndRenderPass[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdEndRenderPass", __aw_vulkan_1_vkCmdEndRenderPass)
+__asm__(".globl __aw_vulkan_1_vkCmdEndRenderPass2\n\t.set __aw_vulkan_1_vkCmdEndRenderPass2, vk_c_vkCmdEndRenderPass2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdEndRenderPass2", vk_c_vkCmdEndRenderPass2)
+extern char __aw_vulkan_1_vkCmdEndRendering[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdEndRendering", __aw_vulkan_1_vkCmdEndRendering)
+extern char __aw_vulkan_1_vkCmdExecuteCommands[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdExecuteCommands", __aw_vulkan_1_vkCmdExecuteCommands)
+extern char __aw_vulkan_1_vkCmdFillBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdFillBuffer", __aw_vulkan_1_vkCmdFillBuffer)
+extern char __aw_vulkan_1_vkCmdNextSubpass[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdNextSubpass", __aw_vulkan_1_vkCmdNextSubpass)
+__asm__(".globl __aw_vulkan_1_vkCmdNextSubpass2\n\t.set __aw_vulkan_1_vkCmdNextSubpass2, vk_c_vkCmdNextSubpass2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdNextSubpass2", vk_c_vkCmdNextSubpass2)
+__asm__(".globl __aw_vulkan_1_vkCmdPipelineBarrier\n\t.set __aw_vulkan_1_vkCmdPipelineBarrier, vk_c_vkCmdPipelineBarrier");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPipelineBarrier", vk_c_vkCmdPipelineBarrier)
+__asm__(".globl __aw_vulkan_1_vkCmdPipelineBarrier2\n\t.set __aw_vulkan_1_vkCmdPipelineBarrier2, vk_c_vkCmdPipelineBarrier2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPipelineBarrier2", vk_c_vkCmdPipelineBarrier2)
+extern char __aw_vulkan_1_vkCmdPushConstants[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPushConstants", __aw_vulkan_1_vkCmdPushConstants)
+__asm__(".globl __aw_vulkan_1_vkCmdPushConstants2\n\t.set __aw_vulkan_1_vkCmdPushConstants2, vk_c_vkCmdPushConstants2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPushConstants2", vk_c_vkCmdPushConstants2)
+__asm__(".globl __aw_vulkan_1_vkCmdPushDescriptorSet\n\t.set __aw_vulkan_1_vkCmdPushDescriptorSet, vk_c_vkCmdPushDescriptorSet");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPushDescriptorSet", vk_c_vkCmdPushDescriptorSet)
+__asm__(".globl __aw_vulkan_1_vkCmdPushDescriptorSet2\n\t.set __aw_vulkan_1_vkCmdPushDescriptorSet2, vk_c_vkCmdPushDescriptorSet2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdPushDescriptorSet2", vk_c_vkCmdPushDescriptorSet2)
+extern char __aw_vulkan_1_vkCmdResetEvent[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdResetEvent", __aw_vulkan_1_vkCmdResetEvent)
+extern char __aw_vulkan_1_vkCmdResetEvent2[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdResetEvent2", __aw_vulkan_1_vkCmdResetEvent2)
+extern char __aw_vulkan_1_vkCmdResetQueryPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdResetQueryPool", __aw_vulkan_1_vkCmdResetQueryPool)
+extern char __aw_vulkan_1_vkCmdResolveImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdResolveImage", __aw_vulkan_1_vkCmdResolveImage)
+__asm__(".globl __aw_vulkan_1_vkCmdResolveImage2\n\t.set __aw_vulkan_1_vkCmdResolveImage2, vk_c_vkCmdResolveImage2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdResolveImage2", vk_c_vkCmdResolveImage2)
+extern char __aw_vulkan_1_vkCmdSetBlendConstants[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetBlendConstants", __aw_vulkan_1_vkCmdSetBlendConstants)
+extern char __aw_vulkan_1_vkCmdSetCullMode[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetCullMode", __aw_vulkan_1_vkCmdSetCullMode)
+extern char __aw_vulkan_1_vkCmdSetDepthBias[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthBias", __aw_vulkan_1_vkCmdSetDepthBias)
+extern char __aw_vulkan_1_vkCmdSetDepthBiasEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthBiasEnable", __aw_vulkan_1_vkCmdSetDepthBiasEnable)
+extern char __aw_vulkan_1_vkCmdSetDepthBounds[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthBounds", __aw_vulkan_1_vkCmdSetDepthBounds)
+extern char __aw_vulkan_1_vkCmdSetDepthBoundsTestEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthBoundsTestEnable", __aw_vulkan_1_vkCmdSetDepthBoundsTestEnable)
+extern char __aw_vulkan_1_vkCmdSetDepthCompareOp[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthCompareOp", __aw_vulkan_1_vkCmdSetDepthCompareOp)
+extern char __aw_vulkan_1_vkCmdSetDepthTestEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthTestEnable", __aw_vulkan_1_vkCmdSetDepthTestEnable)
+extern char __aw_vulkan_1_vkCmdSetDepthWriteEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDepthWriteEnable", __aw_vulkan_1_vkCmdSetDepthWriteEnable)
+extern char __aw_vulkan_1_vkCmdSetDeviceMask[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetDeviceMask", __aw_vulkan_1_vkCmdSetDeviceMask)
+extern char __aw_vulkan_1_vkCmdSetEvent[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetEvent", __aw_vulkan_1_vkCmdSetEvent)
+__asm__(".globl __aw_vulkan_1_vkCmdSetEvent2\n\t.set __aw_vulkan_1_vkCmdSetEvent2, vk_c_vkCmdSetEvent2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetEvent2", vk_c_vkCmdSetEvent2)
+extern char __aw_vulkan_1_vkCmdSetFrontFace[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetFrontFace", __aw_vulkan_1_vkCmdSetFrontFace)
+extern char __aw_vulkan_1_vkCmdSetLineStipple[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetLineStipple", __aw_vulkan_1_vkCmdSetLineStipple)
+extern char __aw_vulkan_1_vkCmdSetLineWidth[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetLineWidth", __aw_vulkan_1_vkCmdSetLineWidth)
+extern char __aw_vulkan_1_vkCmdSetPrimitiveRestartEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetPrimitiveRestartEnable", __aw_vulkan_1_vkCmdSetPrimitiveRestartEnable)
+extern char __aw_vulkan_1_vkCmdSetPrimitiveTopology[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetPrimitiveTopology", __aw_vulkan_1_vkCmdSetPrimitiveTopology)
+extern char __aw_vulkan_1_vkCmdSetRasterizerDiscardEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetRasterizerDiscardEnable", __aw_vulkan_1_vkCmdSetRasterizerDiscardEnable)
+__asm__(".globl __aw_vulkan_1_vkCmdSetRenderingAttachmentLocations\n\t.set __aw_vulkan_1_vkCmdSetRenderingAttachmentLocations, vk_c_vkCmdSetRenderingAttachmentLocations");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetRenderingAttachmentLocations", vk_c_vkCmdSetRenderingAttachmentLocations)
+__asm__(".globl __aw_vulkan_1_vkCmdSetRenderingInputAttachmentIndices\n\t.set __aw_vulkan_1_vkCmdSetRenderingInputAttachmentIndices, vk_c_vkCmdSetRenderingInputAttachmentIndices");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetRenderingInputAttachmentIndices", vk_c_vkCmdSetRenderingInputAttachmentIndices)
+extern char __aw_vulkan_1_vkCmdSetScissor[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetScissor", __aw_vulkan_1_vkCmdSetScissor)
+extern char __aw_vulkan_1_vkCmdSetScissorWithCount[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetScissorWithCount", __aw_vulkan_1_vkCmdSetScissorWithCount)
+extern char __aw_vulkan_1_vkCmdSetStencilCompareMask[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetStencilCompareMask", __aw_vulkan_1_vkCmdSetStencilCompareMask)
+extern char __aw_vulkan_1_vkCmdSetStencilOp[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetStencilOp", __aw_vulkan_1_vkCmdSetStencilOp)
+extern char __aw_vulkan_1_vkCmdSetStencilReference[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetStencilReference", __aw_vulkan_1_vkCmdSetStencilReference)
+extern char __aw_vulkan_1_vkCmdSetStencilTestEnable[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetStencilTestEnable", __aw_vulkan_1_vkCmdSetStencilTestEnable)
+extern char __aw_vulkan_1_vkCmdSetStencilWriteMask[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetStencilWriteMask", __aw_vulkan_1_vkCmdSetStencilWriteMask)
+extern char __aw_vulkan_1_vkCmdSetViewport[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetViewport", __aw_vulkan_1_vkCmdSetViewport)
+extern char __aw_vulkan_1_vkCmdSetViewportWithCount[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdSetViewportWithCount", __aw_vulkan_1_vkCmdSetViewportWithCount)
+extern char __aw_vulkan_1_vkCmdUpdateBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdUpdateBuffer", __aw_vulkan_1_vkCmdUpdateBuffer)
+__asm__(".globl __aw_vulkan_1_vkCmdWaitEvents\n\t.set __aw_vulkan_1_vkCmdWaitEvents, vk_c_vkCmdWaitEvents");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdWaitEvents", vk_c_vkCmdWaitEvents)
+__asm__(".globl __aw_vulkan_1_vkCmdWaitEvents2\n\t.set __aw_vulkan_1_vkCmdWaitEvents2, vk_c_vkCmdWaitEvents2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdWaitEvents2", vk_c_vkCmdWaitEvents2)
+extern char __aw_vulkan_1_vkCmdWriteTimestamp[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdWriteTimestamp", __aw_vulkan_1_vkCmdWriteTimestamp)
+extern char __aw_vulkan_1_vkCmdWriteTimestamp2[];
+AW_EXPORT_ENTRY(vulkan_1, "vkCmdWriteTimestamp2", __aw_vulkan_1_vkCmdWriteTimestamp2)
+__asm__(".globl __aw_vulkan_1_vkCopyImageToImage\n\t.set __aw_vulkan_1_vkCopyImageToImage, vk_c_vkCopyImageToImage");
+AW_EXPORT_ENTRY(vulkan_1, "vkCopyImageToImage", vk_c_vkCopyImageToImage)
+__asm__(".globl __aw_vulkan_1_vkCopyImageToMemory\n\t.set __aw_vulkan_1_vkCopyImageToMemory, vk_c_vkCopyImageToMemory");
+AW_EXPORT_ENTRY(vulkan_1, "vkCopyImageToMemory", vk_c_vkCopyImageToMemory)
+__asm__(".globl __aw_vulkan_1_vkCopyMemoryToImage\n\t.set __aw_vulkan_1_vkCopyMemoryToImage, vk_c_vkCopyMemoryToImage");
+AW_EXPORT_ENTRY(vulkan_1, "vkCopyMemoryToImage", vk_c_vkCopyMemoryToImage)
+__asm__(".globl __aw_vulkan_1_vkCreateBuffer\n\t.set __aw_vulkan_1_vkCreateBuffer, vk_c_vkCreateBuffer");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateBuffer", vk_c_vkCreateBuffer)
+__asm__(".globl __aw_vulkan_1_vkCreateBufferView\n\t.set __aw_vulkan_1_vkCreateBufferView, vk_c_vkCreateBufferView");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateBufferView", vk_c_vkCreateBufferView)
+__asm__(".globl __aw_vulkan_1_vkCreateCommandPool\n\t.set __aw_vulkan_1_vkCreateCommandPool, vk_c_vkCreateCommandPool");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateCommandPool", vk_c_vkCreateCommandPool)
+__asm__(".globl __aw_vulkan_1_vkCreateComputePipelines\n\t.set __aw_vulkan_1_vkCreateComputePipelines, vk_c_vkCreateComputePipelines");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateComputePipelines", vk_c_vkCreateComputePipelines)
+__asm__(".globl __aw_vulkan_1_vkCreateDescriptorPool\n\t.set __aw_vulkan_1_vkCreateDescriptorPool, vk_c_vkCreateDescriptorPool");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateDescriptorPool", vk_c_vkCreateDescriptorPool)
+__asm__(".globl __aw_vulkan_1_vkCreateDescriptorSetLayout\n\t.set __aw_vulkan_1_vkCreateDescriptorSetLayout, vk_c_vkCreateDescriptorSetLayout");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateDescriptorSetLayout", vk_c_vkCreateDescriptorSetLayout)
+__asm__(".globl __aw_vulkan_1_vkCreateDevice\n\t.set __aw_vulkan_1_vkCreateDevice, vk_c_vkCreateDevice");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateDevice", vk_c_vkCreateDevice)
+__asm__(".globl __aw_vulkan_1_vkCreateDisplayModeKHR\n\t.set __aw_vulkan_1_vkCreateDisplayModeKHR, vk_c_vkCreateDisplayModeKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateDisplayModeKHR", vk_c_vkCreateDisplayModeKHR)
+__asm__(".globl __aw_vulkan_1_vkCreateDisplayPlaneSurfaceKHR\n\t.set __aw_vulkan_1_vkCreateDisplayPlaneSurfaceKHR, vk_c_vkCreateDisplayPlaneSurfaceKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateDisplayPlaneSurfaceKHR", vk_c_vkCreateDisplayPlaneSurfaceKHR)
+__asm__(".globl __aw_vulkan_1_vkCreateEvent\n\t.set __aw_vulkan_1_vkCreateEvent, vk_c_vkCreateEvent");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateEvent", vk_c_vkCreateEvent)
+__asm__(".globl __aw_vulkan_1_vkCreateFence\n\t.set __aw_vulkan_1_vkCreateFence, vk_c_vkCreateFence");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateFence", vk_c_vkCreateFence)
+__asm__(".globl __aw_vulkan_1_vkCreateFramebuffer\n\t.set __aw_vulkan_1_vkCreateFramebuffer, vk_c_vkCreateFramebuffer");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateFramebuffer", vk_c_vkCreateFramebuffer)
+__asm__(".globl __aw_vulkan_1_vkCreateGraphicsPipelines\n\t.set __aw_vulkan_1_vkCreateGraphicsPipelines, vk_c_vkCreateGraphicsPipelines");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateGraphicsPipelines", vk_c_vkCreateGraphicsPipelines)
+__asm__(".globl __aw_vulkan_1_vkCreateImage\n\t.set __aw_vulkan_1_vkCreateImage, vk_c_vkCreateImage");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateImage", vk_c_vkCreateImage)
+__asm__(".globl __aw_vulkan_1_vkCreateImageView\n\t.set __aw_vulkan_1_vkCreateImageView, vk_c_vkCreateImageView");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateImageView", vk_c_vkCreateImageView)
+__asm__(".globl __aw_vulkan_1_vkCreatePipelineCache\n\t.set __aw_vulkan_1_vkCreatePipelineCache, vk_c_vkCreatePipelineCache");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreatePipelineCache", vk_c_vkCreatePipelineCache)
+__asm__(".globl __aw_vulkan_1_vkCreatePipelineLayout\n\t.set __aw_vulkan_1_vkCreatePipelineLayout, vk_c_vkCreatePipelineLayout");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreatePipelineLayout", vk_c_vkCreatePipelineLayout)
+__asm__(".globl __aw_vulkan_1_vkCreatePrivateDataSlot\n\t.set __aw_vulkan_1_vkCreatePrivateDataSlot, vk_c_vkCreatePrivateDataSlot");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreatePrivateDataSlot", vk_c_vkCreatePrivateDataSlot)
+__asm__(".globl __aw_vulkan_1_vkCreateQueryPool\n\t.set __aw_vulkan_1_vkCreateQueryPool, vk_c_vkCreateQueryPool");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateQueryPool", vk_c_vkCreateQueryPool)
+__asm__(".globl __aw_vulkan_1_vkCreateRenderPass\n\t.set __aw_vulkan_1_vkCreateRenderPass, vk_c_vkCreateRenderPass");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateRenderPass", vk_c_vkCreateRenderPass)
+__asm__(".globl __aw_vulkan_1_vkCreateRenderPass2\n\t.set __aw_vulkan_1_vkCreateRenderPass2, vk_c_vkCreateRenderPass2");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateRenderPass2", vk_c_vkCreateRenderPass2)
+__asm__(".globl __aw_vulkan_1_vkCreateSampler\n\t.set __aw_vulkan_1_vkCreateSampler, vk_c_vkCreateSampler");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateSampler", vk_c_vkCreateSampler)
+__asm__(".globl __aw_vulkan_1_vkCreateSamplerYcbcrConversion\n\t.set __aw_vulkan_1_vkCreateSamplerYcbcrConversion, vk_c_vkCreateSamplerYcbcrConversion");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateSamplerYcbcrConversion", vk_c_vkCreateSamplerYcbcrConversion)
+__asm__(".globl __aw_vulkan_1_vkCreateSemaphore\n\t.set __aw_vulkan_1_vkCreateSemaphore, vk_c_vkCreateSemaphore");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateSemaphore", vk_c_vkCreateSemaphore)
+__asm__(".globl __aw_vulkan_1_vkCreateShaderModule\n\t.set __aw_vulkan_1_vkCreateShaderModule, vk_c_vkCreateShaderModule");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateShaderModule", vk_c_vkCreateShaderModule)
+__asm__(".globl __aw_vulkan_1_vkCreateSharedSwapchainsKHR\n\t.set __aw_vulkan_1_vkCreateSharedSwapchainsKHR, vk_c_vkCreateSharedSwapchainsKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateSharedSwapchainsKHR", vk_c_vkCreateSharedSwapchainsKHR)
+__asm__(".globl __aw_vulkan_1_vkCreateSwapchainKHR\n\t.set __aw_vulkan_1_vkCreateSwapchainKHR, vk_c_vkCreateSwapchainKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkCreateSwapchainKHR", vk_c_vkCreateSwapchainKHR)
+extern char __aw_vulkan_1_vkDestroyBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyBuffer", __aw_vulkan_1_vkDestroyBuffer)
+extern char __aw_vulkan_1_vkDestroyBufferView[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyBufferView", __aw_vulkan_1_vkDestroyBufferView)
+extern char __aw_vulkan_1_vkDestroyCommandPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyCommandPool", __aw_vulkan_1_vkDestroyCommandPool)
+extern char __aw_vulkan_1_vkDestroyDescriptorPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyDescriptorPool", __aw_vulkan_1_vkDestroyDescriptorPool)
+extern char __aw_vulkan_1_vkDestroyDescriptorSetLayout[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyDescriptorSetLayout", __aw_vulkan_1_vkDestroyDescriptorSetLayout)
+extern char __aw_vulkan_1_vkDestroyDevice[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyDevice", __aw_vulkan_1_vkDestroyDevice)
+extern char __aw_vulkan_1_vkDestroyEvent[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyEvent", __aw_vulkan_1_vkDestroyEvent)
+extern char __aw_vulkan_1_vkDestroyFence[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyFence", __aw_vulkan_1_vkDestroyFence)
+extern char __aw_vulkan_1_vkDestroyFramebuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyFramebuffer", __aw_vulkan_1_vkDestroyFramebuffer)
+extern char __aw_vulkan_1_vkDestroyImage[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyImage", __aw_vulkan_1_vkDestroyImage)
+extern char __aw_vulkan_1_vkDestroyImageView[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyImageView", __aw_vulkan_1_vkDestroyImageView)
+extern char __aw_vulkan_1_vkDestroyInstance[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyInstance", __aw_vulkan_1_vkDestroyInstance)
+extern char __aw_vulkan_1_vkDestroyPipeline[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyPipeline", __aw_vulkan_1_vkDestroyPipeline)
+extern char __aw_vulkan_1_vkDestroyPipelineCache[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyPipelineCache", __aw_vulkan_1_vkDestroyPipelineCache)
+extern char __aw_vulkan_1_vkDestroyPipelineLayout[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyPipelineLayout", __aw_vulkan_1_vkDestroyPipelineLayout)
+extern char __aw_vulkan_1_vkDestroyPrivateDataSlot[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyPrivateDataSlot", __aw_vulkan_1_vkDestroyPrivateDataSlot)
+extern char __aw_vulkan_1_vkDestroyQueryPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyQueryPool", __aw_vulkan_1_vkDestroyQueryPool)
+extern char __aw_vulkan_1_vkDestroyRenderPass[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyRenderPass", __aw_vulkan_1_vkDestroyRenderPass)
+extern char __aw_vulkan_1_vkDestroySampler[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroySampler", __aw_vulkan_1_vkDestroySampler)
+extern char __aw_vulkan_1_vkDestroySamplerYcbcrConversion[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroySamplerYcbcrConversion", __aw_vulkan_1_vkDestroySamplerYcbcrConversion)
+extern char __aw_vulkan_1_vkDestroySemaphore[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroySemaphore", __aw_vulkan_1_vkDestroySemaphore)
+extern char __aw_vulkan_1_vkDestroyShaderModule[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroyShaderModule", __aw_vulkan_1_vkDestroyShaderModule)
+extern char __aw_vulkan_1_vkDestroySwapchainKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDestroySwapchainKHR", __aw_vulkan_1_vkDestroySwapchainKHR)
+extern char __aw_vulkan_1_vkDeviceWaitIdle[];
+AW_EXPORT_ENTRY(vulkan_1, "vkDeviceWaitIdle", __aw_vulkan_1_vkDeviceWaitIdle)
+extern char __aw_vulkan_1_vkEndCommandBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkEndCommandBuffer", __aw_vulkan_1_vkEndCommandBuffer)
+extern char __aw_vulkan_1_vkEnumerateDeviceLayerProperties[];
+AW_EXPORT_ENTRY(vulkan_1, "vkEnumerateDeviceLayerProperties", __aw_vulkan_1_vkEnumerateDeviceLayerProperties)
+__asm__(".globl __aw_vulkan_1_vkEnumeratePhysicalDeviceGroups\n\t.set __aw_vulkan_1_vkEnumeratePhysicalDeviceGroups, vk_c_vkEnumeratePhysicalDeviceGroups");
+AW_EXPORT_ENTRY(vulkan_1, "vkEnumeratePhysicalDeviceGroups", vk_c_vkEnumeratePhysicalDeviceGroups)
+extern char __aw_vulkan_1_vkEnumeratePhysicalDevices[];
+AW_EXPORT_ENTRY(vulkan_1, "vkEnumeratePhysicalDevices", __aw_vulkan_1_vkEnumeratePhysicalDevices)
+__asm__(".globl __aw_vulkan_1_vkFlushMappedMemoryRanges\n\t.set __aw_vulkan_1_vkFlushMappedMemoryRanges, vk_c_vkFlushMappedMemoryRanges");
+AW_EXPORT_ENTRY(vulkan_1, "vkFlushMappedMemoryRanges", vk_c_vkFlushMappedMemoryRanges)
+extern char __aw_vulkan_1_vkFreeCommandBuffers[];
+AW_EXPORT_ENTRY(vulkan_1, "vkFreeCommandBuffers", __aw_vulkan_1_vkFreeCommandBuffers)
+extern char __aw_vulkan_1_vkFreeDescriptorSets[];
+AW_EXPORT_ENTRY(vulkan_1, "vkFreeDescriptorSets", __aw_vulkan_1_vkFreeDescriptorSets)
+extern char __aw_vulkan_1_vkFreeMemory[];
+AW_EXPORT_ENTRY(vulkan_1, "vkFreeMemory", __aw_vulkan_1_vkFreeMemory)
+__asm__(".globl __aw_vulkan_1_vkGetBufferDeviceAddress\n\t.set __aw_vulkan_1_vkGetBufferDeviceAddress, vk_c_vkGetBufferDeviceAddress");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetBufferDeviceAddress", vk_c_vkGetBufferDeviceAddress)
+__asm__(".globl __aw_vulkan_1_vkGetBufferMemoryRequirements\n\t.set __aw_vulkan_1_vkGetBufferMemoryRequirements, vk_c_vkGetBufferMemoryRequirements");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetBufferMemoryRequirements", vk_c_vkGetBufferMemoryRequirements)
+__asm__(".globl __aw_vulkan_1_vkGetBufferMemoryRequirements2\n\t.set __aw_vulkan_1_vkGetBufferMemoryRequirements2, vk_c_vkGetBufferMemoryRequirements2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetBufferMemoryRequirements2", vk_c_vkGetBufferMemoryRequirements2)
+__asm__(".globl __aw_vulkan_1_vkGetBufferOpaqueCaptureAddress\n\t.set __aw_vulkan_1_vkGetBufferOpaqueCaptureAddress, vk_c_vkGetBufferOpaqueCaptureAddress");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetBufferOpaqueCaptureAddress", vk_c_vkGetBufferOpaqueCaptureAddress)
+__asm__(".globl __aw_vulkan_1_vkGetDescriptorSetLayoutSupport\n\t.set __aw_vulkan_1_vkGetDescriptorSetLayoutSupport, vk_c_vkGetDescriptorSetLayoutSupport");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDescriptorSetLayoutSupport", vk_c_vkGetDescriptorSetLayoutSupport)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceBufferMemoryRequirements\n\t.set __aw_vulkan_1_vkGetDeviceBufferMemoryRequirements, vk_c_vkGetDeviceBufferMemoryRequirements");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceBufferMemoryRequirements", vk_c_vkGetDeviceBufferMemoryRequirements)
+extern char __aw_vulkan_1_vkGetDeviceGroupPeerMemoryFeatures[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceGroupPeerMemoryFeatures", __aw_vulkan_1_vkGetDeviceGroupPeerMemoryFeatures)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceGroupPresentCapabilitiesKHR\n\t.set __aw_vulkan_1_vkGetDeviceGroupPresentCapabilitiesKHR, vk_c_vkGetDeviceGroupPresentCapabilitiesKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceGroupPresentCapabilitiesKHR", vk_c_vkGetDeviceGroupPresentCapabilitiesKHR)
+extern char __aw_vulkan_1_vkGetDeviceGroupSurfacePresentModesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceGroupSurfacePresentModesKHR", __aw_vulkan_1_vkGetDeviceGroupSurfacePresentModesKHR)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceImageMemoryRequirements\n\t.set __aw_vulkan_1_vkGetDeviceImageMemoryRequirements, vk_c_vkGetDeviceImageMemoryRequirements");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceImageMemoryRequirements", vk_c_vkGetDeviceImageMemoryRequirements)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceImageSparseMemoryRequirements\n\t.set __aw_vulkan_1_vkGetDeviceImageSparseMemoryRequirements, vk_c_vkGetDeviceImageSparseMemoryRequirements");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceImageSparseMemoryRequirements", vk_c_vkGetDeviceImageSparseMemoryRequirements)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceImageSubresourceLayout\n\t.set __aw_vulkan_1_vkGetDeviceImageSubresourceLayout, vk_c_vkGetDeviceImageSubresourceLayout");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceImageSubresourceLayout", vk_c_vkGetDeviceImageSubresourceLayout)
+extern char __aw_vulkan_1_vkGetDeviceMemoryCommitment[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceMemoryCommitment", __aw_vulkan_1_vkGetDeviceMemoryCommitment)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceMemoryOpaqueCaptureAddress\n\t.set __aw_vulkan_1_vkGetDeviceMemoryOpaqueCaptureAddress, vk_c_vkGetDeviceMemoryOpaqueCaptureAddress");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceMemoryOpaqueCaptureAddress", vk_c_vkGetDeviceMemoryOpaqueCaptureAddress)
+extern char __aw_vulkan_1_vkGetDeviceQueue[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceQueue", __aw_vulkan_1_vkGetDeviceQueue)
+__asm__(".globl __aw_vulkan_1_vkGetDeviceQueue2\n\t.set __aw_vulkan_1_vkGetDeviceQueue2, vk_c_vkGetDeviceQueue2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDeviceQueue2", vk_c_vkGetDeviceQueue2)
+__asm__(".globl __aw_vulkan_1_vkGetDisplayModePropertiesKHR\n\t.set __aw_vulkan_1_vkGetDisplayModePropertiesKHR, vk_c_vkGetDisplayModePropertiesKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDisplayModePropertiesKHR", vk_c_vkGetDisplayModePropertiesKHR)
+extern char __aw_vulkan_1_vkGetDisplayPlaneCapabilitiesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDisplayPlaneCapabilitiesKHR", __aw_vulkan_1_vkGetDisplayPlaneCapabilitiesKHR)
+extern char __aw_vulkan_1_vkGetDisplayPlaneSupportedDisplaysKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetDisplayPlaneSupportedDisplaysKHR", __aw_vulkan_1_vkGetDisplayPlaneSupportedDisplaysKHR)
+extern char __aw_vulkan_1_vkGetEventStatus[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetEventStatus", __aw_vulkan_1_vkGetEventStatus)
+extern char __aw_vulkan_1_vkGetFenceStatus[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetFenceStatus", __aw_vulkan_1_vkGetFenceStatus)
+__asm__(".globl __aw_vulkan_1_vkGetImageMemoryRequirements\n\t.set __aw_vulkan_1_vkGetImageMemoryRequirements, vk_c_vkGetImageMemoryRequirements");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageMemoryRequirements", vk_c_vkGetImageMemoryRequirements)
+__asm__(".globl __aw_vulkan_1_vkGetImageMemoryRequirements2\n\t.set __aw_vulkan_1_vkGetImageMemoryRequirements2, vk_c_vkGetImageMemoryRequirements2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageMemoryRequirements2", vk_c_vkGetImageMemoryRequirements2)
+extern char __aw_vulkan_1_vkGetImageSparseMemoryRequirements[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageSparseMemoryRequirements", __aw_vulkan_1_vkGetImageSparseMemoryRequirements)
+__asm__(".globl __aw_vulkan_1_vkGetImageSparseMemoryRequirements2\n\t.set __aw_vulkan_1_vkGetImageSparseMemoryRequirements2, vk_c_vkGetImageSparseMemoryRequirements2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageSparseMemoryRequirements2", vk_c_vkGetImageSparseMemoryRequirements2)
+extern char __aw_vulkan_1_vkGetImageSubresourceLayout[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageSubresourceLayout", __aw_vulkan_1_vkGetImageSubresourceLayout)
+__asm__(".globl __aw_vulkan_1_vkGetImageSubresourceLayout2\n\t.set __aw_vulkan_1_vkGetImageSubresourceLayout2, vk_c_vkGetImageSubresourceLayout2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetImageSubresourceLayout2", vk_c_vkGetImageSubresourceLayout2)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceDisplayPlanePropertiesKHR\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceDisplayPlanePropertiesKHR, vk_c_vkGetPhysicalDeviceDisplayPlanePropertiesKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceDisplayPlanePropertiesKHR", vk_c_vkGetPhysicalDeviceDisplayPlanePropertiesKHR)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceDisplayPropertiesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceDisplayPropertiesKHR", __aw_vulkan_1_vkGetPhysicalDeviceDisplayPropertiesKHR)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceExternalBufferProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceExternalBufferProperties, vk_c_vkGetPhysicalDeviceExternalBufferProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceExternalBufferProperties", vk_c_vkGetPhysicalDeviceExternalBufferProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceExternalFenceProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceExternalFenceProperties, vk_c_vkGetPhysicalDeviceExternalFenceProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceExternalFenceProperties", vk_c_vkGetPhysicalDeviceExternalFenceProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceExternalSemaphoreProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceExternalSemaphoreProperties, vk_c_vkGetPhysicalDeviceExternalSemaphoreProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceExternalSemaphoreProperties", vk_c_vkGetPhysicalDeviceExternalSemaphoreProperties)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceFeatures[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceFeatures", __aw_vulkan_1_vkGetPhysicalDeviceFeatures)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceFeatures2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceFeatures2, vk_c_vkGetPhysicalDeviceFeatures2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceFeatures2", vk_c_vkGetPhysicalDeviceFeatures2)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceFormatProperties", __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceFormatProperties2, vk_c_vkGetPhysicalDeviceFormatProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceFormatProperties2", vk_c_vkGetPhysicalDeviceFormatProperties2)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceImageFormatProperties", __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceImageFormatProperties2, vk_c_vkGetPhysicalDeviceImageFormatProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceImageFormatProperties2", vk_c_vkGetPhysicalDeviceImageFormatProperties2)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceMemoryProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceMemoryProperties, vk_c_vkGetPhysicalDeviceMemoryProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceMemoryProperties", vk_c_vkGetPhysicalDeviceMemoryProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceMemoryProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceMemoryProperties2, vk_c_vkGetPhysicalDeviceMemoryProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceMemoryProperties2", vk_c_vkGetPhysicalDeviceMemoryProperties2)
+extern char __aw_vulkan_1_vkGetPhysicalDevicePresentRectanglesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDevicePresentRectanglesKHR", __aw_vulkan_1_vkGetPhysicalDevicePresentRectanglesKHR)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceProperties, vk_c_vkGetPhysicalDeviceProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceProperties", vk_c_vkGetPhysicalDeviceProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceProperties2, vk_c_vkGetPhysicalDeviceProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceProperties2", vk_c_vkGetPhysicalDeviceProperties2)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceQueueFamilyProperties", __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceQueueFamilyProperties2, vk_c_vkGetPhysicalDeviceQueueFamilyProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceQueueFamilyProperties2", vk_c_vkGetPhysicalDeviceQueueFamilyProperties2)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSparseImageFormatProperties", __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties2\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceSparseImageFormatProperties2, vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSparseImageFormatProperties2", vk_c_vkGetPhysicalDeviceSparseImageFormatProperties2)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceSurfaceCapabilitiesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR", __aw_vulkan_1_vkGetPhysicalDeviceSurfaceCapabilitiesKHR)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceSurfaceFormatsKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSurfaceFormatsKHR", __aw_vulkan_1_vkGetPhysicalDeviceSurfaceFormatsKHR)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceSurfacePresentModesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSurfacePresentModesKHR", __aw_vulkan_1_vkGetPhysicalDeviceSurfacePresentModesKHR)
+extern char __aw_vulkan_1_vkGetPhysicalDeviceSurfaceSupportKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceSurfaceSupportKHR", __aw_vulkan_1_vkGetPhysicalDeviceSurfaceSupportKHR)
+__asm__(".globl __aw_vulkan_1_vkGetPhysicalDeviceToolProperties\n\t.set __aw_vulkan_1_vkGetPhysicalDeviceToolProperties, vk_c_vkGetPhysicalDeviceToolProperties");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPhysicalDeviceToolProperties", vk_c_vkGetPhysicalDeviceToolProperties)
+extern char __aw_vulkan_1_vkGetPipelineCacheData[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPipelineCacheData", __aw_vulkan_1_vkGetPipelineCacheData)
+extern char __aw_vulkan_1_vkGetPrivateData[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetPrivateData", __aw_vulkan_1_vkGetPrivateData)
+extern char __aw_vulkan_1_vkGetQueryPoolResults[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetQueryPoolResults", __aw_vulkan_1_vkGetQueryPoolResults)
+extern char __aw_vulkan_1_vkGetRenderAreaGranularity[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetRenderAreaGranularity", __aw_vulkan_1_vkGetRenderAreaGranularity)
+__asm__(".globl __aw_vulkan_1_vkGetRenderingAreaGranularity\n\t.set __aw_vulkan_1_vkGetRenderingAreaGranularity, vk_c_vkGetRenderingAreaGranularity");
+AW_EXPORT_ENTRY(vulkan_1, "vkGetRenderingAreaGranularity", vk_c_vkGetRenderingAreaGranularity)
+extern char __aw_vulkan_1_vkGetSemaphoreCounterValue[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetSemaphoreCounterValue", __aw_vulkan_1_vkGetSemaphoreCounterValue)
+extern char __aw_vulkan_1_vkGetSwapchainImagesKHR[];
+AW_EXPORT_ENTRY(vulkan_1, "vkGetSwapchainImagesKHR", __aw_vulkan_1_vkGetSwapchainImagesKHR)
+__asm__(".globl __aw_vulkan_1_vkInvalidateMappedMemoryRanges\n\t.set __aw_vulkan_1_vkInvalidateMappedMemoryRanges, vk_c_vkInvalidateMappedMemoryRanges");
+AW_EXPORT_ENTRY(vulkan_1, "vkInvalidateMappedMemoryRanges", vk_c_vkInvalidateMappedMemoryRanges)
+extern char __aw_vulkan_1_vkMapMemory[];
+AW_EXPORT_ENTRY(vulkan_1, "vkMapMemory", __aw_vulkan_1_vkMapMemory)
+__asm__(".globl __aw_vulkan_1_vkMapMemory2\n\t.set __aw_vulkan_1_vkMapMemory2, vk_c_vkMapMemory2");
+AW_EXPORT_ENTRY(vulkan_1, "vkMapMemory2", vk_c_vkMapMemory2)
+extern char __aw_vulkan_1_vkMergePipelineCaches[];
+AW_EXPORT_ENTRY(vulkan_1, "vkMergePipelineCaches", __aw_vulkan_1_vkMergePipelineCaches)
+__asm__(".globl __aw_vulkan_1_vkQueueBindSparse\n\t.set __aw_vulkan_1_vkQueueBindSparse, vk_c_vkQueueBindSparse");
+AW_EXPORT_ENTRY(vulkan_1, "vkQueueBindSparse", vk_c_vkQueueBindSparse)
+__asm__(".globl __aw_vulkan_1_vkQueuePresentKHR\n\t.set __aw_vulkan_1_vkQueuePresentKHR, vk_c_vkQueuePresentKHR");
+AW_EXPORT_ENTRY(vulkan_1, "vkQueuePresentKHR", vk_c_vkQueuePresentKHR)
+__asm__(".globl __aw_vulkan_1_vkQueueSubmit\n\t.set __aw_vulkan_1_vkQueueSubmit, vk_c_vkQueueSubmit");
+AW_EXPORT_ENTRY(vulkan_1, "vkQueueSubmit", vk_c_vkQueueSubmit)
+__asm__(".globl __aw_vulkan_1_vkQueueSubmit2\n\t.set __aw_vulkan_1_vkQueueSubmit2, vk_c_vkQueueSubmit2");
+AW_EXPORT_ENTRY(vulkan_1, "vkQueueSubmit2", vk_c_vkQueueSubmit2)
+extern char __aw_vulkan_1_vkQueueWaitIdle[];
+AW_EXPORT_ENTRY(vulkan_1, "vkQueueWaitIdle", __aw_vulkan_1_vkQueueWaitIdle)
+extern char __aw_vulkan_1_vkResetCommandBuffer[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetCommandBuffer", __aw_vulkan_1_vkResetCommandBuffer)
+extern char __aw_vulkan_1_vkResetCommandPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetCommandPool", __aw_vulkan_1_vkResetCommandPool)
+extern char __aw_vulkan_1_vkResetDescriptorPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetDescriptorPool", __aw_vulkan_1_vkResetDescriptorPool)
+extern char __aw_vulkan_1_vkResetEvent[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetEvent", __aw_vulkan_1_vkResetEvent)
+extern char __aw_vulkan_1_vkResetFences[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetFences", __aw_vulkan_1_vkResetFences)
+extern char __aw_vulkan_1_vkResetQueryPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkResetQueryPool", __aw_vulkan_1_vkResetQueryPool)
+extern char __aw_vulkan_1_vkSetEvent[];
+AW_EXPORT_ENTRY(vulkan_1, "vkSetEvent", __aw_vulkan_1_vkSetEvent)
+extern char __aw_vulkan_1_vkSetPrivateData[];
+AW_EXPORT_ENTRY(vulkan_1, "vkSetPrivateData", __aw_vulkan_1_vkSetPrivateData)
+__asm__(".globl __aw_vulkan_1_vkSignalSemaphore\n\t.set __aw_vulkan_1_vkSignalSemaphore, vk_c_vkSignalSemaphore");
+AW_EXPORT_ENTRY(vulkan_1, "vkSignalSemaphore", vk_c_vkSignalSemaphore)
+__asm__(".globl __aw_vulkan_1_vkTransitionImageLayout\n\t.set __aw_vulkan_1_vkTransitionImageLayout, vk_c_vkTransitionImageLayout");
+AW_EXPORT_ENTRY(vulkan_1, "vkTransitionImageLayout", vk_c_vkTransitionImageLayout)
+extern char __aw_vulkan_1_vkTrimCommandPool[];
+AW_EXPORT_ENTRY(vulkan_1, "vkTrimCommandPool", __aw_vulkan_1_vkTrimCommandPool)
+extern char __aw_vulkan_1_vkUnmapMemory[];
+AW_EXPORT_ENTRY(vulkan_1, "vkUnmapMemory", __aw_vulkan_1_vkUnmapMemory)
+__asm__(".globl __aw_vulkan_1_vkUnmapMemory2\n\t.set __aw_vulkan_1_vkUnmapMemory2, vk_c_vkUnmapMemory2");
+AW_EXPORT_ENTRY(vulkan_1, "vkUnmapMemory2", vk_c_vkUnmapMemory2)
+__asm__(".globl __aw_vulkan_1_vkUpdateDescriptorSets\n\t.set __aw_vulkan_1_vkUpdateDescriptorSets, vk_c_vkUpdateDescriptorSets");
+AW_EXPORT_ENTRY(vulkan_1, "vkUpdateDescriptorSets", vk_c_vkUpdateDescriptorSets)
+extern char __aw_vulkan_1_vkWaitForFences[];
+AW_EXPORT_ENTRY(vulkan_1, "vkWaitForFences", __aw_vulkan_1_vkWaitForFences)
+__asm__(".globl __aw_vulkan_1_vkWaitSemaphores\n\t.set __aw_vulkan_1_vkWaitSemaphores, vk_c_vkWaitSemaphores");
+AW_EXPORT_ENTRY(vulkan_1, "vkWaitSemaphores", vk_c_vkWaitSemaphores)
+#else
 static void WINAPI vk_c_vkCmdSetDepthBias(uint64_t a0, float a1, float a2, float a3)
 {
     void(*fn)(uint64_t, float, float, float) = (void(*)(uint64_t, float, float, float))vk_slot[239];
@@ -8039,3 +20817,4 @@ extern char __aw_vulkan_1_vkWaitForFences[];
 AW_EXPORT_ENTRY(vulkan_1, "vkWaitForFences", __aw_vulkan_1_vkWaitForFences)
 extern char __aw_vulkan_1_vkWaitSemaphores[];
 AW_EXPORT_ENTRY(vulkan_1, "vkWaitSemaphores", __aw_vulkan_1_vkWaitSemaphores)
+#endif

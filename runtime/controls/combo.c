@@ -338,6 +338,32 @@ static int cb_insert_at(cb_t *c, int at, const WCHAR *s)
     return at;
 }
 
+/* WM_DELETEITEM to the parent (ODT_COMBOBOX) for an item going away: every item of an owner-draw
+ * combo box, items with item data otherwise, as the list box inside a Windows combo box sends it */
+static void cb_notify_delete(HWND hwnd, cb_t *c, int at, int dying)
+{
+    if (!(c->style & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) && !c->items[at].data)
+        return;
+    DELETEITEMSTRUCT dis;
+    memset(&dis, 0, sizeof dis);
+    dis.CtlType = ODT_COMBOBOX;
+    dis.CtlID = dying ? aw_dying_ctrl_id(hwnd) : (UINT)__aw_user32_GetDlgCtrlID(hwnd);
+    dis.itemID = (UINT)at;
+    dis.hwndItem = hwnd;
+    dis.itemData = (DWORD_PTR)c->items[at].data;
+    if (dying)
+        aw_send_parent_dying(hwnd, WM_DELETEITEM, dis.CtlID, (LPARAM)&dis);
+    else
+        ctl_send_parent(hwnd, WM_DELETEITEM, dis.CtlID, (LPARAM)&dis);
+}
+
+static void cb_notify_delete_all(HWND hwnd, cb_t *c, int dying)
+{
+    for (int i = c->count - 1; i >= 0; i--)
+        if (i < c->count)
+            cb_notify_delete(hwnd, c, i, dying);
+}
+
 static void cb_remove_at(cb_t *c, int at)
 {
     free(c->items[at].text);
@@ -708,6 +734,9 @@ static LRESULT cb_cb_msg(HWND hwnd, cb_t *c, UINT msg, WPARAM wp, LPARAM lp, int
         if (idx < 0 || idx >= c->count)
             return CB_ERR;
         was = c->cursel;
+        cb_notify_delete(hwnd, c, idx, 0);
+        if (idx >= c->count)
+            return CB_ERR;
         cb_remove_at(c, idx);
         if (c->cursel > idx) {
             c->cursel--;
@@ -722,6 +751,7 @@ static LRESULT cb_cb_msg(HWND hwnd, cb_t *c, UINT msg, WPARAM wp, LPARAM lp, int
         return c->count;
     }
     case CB_RESETCONTENT:
+        cb_notify_delete_all(hwnd, c, 0);
         cb_clear(c);
         cb_set_edit_text(c, NULL);
         __aw_user32_InvalidateRect(hwnd, NULL, FALSE);
@@ -891,6 +921,8 @@ static LRESULT cb_msg(HWND hwnd, cb_t *c, UINT msg, WPARAM wp, LPARAM lp, int *h
     *handled = 1;
     switch (msg) {
     case WM_DESTROY:
+        cb_notify_delete_all(hwnd, c, 1); /* the parent still exists */
+        cb_clear(c);
         c->dropped = 0;
         c->list = NULL;
         if (c->popup) {

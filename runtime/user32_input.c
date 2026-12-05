@@ -131,6 +131,12 @@ void aw_activate_top(aw_win *top, int active)
     if (active) {
         if (q->active == top->hwnd)
             return;
+        if (aw_hook_mask & AW_HOOK_BIT(5)) { /* WH_CBT HCBT_ACTIVATE may veto the activation */
+            struct { BOOL fMouse; HWND hWndActive; } ca = {FALSE, q->active};
+            HWND th = top->hwnd;
+            if (aw_hook_cbt(5 /* HCBT_ACTIVATE */, (WPARAM)th, (LPARAM)&ca) || !(top = from(th)) || q->active == th)
+                return;
+        }
         HWND oldh = q->active;
         if (oldh) {
             aw_win *old = from(oldh);
@@ -208,6 +214,8 @@ API(user32, HWND, SetFocus, (HWND h))
     aw_queue *q = cur_q();
     HWND prev = q->focus;
     if (!h) {
+        if (aw_hook_cbt(9 /* HCBT_SETFOCUS */, 0, (LPARAM)prev))
+            return NULL;
         aw_win *old = from(prev);
         if (q->active && old) {
             q->focus = NULL;
@@ -222,6 +230,11 @@ API(user32, HWND, SetFocus, (HWND h))
     }
     if (!w->enabled)
         return NULL;
+    if (h != prev && (aw_hook_mask & AW_HOOK_BIT(5))) {
+        if (aw_hook_cbt(9 /* HCBT_SETFOCUS */, (WPARAM)h, (LPARAM)prev) || !(w = from(h)))
+            return NULL;
+        prev = q->focus;
+    }
     aw_win *top = aw_top_ancestor(w);
     if (top != w)
         top->last_focus = h;
@@ -727,21 +740,24 @@ void aw_input_dispatch(aw_plat_event *ev)
  * both update the live key state like X input does. Absolute coordinates are mapped over the
  * screen the way MOUSEEVENTF_ABSOLUTE specifies (0..65535). */
 typedef struct {
-    DWORD type, pad;
+    DWORD type;
+    AW_PAD64(pad)
     union {
         struct {
             LONG dx, dy;
-            DWORD data, flags, time, pad2;
+            DWORD data, flags, time;
+            AW_PAD64(pad2)
             ULONG_PTR extra;
         } mouse;
         struct {
             WORD vk, scan;
-            DWORD flags, time, pad3;
+            DWORD flags, time;
+            AW_PAD64(pad3)
             ULONG_PTR extra;
         } key;
     } u;
 } INPUT_L;
-_Static_assert(sizeof(INPUT_L) == 40, "INPUT layout");
+_Static_assert(sizeof(INPUT_L) == (AW_X86 ? 28 : 40), "INPUT layout");
 
 #define INPUT_MOUSE 0
 #define INPUT_KEYBOARD 1
@@ -818,6 +834,10 @@ static void send_key(const INPUT_L *in)
             }
         }
     }
+    ev.type = down ? PEV_KEYDOWN : PEV_KEYUP;
+    if (aw_hooks_ll_key_injected(&ev, in->u.key.extra)) /* a low-level hook swallowed it */
+        return;
+    top = active_top_window(); /* the hook may have changed the active window */
     if (!top || !top->xwin) { /* no window has focus: the input goes to the system */
         if (ev.vk)
             aw_key_set(ev.vk, down, 0);
@@ -872,22 +892,28 @@ static void mouse_event_at(const INPUT_L *in)
     aw_win *top = window_at(x, y);
     if (!top)
         top = active_top_window();
-    if (!top || !top->xwin)
+    /* without a window under the pointer only the low-level hooks see the input */
+    int nowin = !top || !top->xwin;
+    if (nowin && !(aw_hook_mask & AW_HOOK_BIT(14)))
         return;
     aw_plat_event ev;
     memset(&ev, 0, sizeof ev);
-    ev.win = top->xwin;
+    ev.win = nowin ? 0 : top->xwin;
     ev.time = now_ms();
     ev.mods = live_mods();
-    ev.x = x - top->rect.left;
-    ev.y = y - top->rect.top;
+    ev.x = nowin ? x : x - top->rect.left;
+    ev.y = nowin ? y : y - top->rect.top;
     ev.root_x = x;
     ev.root_y = y;
     /* one INPUT may carry several actions (a click is often LEFTDOWN | LEFTUP): each flag is an
      * event of its own, in the order Windows processes them */
     DWORD f = in->u.mouse.flags;
-    if (f & MOUSEEVENTF_MOVE)
-        motion_event(&ev);
+    ULONG_PTR extra = in->u.mouse.extra;
+    if (f & MOUSEEVENTF_MOVE) {
+        ev.type = PEV_MOTION;
+        if (!aw_hooks_ll_mouse_injected(&ev, extra) && !nowin)
+            motion_event(&ev);
+    }
     static const struct { DWORD flag; int btn, down; } acts[] = {
         {MOUSEEVENTF_LEFTDOWN, 1, 1},   {MOUSEEVENTF_LEFTUP, 1, 0},   {MOUSEEVENTF_RIGHTDOWN, 3, 1},
         {MOUSEEVENTF_RIGHTUP, 3, 0},    {MOUSEEVENTF_MIDDLEDOWN, 2, 1}, {MOUSEEVENTF_MIDDLEUP, 2, 0},
@@ -901,18 +927,24 @@ static void mouse_event_at(const INPUT_L *in)
             btn = 5;
         ev.mods = live_mods(); /* X semantics: the state before this event */
         ev.button = btn;
-        button_event(&ev, acts[i].down);
+        ev.type = acts[i].down ? PEV_BUTTONDOWN : PEV_BUTTONUP;
+        if (!aw_hooks_ll_mouse_injected(&ev, extra) && !nowin)
+            button_event(&ev, acts[i].down);
     }
     /* the wheel delta is mouseData itself, a signed multiple of WHEEL_DELTA (120) */
     if (f & MOUSEEVENTF_WHEEL) {
         ev.wheel_delta = (int)(LONG)in->u.mouse.data;
         ev.wheel_horizontal = 0;
-        wheel_event(&ev);
+        ev.type = PEV_WHEEL;
+        if (!aw_hooks_ll_mouse_injected(&ev, extra) && !nowin)
+            wheel_event(&ev);
     }
     if (f & MOUSEEVENTF_HWHEEL) {
         ev.wheel_delta = (int)(LONG)in->u.mouse.data;
         ev.wheel_horizontal = 1;
-        wheel_event(&ev);
+        ev.type = PEV_WHEEL;
+        if (!aw_hooks_ll_mouse_injected(&ev, extra) && !nowin)
+            wheel_event(&ev);
     }
 }
 

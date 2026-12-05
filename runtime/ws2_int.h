@@ -14,14 +14,24 @@ typedef uintptr_t SOCKET;
 #define WSASYS_STATUS_LEN 128
 #define WSA_FD_SETSIZE 64
 
+/* WSADATA: Win64 moves the two counts and the vendor pointer before the strings */
 typedef struct {
     WORD wVersion, wHighVersion;
+#if AW_X86
     char szDescription[WSADESCRIPTION_LEN + 1];
     char szSystemStatus[WSASYS_STATUS_LEN + 1];
     unsigned short iMaxSockets;
     unsigned short iMaxUdpDg;
     char *lpVendorInfo;
+#else
+    unsigned short iMaxSockets;
+    unsigned short iMaxUdpDg;
+    char *lpVendorInfo;
+    char szDescription[WSADESCRIPTION_LEN + 1];
+    char szSystemStatus[WSASYS_STATUS_LEN + 1];
+#endif
 } WSADATA;
+_Static_assert(sizeof(WSADATA) == (AW_X86 ? 400 : 408), "WSADATA");
 
 typedef struct {
     u_int fd_count;
@@ -47,6 +57,9 @@ typedef struct {
 #define WS2_SO_ERROR 0x1007
 #define WS2_SO_TYPE 0x1008
 #define WS2_SO_DONTLINGER 0xffffff7f
+/* ~SO_REUSEADDR: no other socket may bind the same address. POSIX has no inverse of SO_REUSEADDR,
+ * and leaving the option unset is the default, so this only has to keep SO_REUSEADDR off. */
+#define WS2_SO_EXCLUSIVEADDRUSE 0xfffffffb
 
 /* Windows WSAE* codes */
 #define WSAEINTR 10004

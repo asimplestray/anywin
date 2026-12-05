@@ -144,7 +144,7 @@ API(kernel32, BOOL, SetHandleInformation, (HANDLE h, DWORD mask, DWORD flags))
     return TRUE;
 }
 
-/* OVERLAPPED: Internal (NTSTATUS) at +0, InternalHigh (bytes transferred) at +8, hEvent at +24.
+/* OVERLAPPED (AW_OV_*): Internal (NTSTATUS), InternalHigh (bytes transferred), hEvent.
  * Reads and writes complete before they return, so their result is always final. Requests that
  * finish later (ReadDirectoryChangesW) leave Internal at STATUS_PENDING until they complete and
  * then signal hEvent. */
@@ -158,12 +158,12 @@ API(kernel32, BOOL, GetOverlappedResult, (HANDLE h, void *ov, DWORD *transferred
 {
     if (!ov || !aw_handle_object(h))
         return fail_err(ERR_INVALID_HANDLE), FALSE;
-    volatile uint64_t *status = (volatile uint64_t *)((char *)ov + 0);
+    volatile ULONG_PTR *status = &AW_OV_STATUS(ov);
     if (*status == STATUS_PENDING) {
         if (!wait)
             return fail_err(ERR_IO_INCOMPLETE), FALSE;
         /* the low bit of hEvent only says "no completion port packet" */
-        HANDLE ev = (HANDLE)(*(uintptr_t *)((char *)ov + 24) & ~(uintptr_t)1);
+        HANDLE ev = (HANDLE)((uintptr_t)AW_OV_EVENT(ov) & ~(uintptr_t)1);
         while (*status == STATUS_PENDING) {
             if (ev && aw_handle_object(ev))
                 __aw_kernel32_WaitForSingleObject(ev, 50);
@@ -171,14 +171,14 @@ API(kernel32, BOOL, GetOverlappedResult, (HANDLE h, void *ov, DWORD *transferred
                 usleep(10000); /* no event to wait on: check every 10 ms */
         }
     }
-    uint64_t st = *status;
+    ULONG_PTR st = *status;
     if (st) {
         if (transferred)
             *transferred = 0;
         return fail_err(st == STATUS_CANCELLED ? ERR_OPERATION_ABORTED : aw_errno_to_win(EIO)), FALSE;
     }
     if (transferred)
-        *transferred = (DWORD)*(uint64_t *)((char *)ov + 8);
+        *transferred = (DWORD)AW_OV_BYTES(ov);
     return TRUE;
 }
 

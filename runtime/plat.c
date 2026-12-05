@@ -66,6 +66,10 @@ void plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h)
     be()->window_set_icon(win, argb, w, h);
 }
 void plat_window_set_resizable(uint32_t win, int resizable) { be()->window_set_resizable(win, resizable); }
+void plat_window_set_size_limits(uint32_t win, int minw, int minh, int maxw, int maxh)
+{
+    be()->window_set_size_limits(win, minw, minh, maxw, maxh);
+}
 void plat_window_activate(uint32_t win) { be()->window_activate(win); }
 void plat_window_minimize(uint32_t win) { be()->window_minimize(win); }
 void plat_window_maximize(uint32_t win, int on) { be()->window_maximize(win, on); }

@@ -1,74 +1,20 @@
-/* anywin runtime - MSVC C++ exception support (vcruntime140) and RTTI.
+/* anywin runtime - MSVC C++ RTTI and std::exception data helpers (vcruntime140).
  *
- * _CxxThrowException raises the C++ exception code 0xE06D7363 through the runtime's Windows x64
- * SEH dispatcher (seh.c) with the MSVC parameters (magic, object, ThrowInfo, image base).
- * __CxxFrameHandler3/4 are the language handlers of MSVC-compiled C++ frames. They do not
- * implement catch blocks or destructor unwinding yet: they let the exception pass (continue
- * search), so a C++ exception thrown by MSVC code ends as an unhandled exception that is
- * reported, instead of being silently mishandled. Frames compiled by MinGW (libgcc's SEH
- * personality) are unaffected.
+ * Throwing, catching and the frame handlers are in cxx_except.c, cxx_frame_x64.c and
+ * cxx_frame_x86.c.
  *
- * __RTDynamicCast / __RTCastToVoid / __RTtypeid walk the x64 RTTI a MSVC image emits:
- *   vftable[-1] -> RTTICompleteObjectLocator (image-relative RVAs and pSelf on x64)
+ * __RTDynamicCast / __RTCastToVoid / __RTtypeid walk the RTTI a MSVC image emits:
+ *   vftable[-1] -> RTTICompleteObjectLocator (image-relative RVAs and pSelf on x64; absolute
+ *                  pointers and no pSelf on x86, where every RVA field below is a pointer)
  *     -> RTTIClassHierarchyDescriptor -> RTTIBaseClassArray -> RTTIBaseClassDescriptor (PMD)
  *     -> TypeDescriptor (".?AVname@scope@@")
  * The algorithm follows the one in Microsoft's vcruntime140: the source class is located in the
  * hierarchy by its this-pointer displacement, the target must be unique and accessible, and the
  * result is the target subtree's PMD-adjusted address. A reference cast that fails throws
  * std::bad_cast (msvcp_exc.c).
- *
- * __current_exception / __current_exception_context are per-thread slots that vcruntime's
- * startup code and the unhandled-exception filter read. */
+ */
 #include "msvcp.h"
 #include "modules.h"
-
-#define CXX_EXCEPTION 0xE06D7363u
-#define CXX_MAGIC 0x19930520u
-#define EXCEPTION_NONCONTINUABLE 1
-
-extern void WINAPI __aw_kernel32_RaiseException(DWORD code, DWORD flags, DWORD nargs, const ULONG_PTR *args);
-
-static __thread void *cur_exception;
-static __thread void *cur_context;
-
-API(msvcrt, void **, __current_exception, (void)) { return &cur_exception; }
-API(msvcrt, void **, __current_exception_context, (void)) { return &cur_context; }
-
-API(msvcrt, void, _CxxThrowException, (void *obj, void *throw_info))
-{
-    ULONG_PTR args[4];
-    int mi = aw_mod_find_addr((uint64_t)(uintptr_t)throw_info);
-    const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
-    args[0] = CXX_MAGIC;
-    args[1] = (ULONG_PTR)obj;
-    args[2] = (ULONG_PTR)throw_info;
-    args[3] = m ? (ULONG_PTR)m->base : 0;
-    TRACE("_CxxThrowException(obj=%p, throwinfo=%p)", obj, throw_info);
-    __aw_kernel32_RaiseException(CXX_EXCEPTION, EXCEPTION_NONCONTINUABLE, 4, args);
-}
-
-/* language handlers: ExceptionContinueSearch (1) for dispatch and unwind alike */
-static int warned;
-static int cxx_handler(void *rec)
-{
-    if (rec && *(DWORD *)rec == CXX_EXCEPTION && !__atomic_exchange_n(&warned, 1, __ATOMIC_RELAXED))
-        aw_log("C++ exception passes through an MSVC C++ frame: catch blocks of MSVC-compiled code are not "
-               "supported");
-    return 1;
-}
-API(msvcrt, int, __CxxFrameHandler4, (void *rec, uint64_t frame, void *ctx, void *dc))
-{
-    (void)frame, (void)ctx, (void)dc;
-    return cxx_handler(rec);
-}
-API(msvcrt, int, __CxxFrameHandler3, (void *rec, uint64_t frame, void *ctx, void *dc))
-{
-    (void)frame, (void)ctx, (void)dc;
-    return cxx_handler(rec);
-}
-
-/* msvcrt.dll's name for the same x64 language handler */
-ALIAS(msvcrt, __CxxFrameHandler, __aw_msvcrt___CxxFrameHandler3);
 
 /* std::exception's message storage (vcruntime's __std_exception_data) */
 typedef struct {
@@ -154,13 +100,15 @@ typedef struct {
     uint32_t cdOffset;
     int32_t pTypeDescriptor;
     int32_t pClassDescriptor;
+#if !AW_X86
     int32_t pSelf;
+#endif
 } rtti_complete_object_locator;
 
-_Static_assert(offsetof(rtti_type_descriptor, name) == 16, "TypeDescriptor name");
+_Static_assert(offsetof(rtti_type_descriptor, name) == 2 * sizeof(void *), "TypeDescriptor name");
 _Static_assert(sizeof(rtti_base_class_descriptor) == 28, "RTTIBaseClassDescriptor");
 _Static_assert(sizeof(rtti_class_hierarchy_descriptor) == 16, "RTTIClassHierarchyDescriptor");
-_Static_assert(sizeof(rtti_complete_object_locator) == 24, "RTTICompleteObjectLocator");
+_Static_assert(sizeof(rtti_complete_object_locator) == (AW_X86 ? 20 : 24), "RTTICompleteObjectLocator");
 
 /* RTTIBaseClassDescriptor::attributes */
 #define BCD_NOTVISIBLE 0x01
@@ -174,18 +122,33 @@ _Static_assert(sizeof(rtti_complete_object_locator) == 24, "RTTICompleteObjectLo
 #define CHD_MULTINH 0x01
 #define CHD_VIRTINH 0x02
 
-static const void *rtti_at(uintptr_t base, int32_t rva) { return (const void *)(base + (intptr_t)rva); }
+/* an RVA of the image (x64) or an absolute pointer (x86) */
+static const void *rtti_at(uintptr_t base, int32_t rva)
+{
+#if AW_X86
+    (void)base;
+    return (const void *)(uintptr_t)(uint32_t)rva;
+#else
+    return (const void *)(base + (intptr_t)rva);
+#endif
+}
 
 /* The module an object locator's RVAs are relative to. Locators in a PE image carry pSelf (the RVA
  * of the locator itself); the runtime's own tables (msvcp_exc.c) do too. Old-style locators
- * (signature 0) are resolved through the module registry like RtlPcToFileHeader. */
+ * (signature 0) are resolved through the module registry like RtlPcToFileHeader. x86 locators
+ * hold pointers: no base. */
 static uintptr_t rtti_image_base(const rtti_complete_object_locator *col)
 {
+#if AW_X86
+    (void)col;
+    return 0;
+#else
     if (col->signature != 0 && col->pSelf != 0)
         return (uintptr_t)col - (intptr_t)col->pSelf;
     int mi = aw_mod_find_addr((uint64_t)(uintptr_t)col);
     const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
     return m ? (uintptr_t)m->base : (uintptr_t)col;
+#endif
 }
 
 /* The complete object of the vftable at `inptr`: the locator's `offset` is the displacement of
@@ -337,6 +300,17 @@ static void *rt_dynamic_cast(void *inptr, int vfdelta, void *src_td, void *dst_t
     return ret;
 }
 
+#if AW_X86
+/* x86: __RTDynamicCast is cdecl; the generic stub of msvcp.h copies its five arguments */
+void *AWCDECL __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td, int is_reference);
+__attribute__((used)) void *AWCDECL aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void *dst_td,
+                                                         int is_reference)
+{
+    return rt_dynamic_cast(inptr, vfdelta, src_td, dst_td, is_reference);
+}
+MSVCP_THROWING(__aw_msvcrt___RTDynamicCast, aw_RTDynamicCast_impl);
+AW_EXPORT_ENTRY(msvcrt, "__RTDynamicCast", __aw_msvcrt___RTDynamicCast);
+#else
 void *WINAPI aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void *dst_td, int is_reference)
 {
     return rt_dynamic_cast(inptr, vfdelta, src_td, dst_td, is_reference);
@@ -345,7 +319,7 @@ void *WINAPI aw_RTDynamicCast_impl(void *inptr, int vfdelta, void *src_td, void 
 /* The generic MSVCP_THROWING stub passes only the register arguments to its impl; this entry point
  * has a fifth argument on the stack (isReference), so it gets a stub that copies it down into the
  * callee's argument home area and then raises a queued exception as usual. */
-extern void *WINAPI __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td,
+extern void *AWCDECL __aw_msvcrt___RTDynamicCast(void *inptr, int vfdelta, void *src_td, void *dst_td,
                                                 int is_reference);
 AW_EXPORT_ENTRY(msvcrt, "__RTDynamicCast", __aw_msvcrt___RTDynamicCast);
 __asm__(".text\n\t.p2align 4\n"
@@ -367,3 +341,4 @@ __asm__(".text\n\t.p2align 4\n"
         "\tmov $1, %edx\n"
         "\tmov $4, %r8d\n"
         "\tjmp __aw_kernel32_RaiseException\n");
+#endif

@@ -197,6 +197,15 @@ API(kernel32, HLOCAL, LocalReAlloc, (HLOCAL h, SIZE_T bytes, DWORD flags)) { ret
 API(kernel32, HLOCAL, LocalFree, (HLOCAL h)) { return free_mem(h); }
 API(kernel32, LPVOID, LocalLock, (HLOCAL h)) { return lock_mem(h); }
 API(kernel32, BOOL, LocalUnlock, (HLOCAL h)) { return unlock_mem(h); }
+ALIAS(kernel32, LocalSize, __aw_kernel32_GlobalSize); /* local and global blocks are the same allocation */
+
+/* HeapWalk: the heaps are the C allocator's, whose blocks cannot be enumerated: a walk sees no entry */
+API(kernel32, BOOL, HeapWalk, (HANDLE heap, void *entry))
+{
+    if (!heap || !entry)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    return fail(259 /* ERROR_NO_MORE_ITEMS */), FALSE;
+}
 
 API(kernel32, SIZE_T, HeapSize, (HANDLE heap, DWORD flags, const void *mem))
 {
@@ -227,7 +236,7 @@ API(kernel32, void, GlobalMemoryStatus, (MEMORYSTATUS_L * ms))
     ms->dwMemoryLoad = total ? (DWORD)((total - avail) * 100 / total) : 0;
     ms->dwTotalPageFile = 0;
     ms->dwAvailPageFile = 0;
-    ms->dwTotalVirtual = (SIZE_T)1 << 47;
+    ms->dwTotalVirtual = (SIZE_T)(aw_va_limit() - 0x20000); /* user address space */
     ms->dwAvailVirtual = ms->dwTotalVirtual;
 }
 
@@ -241,7 +250,7 @@ static void init_cookie(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    cookie_value = ((uintptr_t)getpid() << 32) ^ (uintptr_t)ts.tv_nsec ^ ((uintptr_t)ts.tv_sec * 0x9E3779B97F4A7C15ull);
+    cookie_value = (uintptr_t)((uint64_t)getpid() << 32) ^ (uintptr_t)ts.tv_nsec ^ ((uintptr_t)ts.tv_sec * 0x9E3779B97F4A7C15ull);
 }
 
 static uintptr_t pointer_cookie(void)

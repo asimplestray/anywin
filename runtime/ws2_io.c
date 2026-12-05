@@ -149,7 +149,7 @@ API(ws2_32, int, WSARecv, (SOCKET s, const WSABUF_L *bufs, DWORD count, DWORD *r
         return SOCKET_ERROR;
     }
     if (ov) /* the result fields read STATUS_PENDING until the call or the worker completes it */
-        __atomic_store_n((uint64_t *)((char *)ov + 0), STATUS_PENDING, __ATOMIC_RELEASE);
+        __atomic_store_n(&AW_OV_STATUS(ov), STATUS_PENDING, __ATOMIC_RELEASE);
     struct msghdr mh;
     memset(&mh, 0, sizeof mh);
     mh.msg_iov = iov;
@@ -213,7 +213,7 @@ API(ws2_32, int, WSASend, (SOCKET s, const WSABUF_L *bufs, DWORD count, DWORD *s
         return SOCKET_ERROR;
     }
     if (ov)
-        __atomic_store_n((uint64_t *)((char *)ov + 0), STATUS_PENDING, __ATOMIC_RELEASE);
+        __atomic_store_n(&AW_OV_STATUS(ov), STATUS_PENDING, __ATOMIC_RELEASE);
     struct msghdr mh;
     memset(&mh, 0, sizeof mh);
     mh.msg_iov = iov;

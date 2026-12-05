@@ -1,0 +1,11 @@
+# Sources of SCOPED_SRCS left out of the 32-bit (x86) runtime: x86-64-only code with an x86
+# counterpart in SCOPED_SRCS32, or not ported yet.
+# x64 SEH (unwind tables, RtlVirtualUnwind) and the x64 C++ frame handlers: x86 counterparts in SCOPED_SRCS32
+# (seh_x86.c, cxx_frame_x86.c)
+runtime/seh.c
+runtime/cxx_frame_x64.c
+runtime/msvcrt_jmp.c
+# (The MSVC C++ standard library, msvcp_exc.c, msvcp_ios.c, msvcp_thread.c, and msvcrt_cxx.c are built for
+# x86 too: each export has an x86 decorated name and calling convention, see msvcp.h.)
+# (Vulkan, vulkan_thunks.c and vulkan_1.c, is built for x86 too: the structures are converted by
+# vulkan_conv32.c and vulkan_x86.c, see SCOPED_SRCS32.)

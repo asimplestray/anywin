@@ -1,6 +1,8 @@
 /* C++ runtime entry points of msvcrt.dll / vcruntime140 that compiled MSVC code imports directly
  * (namespace msvcrt): std::type_info support, the classic std::exception, ::terminate, and
- * operator new / delete.
+ * operator new / delete. x64 and x86: each export has both decorated names (MN in msvcp.h); on x86
+ * the members are __thiscall and everything else __cdecl, std::exception is 12 bytes and size_t is
+ * `I` in the names.
  *
  * type_info follows vcruntime's __std_type_info_data layout { _UndecoratedName, _DecoratedName[] }:
  * the readable name is produced on first use by __unDName (msvcrt_undname.c) and cached in the
@@ -16,8 +18,8 @@
 #include <pthread.h>
 
 extern char *aw_undname(const char *name, unsigned flags); /* msvcrt_undname.c, malloc'd */
-extern int WINAPI __aw_msvcrt__callnewh(size_t size);
-extern void WINAPI __aw_msvcrt_terminate(void);
+extern int AWCDECL __aw_msvcrt__callnewh(size_t size);
+extern void AWCDECL __aw_msvcrt_terminate(void);
 
 /* ---- type_info ----------------------------------------------------------------------------- */
 
@@ -77,7 +79,7 @@ API(msvcrt, const char *, __std_type_info_name, (std_type_info_data * d, type_in
 
 /* msvcrt.dll's type_info destructor. The cached name belongs to the list it was chained on, so
  * nothing is released here. */
-API_ASM(msvcrt, "??1type_info@@UEAA@XZ", void, aw_type_info_dtor, (void *self))
+AW_EXPORT_MEMBER(msvcrt, "??1type_info@@UEAA@XZ", "??1type_info@@UAE@XZ", void, aw_type_info_dtor, (void *self))
 {
     (void)self;
 }
@@ -89,7 +91,7 @@ typedef struct {
     const char *what;
     int do_free;
 } std_exc;
-_Static_assert(sizeof(std_exc) == 24, "std::exception layout");
+_Static_assert(sizeof(std_exc) == (AW_X86 ? 12 : 24), "std::exception layout");
 
 static void exc_destroy(std_exc *e)
 {
@@ -116,31 +118,38 @@ static void exc_set(std_exc *e, const char *what, int copy)
 }
 
 /* exception::exception(const char *const &what, int no_copy): a non-zero flag keeps the pointer */
-API_ASM(msvcrt, "??0exception@@QEAA@AEBQEBDH@Z", std_exc *, aw_exception_ctor, (std_exc * e, const char *const *what,
-                                                                           int no_copy))
+AW_EXPORT_MEMBER(msvcrt, "??0exception@@QEAA@AEBQEBDH@Z",
+                 "??0exception@@QAE@ABQBDH@Z",
+                 std_exc *, aw_exception_ctor, (std_exc * e, const char *const *what, int no_copy))
 {
     exc_set(e, what ? *what : NULL, !no_copy);
     return e;
 }
 
-API_ASM(msvcrt, "??0exception@@QEAA@AEBV0@@Z", std_exc *, aw_exception_copy, (std_exc * e, const std_exc *from))
+AW_EXPORT_MEMBER(msvcrt, "??0exception@@QEAA@AEBV0@@Z",
+                 "??0exception@@QAE@ABV0@@Z",
+                 std_exc *, aw_exception_copy, (std_exc * e, const std_exc *from))
 {
     exc_set(e, from->what, from->do_free);
     return e;
 }
 
-API_ASM(msvcrt, "??1exception@@UEAA@XZ", void, aw_exception_dtor, (std_exc * e))
+AW_EXPORT_MEMBER(msvcrt, "??1exception@@UEAA@XZ",
+                 "??1exception@@UAE@XZ",
+                 void, aw_exception_dtor, (std_exc * e))
 {
     exc_destroy(e);
 }
 
-API_ASM(msvcrt, "?what@exception@@UEBAPEBDXZ", const char *, aw_exception_what, (const std_exc *e))
+AW_EXPORT_MEMBER(msvcrt, "?what@exception@@UEBAPEBDXZ",
+                 "?what@exception@@UBEPBDXZ",
+                 const char *, aw_exception_what, (const std_exc *e))
 {
     return e->what ? e->what : "Unknown exception";
 }
 
 /* scalar deleting destructor (vtable slot 0) */
-static void *WINAPI exc_scalar_dtor(std_exc *e, unsigned flags)
+static void *AW_THISCALL exc_scalar_dtor(std_exc *e, unsigned flags)
 {
     exc_destroy(e);
     if (flags & 1)
@@ -156,7 +165,7 @@ __attribute__((constructor)) static void exc_vt_init(void)
 
 /* ---- terminate ----------------------------------------------------------------------------- */
 
-API_ASM(msvcrt, "?terminate@@YAXXZ", void, aw_cxx_terminate, (void))
+AW_EXPORT_FN(msvcrt, "?terminate@@YAXXZ", "?terminate@@YAXXZ", void, aw_cxx_terminate, (void))
 {
     __aw_msvcrt_terminate();
 }
@@ -180,35 +189,35 @@ static void *new_impl(size_t n)
 }
 
 /* void *operator new(size_t) and operator new[](size_t) */
-AW_EXPORT_THROWING(msvcrt, "??2@YAPEAX_K@Z", void *, aw_op_new, (size_t n))
+AW_EXPORT_FN_THROWING(msvcrt, "??2@YAPEAX_K@Z", "??2@YAPAXI@Z", void *, aw_op_new, (size_t n))
 {
     return new_impl(n);
 }
 
-AW_EXPORT_THROWING(msvcrt, "??_U@YAPEAX_K@Z", void *, aw_op_new_array, (size_t n))
+AW_EXPORT_FN_THROWING(msvcrt, "??_U@YAPEAX_K@Z", "??_U@YAPAXI@Z", void *, aw_op_new_array, (size_t n))
 {
     return new_impl(n);
 }
 
 /* void operator delete(void *) and operator delete[](void *) */
-API_ASM(msvcrt, "??3@YAXPEAX@Z", void, aw_op_delete, (void *p))
+AW_EXPORT_FN(msvcrt, "??3@YAXPEAX@Z", "??3@YAXPAX@Z", void, aw_op_delete, (void *p))
 {
     free(p);
 }
 
-API_ASM(msvcrt, "??_V@YAXPEAX@Z", void, aw_op_delete_array, (void *p))
+AW_EXPORT_FN(msvcrt, "??_V@YAXPEAX@Z", "??_V@YAXPAX@Z", void, aw_op_delete_array, (void *p))
 {
     free(p);
 }
 
 /* the sized forms MSVC 2015+ emits for deleting destructors: the size is not needed by malloc */
-API_ASM(msvcrt, "??3@YAXPEAX_K@Z", void, aw_op_delete_sized, (void *p, size_t n))
+AW_EXPORT_FN(msvcrt, "??3@YAXPEAX_K@Z", "??3@YAXPAXI@Z", void, aw_op_delete_sized, (void *p, size_t n))
 {
     (void)n;
     free(p);
 }
 
-API_ASM(msvcrt, "??_V@YAXPEAX_K@Z", void, aw_op_delete_array_sized, (void *p, size_t n))
+AW_EXPORT_FN(msvcrt, "??_V@YAXPEAX_K@Z", "??_V@YAXPAXI@Z", void, aw_op_delete_array_sized, (void *p, size_t n))
 {
     (void)n;
     free(p);

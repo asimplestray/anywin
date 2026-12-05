@@ -30,7 +30,6 @@ unimplemented function.
 Stay on Wine or Proton when:
 
 - the program's imports are not covered yet;
-- it is a 32-bit program (not supported yet, see below);
 - it needs something that is not there yet: game controllers, XAudio2, IME, anti-cheat, Direct3D 9
   or 10 without DXVK, installers or a full Windows desktop;
 - you want a drop-in launcher with no per-program step: anywin is one relink per program, and you
@@ -94,7 +93,27 @@ plan to shrink them are in [AGENTS.md](AGENTS.md#dynamic-exceptions).
 
 ## Does it run 32-bit programs?
 
-Not yet. anywin handles x86-64 PE programs only. 32-bit support is planned and in development.
+Yes. A 32-bit (PE32) exe and its 32-bit DLLs are relinked into a 32-bit (i386) Linux ELF, linked with
+a second build of the runtime (`build/libanywin32.o`). It is still a static ELF: nothing else is
+needed to run it, not even 32-bit libraries on the host (the kernel must run 32-bit programs:
+`CONFIG_IA32_EMULATION`, on by default in the common distributions). To build the x86 runtime, install the
+32-bit static C library (see the README's requirements); `make` builds it when it finds it.
+
+Vulkan and Direct3D through DXVK work for 32-bit programs too (DXVK's unmodified `x32` DLLs): a 32-bit
+program lays out 64-bit structure members differently from the host's 32-bit libvulkan, so the runtime
+converts the structures it passes (and wraps the callbacks), which is why those programs are linked
+dynamically like the 64-bit ones, with the host's 32-bit `libvulkan.so.1`, `libxcb.so.1` and glibc. Not offered
+to a 32-bit program: the ray tracing extensions, `VK_EXT_descriptor_buffer` and a few others whose
+structures the converter does not handle (DXVK falls back to descriptor sets).
+
+MSVC C++ exception handling (`__CxxFrameHandler3` catch blocks and destructors, RTTI,
+`std::exception_ptr`, `/EHa`) works on 32-bit as on 64-bit (`tests/cxx_eh_msvc.sh` runs the same checks
+on both). The MSVC C++ standard library (`msvcp140`: narrow iostreams, the exceptions it
+throws, mutexes, condition variables, threads) is there for 32-bit programs too, with the x86 decorated
+names and `__thiscall` members, checked against real 32-bit DLLs (`tests/x86_cxx_names.sh`) and against
+the Microsoft C++ ABI as clang compiles it (`tests/msvcp_abi.sh`). Structured exception handling
+(`__try`/`__except`), MinGW C++ exceptions, DLLs, threads, TLS, GUI, sound and Winsock work. A
+mixed process (a 32-bit exe loading a 64-bit DLL) is refused at relink time, as on Windows.
 
 ## Does it work on Wayland?
 

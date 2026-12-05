@@ -192,6 +192,7 @@ struct wlwin {
     int mapped, visible;
     int x, y, w, h;     /* requested geometry (screen coords for top-levels, parent-relative for popups) */
     int resizable;
+    int minw, minh, maxw, maxh; /* WM_GETMINMAXINFO limits (0: none), as on the X11 backend */
     int configured, acked;
     int pending_w, pending_h; /* from xdg_toplevel.configure */
     int maximized, minimized, fullscreen;
@@ -1901,16 +1902,17 @@ void wlplat_window_move(uint32_t win, int x, int y, int w, int h) {
 }
 
 /* Size hints: Wayland toplevels use set_min_size / set_max_size.  A non-resizable window pins both to
- * its current size, which every compositor honours. */
+ * its current size, which every compositor honours; a resizable one reports the program's own
+ * WM_GETMINMAXINFO limits, and 0 on an axis means "no limit" on both protocols. */
 static void apply_size_hints(struct wlwin *w) {
     if (!w || !w->toplevel) return;
-    if (w->resizable) {
-        xdg_toplevel_set_min_size(w->toplevel, 0, 0);
-        xdg_toplevel_set_max_size(w->toplevel, 0, 0);
-    } else {
+    if (!w->resizable) {
         xdg_toplevel_set_min_size(w->toplevel, w->w, w->h);
         xdg_toplevel_set_max_size(w->toplevel, w->w, w->h);
+        return;
     }
+    xdg_toplevel_set_min_size(w->toplevel, w->minw, w->minh);
+    xdg_toplevel_set_max_size(w->toplevel, w->maxw, w->maxh);
 }
 
 void wlplat_window_set_title(uint32_t win, const char *utf8) {
@@ -1952,6 +1954,20 @@ void wlplat_window_set_resizable(uint32_t win, int resizable) {
     struct wlwin *w = win_by_id(win);
     if (!w) return;
     w->resizable = resizable != 0;
+    apply_size_hints(w);
+    wlplat_flush();
+}
+
+void wlplat_window_set_size_limits(uint32_t win, int minw, int minh, int maxw, int maxh) {
+    W_GUARD();
+    if (W.state != 2 || !win) return;
+    struct wlwin *w = win_by_id(win);
+    if (!w || w->kind == PLAT_WIN_POPUP) return;
+    if (w->minw == minw && w->minh == minh && w->maxw == maxw && w->maxh == maxh) return;
+    w->minw = minw;
+    w->minh = minh;
+    w->maxw = maxw;
+    w->maxh = maxh;
     apply_size_hints(w);
     wlplat_flush();
 }
@@ -2615,6 +2631,7 @@ const aw_backend aw_backend_wayland = {
     .window_set_title = wlplat_window_set_title,
     .window_set_icon = wlplat_window_set_icon,
     .window_set_resizable = wlplat_window_set_resizable,
+    .window_set_size_limits = wlplat_window_set_size_limits,
     .window_activate = wlplat_window_activate,
     .window_minimize = wlplat_window_minimize,
     .window_maximize = wlplat_window_maximize,

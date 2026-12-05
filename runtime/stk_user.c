@@ -358,20 +358,6 @@ API(user32, BOOL, SetLayeredWindowAttributes, (HWND h, COLORREF key, BYTE alpha,
     return TRUE;
 }
 
-API(user32, int, SetWindowRgn, (HWND h, HRGN rgn, BOOL redraw))
-{
-    (void)redraw;
-    if (!aw_win_from_hwnd(h)) {
-        aw_set_last_error(1400);
-        return 0;
-    }
-    if (!rgn)
-        return 1; /* clearing a window region: nothing was ever set */
-    /* shaped windows need the X Shape extension, which the platform layer does not speak */
-    aw_set_last_error(E_NOT_SUPPORTED);
-    return 0;
-}
-
 /* ====================================================================== */
 /* icons and cursors                                                       */
 /* ====================================================================== */

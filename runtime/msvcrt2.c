@@ -32,7 +32,7 @@ typedef struct aw_file {
     int _bufsiz;
     char *_tmpfname; /* glibc FILE* */
 } aw_file;
-_Static_assert(sizeof(aw_file) == 48, "msvcrt FILE layout");
+_Static_assert(sizeof(aw_file) == (AW_X86 ? 32 : 48), "msvcrt FILE layout");
 
 struct win_tm {
     int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst;
@@ -43,11 +43,11 @@ extern void WINAPI __aw_kernel32_ExitThread(DWORD code);
 extern BOOL WINAPI __aw_kernel32_SetEnvironmentVariableA(const char *name, const char *value);
 extern BOOL WINAPI __aw_kernel32_SetCurrentDirectoryW(const WCHAR *dir);
 extern DWORD WINAPI __aw_kernel32_GetFullPathNameW(const WCHAR *name, DWORD len, WCHAR *buf, WCHAR **filepart);
-extern aw_file *WINAPI __aw_msvcrt_fopen(const char *path, const char *mode);
-extern int WINAPI __aw_msvcrt_atexit(VOIDPROC fn);
-extern void WINAPI __aw_msvcrt_abort(void);
-extern char *WINAPI __aw_msvcrt_getenv(const char *name);
-extern size_t WINAPI __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
+extern aw_file *AWCDECL __aw_msvcrt_fopen(const char *path, const char *mode);
+extern int AWCDECL __aw_msvcrt_atexit(VOIDPROC fn);
+extern void AWCDECL __aw_msvcrt_abort(void);
+extern char *AWCDECL __aw_msvcrt_getenv(const char *name);
+extern size_t AWCDECL __aw_msvcrt_strftime(char *s, size_t max, const char *fmt, const struct win_tm *w);
 
 #define AW_IOREAD 0x1
 #define AW_IOWRT 0x2
@@ -139,7 +139,7 @@ API(msvcrt, void, _unlock, (int n))
     pthread_mutex_unlock(&crt_locks[(unsigned)n % NLOCKS]);
 }
 
-typedef int(AWCALL *ONEXITPROC)(void);
+typedef int(AWCDECL *ONEXITPROC)(void);
 
 API(msvcrt, ONEXITPROC, _onexit, (ONEXITPROC fn))
 {
@@ -177,7 +177,7 @@ API(msvcrt, void, _endthreadex, (unsigned code))
  * its own handle when it ends (normally or through _endthread). The handle the caller got back is
  * therefore only good until then. */
 struct bt_start {
-    void(AWCALL *fn)(void *);
+    void(AWCDECL *fn)(void *); /* _beginthread: a cdecl start routine */
     void *arg;
     HANDLE self;
 };
@@ -197,7 +197,7 @@ static DWORD AWCALL bt_thread(void *p)
     return 0;
 }
 
-API(msvcrt, uintptr_t, _beginthread, (void(AWCALL * fn)(void *), unsigned stack, void *arg))
+API(msvcrt, uintptr_t, _beginthread, (void(AWCDECL * fn)(void *), unsigned stack, void *arg))
 {
     if (!fn) {
         errno = EINVAL;
@@ -268,7 +268,7 @@ API(msvcrt, void, _aligned_free, (void *p))
     free(p);
 }
 
-typedef int(AWCALL *CMPPROC)(const void *, const void *);
+typedef int(AWCDECL *CMPPROC)(const void *, const void *);
 
 static int cmp_tramp(const void *a, const void *b, void *ctx)
 {
@@ -869,11 +869,10 @@ API(msvcrt, void, setbuf, (aw_file *f, char *buf))
 }
 
 /* Wide stream I/O: streams are byte streams holding UTF-8 text. */
-API(msvcrt, unsigned, getwc, (aw_file *f))
+/* one UTF-8 character from the stream: its code point, 0xffff at end of file; a byte that does not
+ * start a valid sequence is returned as itself */
+static unsigned utf8_getc(FILE *g)
 {
-    FILE *g = gfile(f);
-    if (!g)
-        return 0xffff;
     int c = getc(g);
     if (c == EOF)
         return 0xffff;
@@ -892,7 +891,16 @@ API(msvcrt, unsigned, getwc, (aw_file *f))
         }
         cp = (cp << 6) | ((unsigned)d & 0x3f);
     }
-    return cp > 0xffff ? 0xfffd : cp;
+    return cp;
+}
+
+API(msvcrt, unsigned, getwc, (aw_file *f))
+{
+    FILE *g = gfile(f);
+    if (!g)
+        return 0xffff;
+    unsigned cp = utf8_getc(g);
+    return cp > 0xffff ? 0xfffd : cp; /* one wint_t: no surrogate pair */
 }
 
 API(msvcrt, unsigned, putwc, (unsigned wc, aw_file *f))
@@ -926,6 +934,58 @@ API(msvcrt, unsigned, ungetwc, (unsigned wc, aw_file *f))
 
 ALIAS(msvcrt, fgetwc, __aw_msvcrt_getwc);
 ALIAS(msvcrt, fputwc, __aw_msvcrt_putwc);
+
+/* fputws / fgetws: the stream holds UTF-8 like putwc/getwc; the whole string is converted at once so
+ * that surrogate pairs become one UTF-8 sequence */
+API(msvcrt, int, fputws, (const WCHAR *s, aw_file *f))
+{
+    FILE *g = gfile(f);
+    if (!g || !s) {
+        errno = EINVAL;
+        return -1;
+    }
+    char *u = aw_w2u(s, -1);
+    if (!u)
+        return -1;
+    size_t n = strlen(u);
+    int r = fwrite(u, 1, n, g) == n ? 0 : -1;
+    free(u);
+    return r;
+}
+
+API(msvcrt, WCHAR *, fgetws, (WCHAR *buf, int n, aw_file *f))
+{
+    if (!buf || n <= 0 || !gfile(f)) {
+        errno = EINVAL;
+        return NULL;
+    }
+    FILE *g = gfile(f);
+    int i = 0;
+    while (i < n - 1) {
+        unsigned c = utf8_getc(g);
+        if (c == 0xffff)
+            break;
+        if (c > 0xffff) { /* a supplementary character: two code units, if both fit */
+            if (i + 2 > n - 1) { /* put its UTF-8 bytes back for the next read */
+                char u[4] = {(char)(0xf0 | (c >> 18)), (char)(0x80 | ((c >> 12) & 0x3f)),
+                             (char)(0x80 | ((c >> 6) & 0x3f)), (char)(0x80 | (c & 0x3f))};
+                for (int k = 3; k >= 0; k--)
+                    ungetc((unsigned char)u[k], g);
+                break;
+            }
+            buf[i++] = (WCHAR)(0xD800 | ((c - 0x10000) >> 10));
+            buf[i++] = (WCHAR)(0xDC00 | ((c - 0x10000) & 0x3ff));
+            continue;
+        }
+        buf[i++] = (WCHAR)c;
+        if (c == '\n')
+            break;
+    }
+    if (i == 0)
+        return NULL;
+    buf[i] = 0;
+    return buf;
+}
 
 API(msvcrt, int, _fileno, (aw_file *f))
 {
@@ -1384,7 +1444,7 @@ API(msvcrt, WCHAR *, _wfullpath, (WCHAR *buf, const WCHAR *path, size_t max))
 
 struct win_wfinddata64 {
     uint32_t attrib;
-    int64_t time_create, time_access, time_write, size;
+    LONGLONG time_create, time_access, time_write, size;
     WCHAR name[260];
 };
 _Static_assert(sizeof(struct win_wfinddata64) == 560, "struct _wfinddata64_t");
@@ -1744,7 +1804,7 @@ API(msvcrt, int, _gmtime64_s, (struct win_tm *out, const int64_t *t))
 
 API(msvcrt, int, _localtime64_s, (struct win_tm *out, const int64_t *t))
 {
-    extern struct win_tm *WINAPI __aw_msvcrt__localtime64(const int64_t *);
+    extern struct win_tm *AWCDECL __aw_msvcrt__localtime64(const int64_t *);
     if (!out || !t)
         return EINVAL;
     struct win_tm *r = __aw_msvcrt__localtime64(t);
@@ -1797,10 +1857,12 @@ API(msvcrt, double, _difftime64, (int64_t a, int64_t b))
     return (double)(a - b);
 }
 
+#if !AW_X86 /* x86: the 32-bit difftime, msvcrt_time_abi.c */
 API(msvcrt, double, difftime, (int64_t a, int64_t b))
 {
     return (double)(a - b);
 }
+#endif
 
 API(msvcrt, size_t, wcsftime, (WCHAR *buf, size_t max, const WCHAR *fmt, const struct win_tm *tm))
 {
@@ -1903,7 +1965,7 @@ API(msvcrt, int, _vsnwprintf, (WCHAR *buf, size_t cap, const WCHAR *fmt, char *a
 static void *scan_arg(char **ap)
 {
     void *p = *(void **)*ap;
-    *ap += 8;
+    *ap += sizeof(void *); /* one slot: 8 bytes on x64, 4 on x86 */
     return p;
 }
 

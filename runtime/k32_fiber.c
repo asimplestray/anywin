@@ -17,10 +17,10 @@
 #define ERR_ALREADY_FIBER 1280
 #define ERR_ALREADY_THREAD 1281
 
-#define TEB_STACKBASE 0x08
-#define TEB_STACKLIMIT 0x10
-#define TEB_FIBERDATA 0x20
-#define TEB_DEALLOC 0x1478
+#define TEB_STACKBASE AW_TEB_STACKBASE
+#define TEB_STACKLIMIT AW_TEB_STACKLIMIT
+#define TEB_FIBERDATA AW_TEB_FIBERDATA
+#define TEB_DEALLOC AW_TEB_DEALLOCSTACK
 
 struct fiber {
     void *data;  /* must stay first */
@@ -32,10 +32,42 @@ struct fiber {
     int is_thread; /* the converted thread itself */
 };
 
-void aw_fiber_swap(void **save_rsp, void *new_rsp) __attribute__((ms_abi));
+void AWCDECL aw_fiber_swap(void **save_rsp, void *new_rsp);
 void aw_fiber_entry(void);
 void WINAPI __aw_kernel32_ExitThread(DWORD code);
 
+#if AW_X86
+/* x86: the Windows non-volatile registers are ebx, ebp, esi, edi; plus MXCSR and the x87 control
+ * word. Frame (low to high): MXCSR, x87 CW, esi, edi, ebx, ebp, return address. esi carries the
+ * fiber for aw_fiber_entry. */
+#define FIBER_FRAME_CTL 8
+#define FIBER_FRAME_GPRS 4
+#define FIBER_GPR_ARG 0 /* esi */
+__asm__(".text\n"
+        ".globl aw_fiber_swap\n"
+        "aw_fiber_swap:\n"
+        "\tmov 4(%esp), %ecx\n\tmov 8(%esp), %edx\n"
+        "\tpush %ebp\n\tpush %ebx\n\tpush %edi\n\tpush %esi\n"
+        "\tsub $8, %esp\n"
+        "\tstmxcsr 0(%esp)\n\tfnstcw 4(%esp)\n"
+        "\tmov %esp, (%ecx)\n"
+        "\tmov %edx, %esp\n"
+        "\tldmxcsr 0(%esp)\n\tfldcw 4(%esp)\n"
+        "\tadd $8, %esp\n"
+        "\tpop %esi\n\tpop %edi\n\tpop %ebx\n\tpop %ebp\n"
+        "\tret\n"
+        ".globl aw_fiber_entry\n"
+        "aw_fiber_entry:\n"
+        "\t.cfi_startproc\n\t.cfi_undefined eip\n"
+        "\tsub $12, %esp\n"
+        "\tpush %esi\n"
+        "\tcall aw_fiber_main\n"
+        "\tint3\n"
+        "\t.cfi_endproc\n");
+#else
+#define FIBER_FRAME_CTL 168
+#define FIBER_FRAME_GPRS 8
+#define FIBER_GPR_ARG 3 /* r12 */
 __asm__(".text\n"
         ".globl aw_fiber_swap\n"
         "aw_fiber_swap:\n"
@@ -62,6 +94,7 @@ __asm__(".text\n"
         "\tcall aw_fiber_main\n"
         "\tint3\n"
         "\t.cfi_endproc\n");
+#endif
 
 static inline uint8_t *teb(void) { return (uint8_t *)aw_teb_current(); }
 static inline struct fiber *cur_fiber(void) { return *(struct fiber **)(teb() + TEB_FIBERDATA); }
@@ -156,14 +189,14 @@ API(kernel32, void *, CreateFiberEx, (SIZE_T commit, SIZE_T reserve, DWORD flags
     f->stack_base = (uint8_t *)mem + size + pg;
     /* initial frame as aw_fiber_swap leaves it: 168 bytes of xmm/control state, eight GPR slots,
      * and the return address; r12 carries the fiber for aw_fiber_entry */
-    uint64_t *top = (uint64_t *)((uintptr_t)f->stack_base & ~(uintptr_t)15);
+    uintptr_t *top = (uintptr_t *)((uintptr_t)f->stack_base & ~(uintptr_t)15);
     uint8_t *frame = (uint8_t *)top - 256;
     memset(frame, 0, 256);
-    *(uint32_t *)(frame + 160) = 0x1f80; /* MXCSR */
-    *(uint16_t *)(frame + 164) = 0x37f;  /* x87 control word */
-    uint64_t *gpr = (uint64_t *)(frame + 168); /* r15 r14 r13 r12 rsi rdi rbx rbp */
-    gpr[3] = (uint64_t)(uintptr_t)f;
-    gpr[8] = (uint64_t)(uintptr_t)aw_fiber_entry;
+    *(uint32_t *)(frame + FIBER_FRAME_CTL - 8) = 0x1f80; /* MXCSR */
+    *(uint16_t *)(frame + FIBER_FRAME_CTL - 4) = AW_X86 ? 0x27f : 0x37f; /* x87 CW (x86: 53-bit) */
+    uintptr_t *gpr = (uintptr_t *)(frame + FIBER_FRAME_CTL); /* x64: r15 r14 r13 r12 rsi rdi rbx rbp */
+    gpr[FIBER_GPR_ARG] = (uintptr_t)f;
+    gpr[FIBER_FRAME_GPRS] = (uintptr_t)aw_fiber_entry; /* return address */
     f->rsp = frame;
     return f;
 }

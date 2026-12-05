@@ -212,8 +212,15 @@ static int popcnt(ULONG_PTR m) { int n = 0; while (m) { n += (int)(m & 1); m >>=
 
 static void test_system(void)
 {
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
+    /* GetSystemInfo fills exactly sizeof(SYSTEM_INFO) bytes (it once wrote 12 beyond it) */
+    struct { SYSTEM_INFO si; unsigned char guard[32]; } gi;
+    memset(&gi, 0xa5, sizeof gi);
+    GetSystemInfo(&gi.si);
+    int guard_ok = 1;
+    for (size_t i = 0; i < sizeof gi.guard; i++)
+        guard_ok &= gi.guard[i] == 0xa5;
+    check("GetSystemInfo does not write past SYSTEM_INFO", guard_ok);
+    SYSTEM_INFO si = gi.si;
     check("GetSystemInfo page/granularity/arch", si.dwPageSize == 4096 && si.dwAllocationGranularity == 65536 &&
           si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64);
     check("GetSystemInfo cpus", si.dwNumberOfProcessors >= 1 && si.dwNumberOfProcessors <= 64 &&

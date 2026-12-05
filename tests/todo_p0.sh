@@ -2,12 +2,12 @@
 # P0 regression for todo.exe (PLAN-CORE §1) under Xvfb: launch, add, select, edit/save, complete,
 # delete, search, column sort, persistence across a restart, no unimplemented calls (ANYWIN_STRICT=1).
 # Driven with xdotool; checked from the app's stdout (debug traces), its data file and screenshots.
-# Usage: tests/todo_p0.sh [build-dir]     exit 0 PASS, 77 SKIP (no xvfb-run/xdotool/import), else FAIL
+# Usage: tests/todo_p0.sh [build-dir]     exit 0 PASS, 77 SKIP (no xvfb-run/xdotool/ImageMagick), else FAIL
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=${1:-$root/build}
 case $build in /*) ;; *) build=$PWD/$build ;; esac
-for t in xvfb-run xdotool import python3; do
+for t in xvfb-run xdotool import magick python3; do
     command -v "$t" >/dev/null 2>&1 || { echo "todo_p0: SKIP (no $t)"; exit 77; }
 done
 "$build/anywin" "$root/todo.exe" -o "$build/todo" >"$build/todo_p0-relink.log" 2>&1 || {

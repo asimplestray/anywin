@@ -1,5 +1,8 @@
 /*
- * anywin - static Windows (PE32+ x86-64) to Linux (ELF x86-64) relinker.
+ * anywin - static Windows (PE32+ x86-64 or PE32 x86) to Linux (ELF x86-64 or i386) relinker.
+ *
+ * A 64-bit exe becomes an x86-64 ELF linked with libanywin.o; a 32-bit exe becomes an i386 ELF
+ * linked with libanywin32.o (the same runtime sources built with -m32). Its DLLs must match it.
  *
  * The exe and the non-system DLLs it uses are "modules". Each module keeps its
  * preferred image base when that range is free, otherwise it is rebased to a
@@ -30,6 +33,7 @@
 #include <unistd.h>
 
 #include "../runtime/modmap.h"
+#include "x86_argbytes.h"
 
 /*
  * Constants of runtime/modtab.h. The header is not included: its comments contain
@@ -45,15 +49,21 @@ enum { AW_WHY_EXE = 0, AW_WHY_IMPORT = 1, AW_WHY_STRING = 2, AW_WHY_BUNDLE = 3, 
 
 #define RT_SPAN 0x10000000ull    /* address range reserved for the runtime ELF */
 #define SLOT_ALIGN 0x10000ull    /* rebased modules start on 64 KiB */
-#define FIRST_SLOT 0x180000000ull
-#define USER_TOP 0x7f0000000000ull
+/* first slot for rebased modules and the top of their range: x86-64, and x86 (below the area where
+ * the kernel places mmaps and the stack of a 32-bit process) */
+#define FIRST_SLOT (pe32 ? 0x40000000ull : 0x180000000ull)
+#define USER_TOP (pe32 ? 0xc0000000ull : 0x7f0000000000ull)
 
 static int verbose;
+static int pe32;              /* the exe is PE32 (x86): every module must be, the output is i386 */
+static uint16_t want_machine; /* 0x8664 or 0x14c, from the exe */
 /* link mode: -1 auto (dynamic when a module references a DLL backed by a system shared
  * library the runtime dlopens, e.g. opengl32 -> libGL), 0 static, 1 dynamic */
 static int link_dynamic = -1;
 static int needs_dynamic;
+static int saw_steam; /* the program embeds steam_api64/steam_api (--steam) */
 static const char *needs_dynamic_why;
+static int opt_steam;
 
 static void die(const char *fmt, ...)
 {
@@ -174,8 +184,8 @@ typedef struct {
     char *path, *name;
     char *real, *dir; /* canonical path and folder */
     int dirno;        /* 0: the exe's folder tree, then --dll-path DIR */
-    int x64;          /* a PE image for x86-64; other files are never used */
-    int warned;       /* the "not an x86-64 image" note was printed for it */
+    int x64;          /* a PE image for the exe's machine; other files are never used */
+    int warned;       /* the "not an image for this machine" note was printed for it */
 } DllFile;
 
 static Module *mods;
@@ -348,13 +358,14 @@ static void add_dll_desc(Module *m, const char *dll, int delay)
 
 static void parse_thunks(Module *m, const char *dll, uint32_t lookup_rva, uint32_t iat_rva, int delay)
 {
+    const uint32_t ts = pe32 ? 4 : 8; /* IMAGE_THUNK_DATA32 / 64 */
     for (uint32_t i = 0;; i++) {
-        uint64_t v = rd64(rva_ptr(m, lookup_rva + i * 8, 8));
+        uint64_t v = pe32 ? rd32(rva_ptr(m, lookup_rva + i * 4, 4)) : rd64(rva_ptr(m, lookup_rva + i * 8, 8));
         if (!v)
             break;
         char fn[512];
         int ord = -1;
-        if (v >> 63) {
+        if (v >> (pe32 ? 31 : 63)) {
             ord = (int)(v & 0xffff);
             const char *n = aw_ordinal_name(aw_normalize_module(dll), ord);
             if (n)
@@ -364,7 +375,7 @@ static void parse_thunks(Module *m, const char *dll, uint32_t lookup_rva, uint32
         } else {
             snprintf(fn, sizeof fn, "%s", rva_str(m, (uint32_t)(v & 0x7fffffff) + 2));
         }
-        add_import(m, iat_rva + i * 8, dll, fn, ord, delay);
+        add_import(m, iat_rva + i * ts, dll, fn, ord, delay);
     }
 }
 
@@ -394,25 +405,31 @@ static void load_pe(Module *m, const char *path, int is_exe)
         die("%s: not a PE executable", path);
     const uint8_t *coff = file + pe + 4;
     uint16_t machine = rd16(coff);
-    if (machine != 0x8664)
-        die("%s: unsupported machine 0x%x (only x86-64 is supported)", path, machine);
+    if (machine != 0x8664 && machine != 0x14c)
+        die("%s: unsupported machine 0x%x (x86-64 and x86 are supported)", path, machine);
+    if (is_exe) {
+        want_machine = machine;
+        pe32 = machine == 0x14c;
+    } else if (machine != want_machine)
+        die("%s: a %s image, but the exe is %s", path, machine == 0x14c ? "32-bit (x86)" : "64-bit (x86-64)",
+            pe32 ? "32-bit (x86)" : "64-bit (x86-64)");
     int nsects = rd16(coff + 2);
     uint16_t optsize = rd16(coff + 16);
     uint16_t chars = rd16(coff + 18);
     if (is_exe && (chars & 0x2000))
         die("%s: is a DLL, not an executable", path);
     const uint8_t *opt = coff + 20;
-    if (rd16(opt) != 0x20b)
-        die("%s: not PE32+", path);
+    if (rd16(opt) != (pe32 ? 0x10b : 0x20b))
+        die("%s: not %s", path, pe32 ? "PE32" : "PE32+");
     m->entry_rva = rd32(opt + 16);
-    m->pref_base = rd64(opt + 24);
+    m->pref_base = pe32 ? rd32(opt + 28) : rd64(opt + 24);
     m->base = m->pref_base;
     uint32_t salign = rd32(opt + 32);
     m->image_size = rd32(opt + 56);
     m->size_of_headers = rd32(opt + 60);
     m->subsystem = rd16(opt + 68);
-    uint32_t ndirs = rd32(opt + 108);
-    const uint8_t *dirs = opt + 112;
+    uint32_t ndirs = rd32(opt + (pe32 ? 92 : 108));
+    const uint8_t *dirs = opt + (pe32 ? 96 : 112);
     if (salign < 0x1000)
         die("%s: section alignment 0x%x below page size is not supported", path, salign);
     for (uint32_t i = 0; i < ndirs && i < 16; i++) {
@@ -543,9 +560,26 @@ static int want_file(const char *path, int why)
     return add_module(path, why, 0);
 }
 
-/* is the file a PE image for x86-64 (the only machine this relinker takes)? A game folder can
- * hold a 32-bit copy of a runtime DLL (e.g. msvcp140.dll); it must not stop the relink */
-static int pe_is_x64(const char *path)
+/* is the file a PE image for the exe's machine? A game folder can hold a copy of a runtime DLL
+ * for the other one (e.g. a 32-bit msvcp140.dll next to a 64-bit exe); it must not stop the relink */
+/* machine field of a PE file, 0 when it is not one */
+static uint16_t pe_machine(const char *path)
+{
+    uint8_t b[6];
+    uint16_t m = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    if (fread(b, 1, 2, f) == 2 && rd16(b) == 0x5a4d && !fseek(f, 0x3c, SEEK_SET) && fread(b, 1, 4, f) == 4) {
+        uint32_t pe = rd32(b);
+        if (!fseek(f, (long)pe, SEEK_SET) && fread(b, 1, 6, f) == 6 && rd32(b) == 0x4550)
+            m = rd16(b + 4);
+    }
+    fclose(f);
+    return m;
+}
+
+static int pe_is_x64(const char *path) /* "x64": the exe's machine */
 {
     uint8_t b[6];
     int ok = 0;
@@ -555,7 +589,7 @@ static int pe_is_x64(const char *path)
     if (fread(b, 1, 2, f) == 2 && rd16(b) == 0x5a4d && !fseek(f, 0x3c, SEEK_SET) && fread(b, 1, 4, f) == 4) {
         uint32_t pe = rd32(b);
         if (!fseek(f, (long)pe, SEEK_SET) && fread(b, 1, 6, f) == 6)
-            ok = rd32(b) == 0x4550 && rd16(b + 4) == 0x8664;
+            ok = rd32(b) == 0x4550 && rd16(b + 4) == want_machine;
     }
     fclose(f);
     return ok;
@@ -634,7 +668,8 @@ static char *find_dll_file_from(const char *from, const char *name)
                          * elsewhere still wins); say so once, since the import then stays missing */
                         if (!f->warned) {
                             f->warned = 1;
-                            fprintf(stderr, "anywin: note: ignoring %s: not an x86-64 PE image\n", f->path);
+                            fprintf(stderr, "anywin: note: ignoring %s: not an %s PE image\n", f->path,
+                                    pe32 ? "x86 (32-bit)" : "x86-64");
                         }
                         break;
                     }
@@ -661,6 +696,25 @@ static int lookup_dep(int from, const char *dll, char **pathp)
     return find_loaded(dll); /* e.g. --bundle FILE from outside the search folders */
 }
 
+/* Steam is opt-in. The game's own steam_api64.dll is embedded like any DLL; with --steam the
+ * runtime's steamclient64 (libanywin_steam.o) is linked too, which that DLL loads to reach the
+ * running native client. steamclient.so exists only as a host shared library, so this makes the
+ * ELF dynamic. Without --steam the program stays static and Steam reports that it is not running,
+ * as on a Windows machine without Steam. */
+static void note_steam(const char *name)
+{
+    if (!opt_steam)
+        return;
+    const char *ns = aw_normalize_module(name);
+    if (strcmp(ns, "steam_api64") && strcmp(ns, "steam_api"))
+        return;
+    saw_steam = 1;
+    if (!needs_dynamic) {
+        needs_dynamic = 1;
+        needs_dynamic_why = strdup("--steam");
+    }
+}
+
 /* embedded module for an import/reference of module `from` by name, or -1 when it is
  * system or unknown */
 static int want_dll(int from, const char *dll, int why)
@@ -675,6 +729,7 @@ static int want_dll(int from, const char *dll, int why)
             needs_dynamic = 1;
             needs_dynamic_why = strdup(dll);
         }
+    note_steam(dll);
     char *path;
     int i = lookup_dep(from, dll, &path);
     if (i >= 0)
@@ -1162,16 +1217,17 @@ static void emit_range(FILE *o, const char *bin, const Module *m, uint32_t start
         }
         if (p < end) {
             const Import *im = &m->imps[k];
+            const char *word = pe32 ? ".long" : ".quad";
             if (im->abs)
-                fprintf(o, "\t.quad 0x%llx\n", (unsigned long long)(mods[im->target].base + im->rva));
+                fprintf(o, "\t%s 0x%llx\n", word, (unsigned long long)(mods[im->target].base + im->rva));
             else if (count_index(im->sym) >= 0)
-                fprintf(o, "\t.quad __aw_cc_thunk%d\n", count_index(im->sym));
+                fprintf(o, "\t%s __aw_cc_thunk%d\n", word, count_index(im->sym));
             else {
-                fprintf(o, "\t.quad ");
+                fprintf(o, "\t%s ", word);
                 emit_quoted(o, im->sym);
                 fprintf(o, "\n");
             }
-            p += 8;
+            p += pe32 ? 4 : 8;
             k++;
         }
     }
@@ -1247,18 +1303,21 @@ static void emit_table(FILE *o)
         Module *m = &mods[i];
         uint32_t flags = i == 0 ? AW_MODF_EXE : AW_MODF_DLL | (m->is_static ? AW_MODF_STATIC : 0);
         uint32_t why = i == 0 ? AW_WHY_EXE : (uint32_t)m->why;
+        /* pointers are 8 bytes on x86-64 and 4 on i386 (the i386 layout is 72 bytes: name at 24,
+         * deps at 60; uint64_t members stay 8 bytes, 4-aligned) */
+        const char *ptr = pe32 ? ".long" : ".quad";
         fprintf(o, "\t.long %u, %u\n", MOD_APP, flags);
         fprintf(o, "\t.quad 0x%llx\n", (unsigned long long)m->base);
         fprintf(o, "\t.long %u, %u\n", m->image_size, m->entry_rva);
-        fprintf(o, "\t.quad .Lmodname%d\n", i);
+        fprintf(o, "\t%s .Lmodname%d\n", ptr, i);
         fprintf(o, "\t.long %u, %u\n", m->dd[0][0], m->dd[0][1]);
         fprintf(o, "\t.long %u, %u\n", m->dd[3][0], m->dd[3][1]);
         fprintf(o, "\t.long %u, %u\n", m->dd[9][0], m->dd[9][1]);
         fprintf(o, "\t.long %u, %d\n", why, m->ndeps);
         if (m->ndeps)
-            fprintf(o, "\t.quad .Lmoddeps%d\n", i);
+            fprintf(o, "\t%s .Lmoddeps%d\n", ptr, i);
         else
-            fprintf(o, "\t.quad 0\n");
+            fprintf(o, "\t%s 0\n", ptr);
         fprintf(o, "\t.quad 0\n");
     }
     fprintf(o, "\t.section .rodata\n\t.globl __aw_nmodules\n\t.p2align 2\n__aw_nmodules:\n\t.long %d\n", nmods);
@@ -1284,20 +1343,46 @@ static void emit_call_counters(FILE *o)
         return;
     fprintf(o, "\t.text\n");
     for (int i = 0; i < ncc_syms; i++) {
-        fprintf(o, "\t.p2align 4\n__aw_cc_thunk%d:\n\tincq __aw_callcount_ctr+%d(%%rip)\n\tjmp ", i, i * 64);
+        if (pe32)
+            fprintf(o, "\t.p2align 4\n__aw_cc_thunk%d:\n\tlock addl $1, __aw_callcount_ctr+%d\n\tadcl $0, __aw_callcount_ctr+%d\n\tjmp ",
+                    i, i * 64, i * 64 + 4);
+        else
+            fprintf(o, "\t.p2align 4\n__aw_cc_thunk%d:\n\tincq __aw_callcount_ctr+%d(%%rip)\n\tjmp ", i, i * 64);
         emit_quoted(o, cc_syms[i]);
         fprintf(o, "\n");
     }
     fprintf(o, "\t.bss\n\t.p2align 6\n\t.globl __aw_callcount_ctr\n__aw_callcount_ctr:\n\t.zero %d\n",
             ncc_syms * 64 + 64);
-    fprintf(o, "\t.section .rodata\n\t.p2align 3\n\t.globl __aw_callcount_n\n__aw_callcount_n:\n\t.quad %d\n",
-            ncc_syms);
+    fprintf(o, "\t.section .rodata\n\t.p2align 3\n\t.globl __aw_callcount_n\n__aw_callcount_n:\n\t%s %d\n",
+            pe32 ? ".long" : ".quad", ncc_syms);
     fprintf(o, "\t.globl __aw_callcount_names\n__aw_callcount_names:\n");
     for (int i = 0; i < ncc_syms; i++)
-        fprintf(o, "\t.quad .Lccname%d\n", i);
+        fprintf(o, "\t%s .Lccname%d\n", pe32 ? ".long" : ".quad", i);
     fprintf(o, "\t.section .rodata.str1.1,\"aMS\",@progbits,1\n");
     for (int i = 0; i < ncc_syms; i++)
         fprintf(o, ".Lccname%d:\n\t.asciz \"%s\"\n", i, cc_syms[i]);
+}
+
+/* x86: the argument bytes a stdcall export of `dll` pops, or -1 when unknown (cdecl, or not in
+ * the table). Looked up under the DLL's own name, then under the runtime namespace it maps to. */
+static int x86_stdcall_bytes(const char *dll, const char *func)
+{
+    char *k = dll_key(dll);
+    const char *keys[2] = {k, aw_normalize_module(dll)};
+    char pat[300];
+    snprintf(pat, sizeof pat, " %s=", func);
+    int r = -1;
+    for (int t = 0; t < 2 && r < 0; t++)
+        for (int i = 0; x86_argbytes[i] && r < 0; i++) {
+            size_t kl = strlen(keys[t]);
+            if (strncmp(x86_argbytes[i], keys[t], kl) || x86_argbytes[i][kl] != ' ')
+                continue;
+            const char *hit = strstr(x86_argbytes[i] + kl, pat);
+            if (hit)
+                r = 4 * atoi(hit + strlen(pat));
+        }
+    free(k);
+    return r;
 }
 
 static void emit_stubs(FILE *o)
@@ -1324,7 +1409,13 @@ static void emit_stubs(FILE *o)
             emit_quoted(o, im->sym);
             fprintf(o, "\n");
             emit_quoted(o, im->sym);
-            fprintf(o, ":\n\tlea .Lname%d(%%rip), %%rax\n\tjmp __aw_unimplemented\n", lab);
+            int nb = pe32 ? x86_stdcall_bytes(im->tdll, im->tfunc) : -1;
+            if (pe32 && nb > 0) /* x86 stdcall: report, return 0 and pop the arguments */
+                fprintf(o, ":\n\tpush $.Lname%d\n\tcall aw_unimplemented_ms\n\tret $%d\n", lab, nb);
+            else if (pe32) /* x86 cdecl or unknown: return without popping (see start.c) */
+                fprintf(o, ":\n\tmov $.Lname%d, %%eax\n\tjmp __aw_unimplemented\n", lab);
+            else
+                fprintf(o, ":\n\tlea .Lname%d(%%rip), %%rax\n\tjmp __aw_unimplemented\n", lab);
             fprintf(o, "\t.section .rodata.str1.1,\"aMS\",@progbits,1\n.Lname%d:\n\t.asciz \"%s!%s\"\n\t.text\n", lab,
                     im->tdll, im->tfunc);
             lab++;
@@ -1418,6 +1509,9 @@ static void usage(void)
             "  --dynamic       always link a dynamic ELF (libc.so); by default only programs that use\n"
             "                  a DLL backed by a system library (opengl32 -> libGL, vulkan-1 -> libvulkan)\n"
             "                  are linked dynamically\n"
+            "  --steam         let the game's steam_api64.dll reach the running Steam client\n"
+            "                  (steamclient.so); links dynamically. Without it, Steam is not running\n"
+            "                  for the program and the ELF stays static\n"
             "  -v              verbose\n");
     exit(2);
 }
@@ -1443,6 +1537,8 @@ int main(int argc, char **argv)
             link_dynamic = 0;
         else if (!strcmp(argv[i], "--dynamic"))
             link_dynamic = 1;
+        else if (!strcmp(argv[i], "--steam"))
+            opt_steam = 1;
         else if (!strcmp(argv[i], "--bundle-all"))
             opt_bundle_all = 1;
         else if (!strcmp(argv[i], "--count-calls"))
@@ -1466,6 +1562,9 @@ int main(int argc, char **argv)
         usage();
     if (opt_no_dlls && (nbundles || opt_bundle_all))
         die("--no-dlls cannot be combined with --bundle or --bundle-all");
+    /* the client is used through the game's own steam_api64.dll, which --no-dlls leaves out */
+    if (opt_steam && opt_no_dlls)
+        die("--steam needs the game's steam_api64.dll embedded; it cannot be combined with --no-dlls");
     if (!cc)
         cc = "cc";
     char outbuf[PATH_MAX];
@@ -1478,18 +1577,35 @@ int main(int argc, char **argv)
             strcat(outbuf, ".elf");
         out = outbuf;
     }
+    /* the exe's machine picks the runtime: libanywin.o (x86-64) or libanywin32.o (x86) */
+    int exe32 = pe_machine(in) == 0x14c;
     char rtbuf[2 * PATH_MAX];
     if (!rt) {
-        snprintf(rtbuf, sizeof rtbuf, "%s/libanywin.o", self_dir());
+        snprintf(rtbuf, sizeof rtbuf, "%s/%s", self_dir(), exe32 ? "libanywin32.o" : "libanywin.o");
         rt = rtbuf;
     }
     if (access(rt, R_OK))
-        die("runtime object %s not found", rt);
+        die(exe32 ? "runtime object %s not found: 32-bit programs need the x86 runtime (make builds it when a "
+                    "32-bit C library is installed: lib32-glibc, libc6-dev-i386 or glibc-devel.i686)"
+                  : "runtime object %s not found",
+            rt);
+    /* --steam: the Steam client bridge, next to the runtime object */
+    char rtsteam[2 * PATH_MAX + 32];
+    if (opt_steam && exe32)
+        die("--steam: the Steam client bridge is x86-64 only (steamclient64.dll); not available for 32-bit programs");
+    if (opt_steam) {
+        char *d = dir_of(rt);
+        snprintf(rtsteam, sizeof rtsteam, "%s/libanywin_steam.o", d);
+        free(d);
+        if (access(rtsteam, R_OK))
+            die("--steam: %s not found", rtsteam);
+    }
 
     /* Which symbols does the runtime provide?  (system DLL detection and reporting) */
     {
-        char cmd[2 * PATH_MAX + 64];
-        snprintf(cmd, sizeof cmd, "nm -g --defined-only '%s' 2>/dev/null", rt);
+        char cmd[5 * PATH_MAX + 128];
+        snprintf(cmd, sizeof cmd, "nm -g --defined-only '%s' %s%s%s 2>/dev/null", rt,
+                 opt_steam ? "'" : "", opt_steam ? rtsteam : "", opt_steam ? "'" : "");
         FILE *p = popen(cmd, "r");
         if (p) {
             size_t len = 0;
@@ -1668,8 +1784,8 @@ int main(int argc, char **argv)
         emit_module(o, i, bins[i]);
 
     /* image description for the runtime (the exe) */
-    fprintf(o, "\t.section .rodata\n\t.globl __aw_image_entry\n__aw_image_entry:\n\t.quad 0x%llx\n",
-            (unsigned long long)(mods[0].base + mods[0].entry_rva));
+    fprintf(o, "\t.section .rodata\n\t.globl __aw_image_entry\n__aw_image_entry:\n\t%s 0x%llx\n",
+            pe32 ? ".long" : ".quad", (unsigned long long)(mods[0].base + mods[0].entry_rva));
     fprintf(o, "\t.globl __aw_image_subsystem\n__aw_image_subsystem:\n\t.long %d\n", mods[0].subsystem);
     emit_table(o);
     emit_call_counters(o);
@@ -1677,7 +1793,7 @@ int main(int argc, char **argv)
     fprintf(o, "\t.section .note.GNU-stack,\"\",@progbits\n");
     fclose(o);
 
-    char *as_argv[] = {(char *)cc, "-c", asmf, "-o", obj, NULL};
+    char *as_argv[] = {(char *)cc, pe32 ? "-m32" : "-m64", "-c", asmf, "-o", obj, NULL};
     if (run(as_argv))
         die("assembling failed");
 
@@ -1688,6 +1804,8 @@ int main(int argc, char **argv)
     char **ld = calloc(64 + nsectopts, sizeof(char *));
     int n = 0;
     ld[n++] = (char *)cc;
+    if (pe32)
+        ld[n++] = "-m32";
     int dyn = link_dynamic >= 0 ? link_dynamic : needs_dynamic;
     if (!dyn)
         ld[n++] = "-static";
@@ -1713,6 +1831,16 @@ int main(int argc, char **argv)
     char *extra = getenv("ANYWIN_LDFLAGS") ? strdup(getenv("ANYWIN_LDFLAGS")) : NULL;
     for (char *t = extra ? strtok(extra, " ") : NULL; t && n < 40 + nsectopts; t = strtok(NULL, " "))
         ld[n++] = t;
+    /* The bridge is linked only into a program that embeds Valve's steam_api64. The client is a
+     * host shared library, so a static link cannot reach it; say so. */
+    if (opt_steam && !saw_steam)
+        fprintf(stderr, "anywin: --steam: no steam_api64/steam_api found; the Steam client bridge "
+                        "is not linked\n");
+    if (opt_steam && saw_steam && !dyn)
+        fprintf(stderr, "anywin: --steam on a static ELF: Steam cannot start; omit --static to "
+                        "use it\n");
+    if (opt_steam && saw_steam)
+        ld[n++] = rtsteam;
     ld[n] = NULL;
     if (run(ld))
         die("linking failed (work dir %s)", wd);

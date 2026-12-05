@@ -417,9 +417,9 @@ static LONG_PTR get_class_long(HWND h, int off)
     case GCL_STYLE: return c->style;
     default: break;
     }
-    if (off >= 0 && c->cls_extra && off + 8 <= c->cb_cls) {
+    if (off >= 0 && c->cls_extra && off + (int)sizeof(LONG_PTR) <= c->cb_cls) {
         LONG_PTR v = 0;
-        memcpy(&v, c->cls_extra + off, 8);
+        memcpy(&v, c->cls_extra + off, sizeof v);
         return v;
     }
     return 0;
@@ -454,11 +454,11 @@ API(user32, DWORD, SetClassLongA, (HWND h, int off, LONG v)) { return (DWORD)set
 API(user32, DWORD, SetClassLongW, (HWND h, int off, LONG v)) { return (DWORD)set_class_long(h, off, (LONG_PTR)v, 4); }
 API(user32, ULONG_PTR, SetClassLongPtrA, (HWND h, int off, LONG_PTR v))
 {
-    return (ULONG_PTR)set_class_long(h, off, v, 8);
+    return (ULONG_PTR)set_class_long(h, off, v, (int)sizeof(LONG_PTR));
 }
 API(user32, ULONG_PTR, SetClassLongPtrW, (HWND h, int off, LONG_PTR v))
 {
-    return (ULONG_PTR)set_class_long(h, off, v, 8);
+    return (ULONG_PTR)set_class_long(h, off, v, (int)sizeof(LONG_PTR));
 }
 API(user32, WORD, GetClassWord, (HWND h, int off)) { return (WORD)get_class_long(h, off); }
 API(user32, WORD, SetClassWord, (HWND h, int off, WORD v)) { return (WORD)set_class_long(h, off, v, 2); }

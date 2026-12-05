@@ -149,7 +149,8 @@ static struct child *new_record(pid_t pid, int is_child)
 }
 
 /* ---- command line and environment --------------------------------------------- */
-/* Splits a Windows command line into argv using the MSVCRT rules (quotes, 2n backslashes). */
+/* Splits a Windows command line into argv using the MSVCRT rules (quotes, 2n backslashes, "" inside
+ * quotes), the same as msvcrt.c parse_cmdline. */
 static char **split_command(const char *cmd, int *argc_out)
 {
     size_t cap = 16, argc = 0, len = strlen(cmd);
@@ -190,6 +191,11 @@ static char **split_command(const char *cmd, int *argc_out)
                         *out++ = '\\';
                 }
             } else if (*p == '"') {
+                if (inq && p[1] == '"') { /* "" inside quotes: a literal quote (msvcrt.c parse_cmdline) */
+                    *out++ = '"';
+                    p += 2;
+                    continue;
+                }
                 inq = !inq;
                 p++;
             } else {
@@ -266,7 +272,8 @@ static DWORD spawn(const char *app, char *cmdline, const char *cwd, const void *
         free_strings(argv);
         return ERR_INVALID_PARAMETER;
     }
-    char *prog = app ? aw_unix_path(app) : strdup(argv[0]);
+    char *prog = app ? aw_exe_unix_path(app)
+                     : !strcasecmp(argv[0], aw_exe_win) ? strdup(aw_exe_unix) : strdup(argv[0]);
     char *dir = cwd ? aw_unix_path(cwd) : NULL;
     char **envp = env ? env_from_block(env, env_wide) : NULL;
     if (!argv || !argv[0]) {
