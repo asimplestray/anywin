@@ -257,6 +257,73 @@ API(kernel32, BOOL, GetQueuedCompletionStatus,
     return TRUE;
 }
 
+/* OVERLAPPED_ENTRY: the completion key, the OVERLAPPED, the I/O status (the OVERLAPPED's Internal)
+ * and the transferred byte count. */
+typedef struct {
+    ULONG_PTR key;
+    void *ov;
+    ULONG_PTR internal;
+    DWORD bytes;
+    AW_PAD64(pad)
+} OVERLAPPED_ENTRY_L;
+_Static_assert(sizeof(OVERLAPPED_ENTRY_L) == (AW_X86 ? 16 : 32), "OVERLAPPED_ENTRY layout");
+
+/* The batch form of GetQueuedCompletionStatus: it removes up to count packets and returns as soon
+ * as one is available. There is no APC queue for I/O completion, so alertable waits like a plain
+ * wait (the runtime has no queued APCs to run for this call). */
+API(kernel32, BOOL, GetQueuedCompletionStatusEx,
+    (HANDLE port, OVERLAPPED_ENTRY_L *entries, ULONG count, ULONG *removed, DWORD timeout, BOOL alertable))
+{
+    (void)alertable;
+    if (removed)
+        *removed = 0;
+    struct iocp *q = iocp_get(port);
+    if (!q)
+        return (aw_set_last_error(ERR_INVALID_HANDLE), FALSE);
+    if (!entries || !count || !removed)
+        return (aw_set_last_error(ERR_INVALID_PARAMETER), FALSE);
+    struct timespec deadline;
+    if (timeout != INFINITE) {
+        clock_gettime(CLOCK_MONOTONIC, &deadline);
+        deadline.tv_sec += timeout / 1000;
+        deadline.tv_nsec += (long)(timeout % 1000) * 1000000L;
+        if (deadline.tv_nsec >= 1000000000L) {
+            deadline.tv_sec++;
+            deadline.tv_nsec -= 1000000000L;
+        }
+    }
+    pthread_mutex_lock(&q->m);
+    int rc = 0;
+    while (!q->head && rc == 0) {
+        if (timeout == INFINITE)
+            rc = pthread_cond_wait(&q->cv, &q->m);
+        else
+            rc = pthread_cond_timedwait(&q->cv, &q->m, &deadline);
+    }
+    if (!q->head) {
+        pthread_mutex_unlock(&q->m);
+        aw_set_last_error(rc == ETIMEDOUT ? WAIT_TIMEOUT : ERR_NOT_FOUND);
+        return FALSE;
+    }
+    ULONG n = 0;
+    while (n < count && q->head) {
+        struct packet *p = q->head;
+        q->head = p->next;
+        if (!q->head)
+            q->tail = NULL;
+        OVERLAPPED_ENTRY_L *e = &entries[n++];
+        e->key = (ULONG_PTR)p->key;
+        e->ov = p->ov;
+        e->internal = p->ov ? AW_OV_STATUS(p->ov) : 0;
+        e->bytes = (DWORD)p->bytes;
+        free(p);
+    }
+    pthread_mutex_unlock(&q->m);
+    *removed = n;
+    aw_set_last_error(0);
+    return TRUE;
+}
+
 API(kernel32, BOOL, PostQueuedCompletionStatus, (HANDLE port, DWORD bytes, ULONG_PTR key, void *ov))
 {
     struct iocp *q = iocp_get(port);

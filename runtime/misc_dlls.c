@@ -329,8 +329,10 @@ static int variant_type_ok(unsigned vt)
     return base != VT_VARIANT || (vt & (VT_BYREF | VT_ARRAY));
 }
 
-/* Frees what the VARIANT owns (a BSTR, a COM reference) and makes it VT_EMPTY. SAFEARRAYs are
- * not provided by this runtime, so an array is dropped without being destroyed. */
+HRESULT WINAPI __aw_oleaut32_SafeArrayDestroy(void *psa);
+
+/* Frees what the VARIANT owns (a BSTR, a COM reference, a SAFEARRAY) and makes it VT_EMPTY. A
+ * locked array cannot be destroyed: the error is returned and the VARIANT is left as it was. */
 API(oleaut32, HRESULT, VariantClear, (void *v))
 {
     if (!v)
@@ -339,7 +341,12 @@ API(oleaut32, HRESULT, VariantClear, (void *v))
     uint16_t vt = *(uint16_t *)p;
     if (!variant_type_ok(vt))
         return DISP_E_BADVARTYPE;
-    if (!(vt & (VT_BYREF | VT_ARRAY))) {
+    if ((vt & (VT_BYREF | VT_ARRAY)) == VT_ARRAY) {
+        void *sa = *(void **)(p + 8);
+        HRESULT hr = sa ? __aw_oleaut32_SafeArrayDestroy(sa) : S_OK;
+        if (hr != S_OK)
+            return hr;
+    } else if (!(vt & (VT_BYREF | VT_ARRAY))) {
         void *ptr = *(void **)(p + 8);
         if (vt == VT_BSTR) {
             __aw_oleaut32_SysFreeString(ptr);
@@ -676,5 +683,438 @@ API(oleaut32, HRESULT, VariantChangeType, (void *dest, const void *src, WORD fla
     *(uint16_t *)out = (uint16_t)vt;
     __aw_oleaut32_VariantClear(d); /* what dest held (it may be src: the value is in `out` by now) */
     memcpy(d, out, AW_VARIANT_SIZE);
+    return S_OK;
+}
+
+/* ---- SAFEARRAY ------------------------------------------------------------------------------
+ * The descriptor follows 16 hidden bytes, as on Windows: the DWORD just before it holds the element
+ * VARTYPE (FADF_HAVEVARTYPE), or the 16 bytes hold the interface IID of a VT_UNKNOWN / VT_DISPATCH
+ * array (FADF_HAVEIID). The elements are a separate block. rgsabound is stored in reverse: entry 0
+ * is the last dimension, so dimension d (1-based, as the API counts) is rgsabound[cDims - d], and
+ * an index vector names the first dimension first, which varies fastest in memory. The elements an
+ * array owns (BSTRs, interface references, VARIANTs) are copied in, copied out and released like
+ * Windows does. VT_RECORD arrays (they need an IRecordInfo) are not supported. */
+#define E_UNEXPECTED ((HRESULT)0x8000FFFFu)
+#define E_NOTIMPL ((HRESULT)0x80004001u)
+#define DISP_E_BADINDEX ((HRESULT)0x8002000Bu)
+#define DISP_E_ARRAYISLOCKED ((HRESULT)0x8002000Du)
+#define FADF_AUTO 0x0001u
+#define FADF_STATIC 0x0002u
+#define FADF_EMBEDDED 0x0004u
+#define FADF_RECORD 0x0020u
+#define FADF_HAVEIID 0x0040u
+#define FADF_HAVEVARTYPE 0x0080u
+#define FADF_BSTR 0x0100u
+#define FADF_UNKNOWN 0x0200u
+#define FADF_DISPATCH 0x0400u
+#define FADF_VARIANT 0x0800u
+#define SA_HIDDEN 16
+
+extern WCHAR *WINAPI __aw_oleaut32_SysAllocStringByteLen(const char *s, UINT len);
+extern UINT WINAPI __aw_oleaut32_SysStringByteLen(WCHAR *bstr);
+HRESULT WINAPI __aw_oleaut32_VariantCopy(void *dest, const void *src);
+
+typedef struct { uint32_t cElements; int32_t lLbound; } SAFEBOUND_L;
+
+typedef struct {
+    uint16_t cDims, fFeatures;
+    uint32_t cbElements, cLocks;
+    void *pvData;
+    SAFEBOUND_L bound[]; /* cDims entries, last dimension first */
+} SAFEARRAY_L;
+_Static_assert(sizeof(SAFEARRAY_L) == (AW_X86 ? 16 : 24), "SAFEARRAY layout");
+
+static const GUID_L iid_iunknown = {0x00000000, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+static const GUID_L iid_idispatch = {0x00020400, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+
+static void com_addref(void *p)
+{
+    if (p)
+        ((ULONG(WINAPI *)(void *))(*(void ***)p)[1])(p);
+}
+
+static void com_release(void *p)
+{
+    if (p)
+        ((ULONG(WINAPI *)(void *))(*(void ***)p)[2])(p);
+}
+
+/* a copy of a BSTR that keeps its byte length (embedded NULs, odd byte counts) */
+static HRESULT bstr_copy(WCHAR *b, WCHAR **out)
+{
+    *out = NULL;
+    if (!b)
+        return S_OK;
+    *out = __aw_oleaut32_SysAllocStringByteLen((const char *)b, __aw_oleaut32_SysStringByteLen(b));
+    return *out ? S_OK : E_OUTOFMEMORY;
+}
+
+static uint32_t sa_elem_size(unsigned vt)
+{
+    switch (vt) {
+    case VT_I1: case VT_UI1:
+        return 1;
+    case VT_I2: case VT_UI2: case VT_BOOL:
+        return 2;
+    case VT_I4: case VT_UI4: case VT_R4: case VT_INT: case VT_UINT: case VT_ERROR:
+        return 4;
+    case VT_I8: case VT_UI8: case VT_R8: case VT_CY: case VT_DATE:
+        return 8;
+    case VT_BSTR: case VT_UNKNOWN: case VT_DISPATCH:
+        return sizeof(void *);
+    case VT_VARIANT:
+        return AW_VARIANT_SIZE;
+    case VT_DECIMAL:
+        return 16;
+    default:
+        return 0;
+    }
+}
+
+static int sa_ok(const SAFEARRAY_L *sa) { return sa && sa->cDims; }
+
+/* element count, 0 with *ok cleared when the byte size would not fit a ULONG */
+static size_t sa_count(const SAFEARRAY_L *sa, int *ok)
+{
+    uint64_t n = 1;
+    *ok = 1;
+    for (uint16_t i = 0; i < sa->cDims; i++) {
+        n *= sa->bound[i].cElements;
+        if (n * sa->cbElements > 0xFFFFFFFFull) {
+            *ok = 0;
+            return 0;
+        }
+    }
+    return (size_t)n;
+}
+
+static SAFEARRAY_L *sa_new_descriptor(UINT dims)
+{
+    uint8_t *mem = calloc(1, SA_HIDDEN + sizeof(SAFEARRAY_L) + (size_t)dims * sizeof(SAFEBOUND_L));
+    if (!mem)
+        return NULL;
+    SAFEARRAY_L *sa = (SAFEARRAY_L *)(mem + SA_HIDDEN);
+    sa->cDims = (uint16_t)dims;
+    return sa;
+}
+
+static void sa_free_descriptor(SAFEARRAY_L *sa) { free((uint8_t *)sa - SA_HIDDEN); }
+
+/* releases what the elements own and zeroes them */
+static void sa_clear_elements(SAFEARRAY_L *sa)
+{
+    int ok;
+    size_t n = sa_count(sa, &ok);
+    if (!sa->pvData || !ok)
+        return;
+    uint8_t *p = sa->pvData;
+    for (size_t i = 0; i < n; i++, p += sa->cbElements) {
+        if (sa->fFeatures & FADF_BSTR)
+            __aw_oleaut32_SysFreeString(*(WCHAR **)p);
+        else if (sa->fFeatures & (FADF_UNKNOWN | FADF_DISPATCH))
+            com_release(*(void **)p);
+        else if (sa->fFeatures & FADF_VARIANT)
+            __aw_oleaut32_VariantClear(p);
+    }
+    memset(sa->pvData, 0, n * sa->cbElements);
+}
+
+API(oleaut32, SAFEARRAY_L *, SafeArrayCreate, (WORD vt, UINT dims, const SAFEBOUND_L *bounds))
+{
+    uint32_t size = sa_elem_size(vt);
+    if (!dims || dims > 0xFFFF || !bounds || !size)
+        return NULL;
+    SAFEARRAY_L *sa = sa_new_descriptor(dims);
+    if (!sa)
+        return NULL;
+    sa->cbElements = size;
+    uint8_t *hidden = (uint8_t *)sa - SA_HIDDEN;
+    if (vt == VT_UNKNOWN || vt == VT_DISPATCH) {
+        sa->fFeatures = (uint16_t)(FADF_HAVEIID | (vt == VT_UNKNOWN ? FADF_UNKNOWN : FADF_DISPATCH));
+        memcpy(hidden, vt == VT_UNKNOWN ? &iid_iunknown : &iid_idispatch, sizeof(GUID_L));
+    } else {
+        sa->fFeatures = (uint16_t)(FADF_HAVEVARTYPE | (vt == VT_BSTR ? FADF_BSTR : vt == VT_VARIANT ? FADF_VARIANT : 0));
+        *(uint32_t *)(hidden + SA_HIDDEN - 4) = vt;
+    }
+    for (UINT i = 0; i < dims; i++)
+        sa->bound[dims - 1 - i] = bounds[i];
+    int ok;
+    size_t n = sa_count(sa, &ok);
+    sa->pvData = ok ? calloc(n ? n : 1, size) : NULL;
+    if (!sa->pvData) {
+        sa_free_descriptor(sa);
+        return NULL;
+    }
+    return sa;
+}
+
+API(oleaut32, SAFEARRAY_L *, SafeArrayCreateVector, (WORD vt, LONG lower, ULONG count))
+{
+    SAFEBOUND_L b = {count, lower}; /* a zero-length vector is valid */
+    return __aw_oleaut32_SafeArrayCreate(vt, 1, &b);
+}
+
+API(oleaut32, HRESULT, SafeArrayDestroy, (void *psa))
+{
+    SAFEARRAY_L *sa = psa;
+    if (!sa)
+        return S_OK;
+    if (sa->cLocks)
+        return DISP_E_ARRAYISLOCKED;
+    sa_clear_elements(sa);
+    if (!(sa->fFeatures & (FADF_AUTO | FADF_STATIC | FADF_EMBEDDED)))
+        free(sa->pvData);
+    sa_free_descriptor(sa);
+    return S_OK;
+}
+
+API(oleaut32, UINT, SafeArrayGetDim, (const SAFEARRAY_L *sa)) { return sa ? sa->cDims : 0; }
+
+static HRESULT sa_bound(const SAFEARRAY_L *sa, UINT dim, int32_t *out, int upper)
+{
+    if (!sa_ok(sa) || !out)
+        return E_INVALIDARG;
+    if (!dim || dim > sa->cDims)
+        return DISP_E_BADINDEX;
+    const SAFEBOUND_L *b = &sa->bound[sa->cDims - dim];
+    *out = upper ? (int32_t)(b->lLbound + (int64_t)b->cElements - 1) : b->lLbound;
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayGetLBound, (const SAFEARRAY_L *sa, UINT dim, int32_t *out))
+{
+    return sa_bound(sa, dim, out, 0);
+}
+
+API(oleaut32, HRESULT, SafeArrayGetUBound, (const SAFEARRAY_L *sa, UINT dim, int32_t *out))
+{
+    return sa_bound(sa, dim, out, 1);
+}
+
+API(oleaut32, HRESULT, SafeArrayAccessData, (SAFEARRAY_L *sa, void **data))
+{
+    if (!sa_ok(sa) || !data)
+        return E_INVALIDARG;
+    if (__atomic_add_fetch(&sa->cLocks, 1, __ATOMIC_ACQ_REL) > 0xFFFF) {
+        __atomic_sub_fetch(&sa->cLocks, 1, __ATOMIC_ACQ_REL);
+        *data = NULL;
+        return E_UNEXPECTED;
+    }
+    *data = sa->pvData;
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayUnaccessData, (SAFEARRAY_L *sa))
+{
+    if (!sa_ok(sa))
+        return E_INVALIDARG;
+    uint32_t n = __atomic_load_n(&sa->cLocks, __ATOMIC_ACQUIRE);
+    do {
+        if (!n)
+            return E_UNEXPECTED;
+    } while (!__atomic_compare_exchange_n(&sa->cLocks, &n, n - 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
+    return S_OK;
+}
+
+/* the element an index vector names (idx[0] is the first dimension), NULL when out of bounds */
+static uint8_t *sa_element(SAFEARRAY_L *sa, const int32_t *idx)
+{
+    size_t off = 0;
+    for (uint16_t i = 0; i < sa->cDims; i++) {
+        const SAFEBOUND_L *b = &sa->bound[i];
+        int64_t k = (int64_t)idx[sa->cDims - 1 - i] - b->lLbound;
+        if (k < 0 || k >= (int64_t)b->cElements)
+            return NULL;
+        off = off * b->cElements + (size_t)k;
+    }
+    return (uint8_t *)sa->pvData + off * sa->cbElements;
+}
+
+/* value is the element itself for BSTR and interface arrays (they are pointers already), else a
+ * pointer to the element's value */
+API(oleaut32, HRESULT, SafeArrayPutElement, (SAFEARRAY_L *sa, int32_t *idx, void *value))
+{
+    if (!sa_ok(sa) || !idx)
+        return E_INVALIDARG;
+    uint8_t *p = sa_element(sa, idx);
+    if (!p)
+        return DISP_E_BADINDEX;
+    if (sa->fFeatures & FADF_BSTR) {
+        WCHAR *copy;
+        HRESULT hr = bstr_copy(value, &copy);
+        if (hr != S_OK)
+            return hr;
+        __aw_oleaut32_SysFreeString(*(WCHAR **)p);
+        *(WCHAR **)p = copy;
+        return S_OK;
+    }
+    if (sa->fFeatures & (FADF_UNKNOWN | FADF_DISPATCH)) {
+        com_addref(value);
+        com_release(*(void **)p);
+        *(void **)p = value;
+        return S_OK;
+    }
+    if (!value)
+        return E_INVALIDARG;
+    if (sa->fFeatures & FADF_VARIANT)
+        return __aw_oleaut32_VariantCopy(p, value);
+    if (sa->fFeatures & FADF_RECORD)
+        return E_NOTIMPL;
+    memcpy(p, value, sa->cbElements);
+    return S_OK;
+}
+
+API(oleaut32, HRESULT, SafeArrayPtrOfIndex, (SAFEARRAY_L *sa, int32_t *idx, void **out))
+{
+    if (!sa_ok(sa) || !idx || !out)
+        return E_INVALIDARG;
+    uint8_t *p = sa_element(sa, idx);
+    if (!p)
+        return DISP_E_BADINDEX;
+    *out = p;
+    return S_OK;
+}
+
+/* a deep copy, for VariantCopy: same shape and features, owned elements duplicated */
+static HRESULT sa_copy(SAFEARRAY_L *src, SAFEARRAY_L **out)
+{
+    *out = NULL;
+    if (!sa_ok(src))
+        return E_INVALIDARG;
+    if (src->fFeatures & FADF_RECORD)
+        return E_NOTIMPL;
+    int ok;
+    size_t n = sa_count(src, &ok);
+    if (!ok)
+        return E_OUTOFMEMORY;
+    SAFEARRAY_L *sa = sa_new_descriptor(src->cDims);
+    if (!sa)
+        return E_OUTOFMEMORY;
+    memcpy((uint8_t *)sa - SA_HIDDEN, (uint8_t *)src - SA_HIDDEN, SA_HIDDEN);
+    sa->fFeatures = (uint16_t)(src->fFeatures & ~(FADF_AUTO | FADF_STATIC | FADF_EMBEDDED));
+    sa->cbElements = src->cbElements;
+    memcpy(sa->bound, src->bound, src->cDims * sizeof(SAFEBOUND_L));
+    sa->pvData = calloc(n ? n : 1, sa->cbElements);
+    if (!sa->pvData) {
+        sa_free_descriptor(sa);
+        return E_OUTOFMEMORY;
+    }
+    const uint8_t *s = src->pvData;
+    uint8_t *d = sa->pvData;
+    HRESULT hr = S_OK;
+    for (size_t i = 0; i < n && hr == S_OK && s; i++, s += sa->cbElements, d += sa->cbElements) {
+        if (sa->fFeatures & FADF_BSTR) {
+            hr = bstr_copy(*(WCHAR *const *)s, (WCHAR **)d);
+        } else if (sa->fFeatures & (FADF_UNKNOWN | FADF_DISPATCH)) {
+            com_addref(*(void *const *)s);
+            *(void **)d = *(void *const *)s;
+        } else if (sa->fFeatures & FADF_VARIANT) {
+            hr = __aw_oleaut32_VariantCopy(d, s);
+        } else {
+            memcpy(d, s, sa->cbElements);
+        }
+    }
+    if (hr != S_OK) {
+        __aw_oleaut32_SafeArrayDestroy(sa);
+        return hr;
+    }
+    *out = sa;
+    return S_OK;
+}
+
+/* ---- VariantCopy: the value is copied, a BSTR or an array duplicated, a reference AddRef'd -----
+ * By-reference values are copied as the reference. dest is cleared first; dest == src changes
+ * nothing. */
+API(oleaut32, HRESULT, VariantCopy, (void *dest, const void *src))
+{
+    if (!dest || !src)
+        return E_INVALIDARG;
+    uint16_t vt = *(const uint16_t *)src;
+    if (!variant_type_ok(vt))
+        return DISP_E_BADVARTYPE;
+    if (dest == src)
+        return S_OK;
+    HRESULT hr = __aw_oleaut32_VariantClear(dest);
+    if (hr != S_OK)
+        return hr;
+    uint8_t v[AW_VARIANT_SIZE];
+    memcpy(v, src, AW_VARIANT_SIZE);
+    void **val = (void **)(v + 8);
+    if ((vt & (VT_BYREF | VT_ARRAY)) == VT_ARRAY) {
+        if (*val) {
+            SAFEARRAY_L *copy;
+            hr = sa_copy(*val, &copy);
+            if (hr != S_OK)
+                return hr;
+            *val = copy;
+        }
+    } else if (vt == VT_BSTR) {
+        WCHAR *copy;
+        hr = bstr_copy(*val, &copy);
+        if (hr != S_OK)
+            return hr;
+        *val = copy;
+    } else if (vt == VT_UNKNOWN || vt == VT_DISPATCH) {
+        com_addref(*val);
+    }
+    memcpy(dest, v, AW_VARIANT_SIZE);
+    return S_OK;
+}
+
+/* ---- type libraries: none exist to load ------------------------------------------------------ */
+#define TYPE_E_CANTLOADLIBRARY ((HRESULT)0x80029c4Au)
+#define TYPE_E_LIBNOTREGISTERED ((HRESULT)0x80028018u)
+
+API(oleaut32, HRESULT, LoadTypeLib, (const WCHAR *path, void **out))
+{
+    (void)path;
+    if (out)
+        *out = NULL;
+    return TYPE_E_CANTLOADLIBRARY;
+}
+
+API(oleaut32, HRESULT, LoadRegTypeLib, (const GUID_L *libid, WORD major, WORD minor, DWORD lcid, void **out))
+{
+    (void)libid;
+    (void)major;
+    (void)minor;
+    (void)lcid;
+    if (out)
+        *out = NULL;
+    return TYPE_E_LIBNOTREGISTERED;
+}
+
+/* a decimal string to a ULONG: blanks around it are allowed, a value out of range (negative or past
+ * 4294967295) is DISP_E_OVERFLOW, anything else that is not a number DISP_E_TYPEMISMATCH */
+API(oleaut32, HRESULT, VarUI4FromStr, (const WCHAR *str, DWORD lcid, DWORD flags, uint32_t *out))
+{
+    (void)lcid;
+    (void)flags;
+    if (!str || !out)
+        return E_INVALIDARG;
+    const WCHAR *p = str;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    int neg = 0;
+    if (*p == '-' || *p == '+')
+        neg = *p++ == '-';
+    if (*p < '0' || *p > '9')
+        return DISP_E_TYPEMISMATCH;
+    uint64_t v = 0;
+    int big = 0;
+    for (; *p >= '0' && *p <= '9'; p++) {
+        v = v * 10 + (uint64_t)(*p - '0');
+        if (v > 0xffffffffull) {
+            big = 1;
+            v = 0x100000000ull; /* keep scanning the digits without overflowing */
+        }
+    }
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (*p)
+        return DISP_E_TYPEMISMATCH;
+    if (big || (neg && v))
+        return DISP_E_OVERFLOW;
+    *out = (uint32_t)v;
     return S_OK;
 }

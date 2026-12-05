@@ -437,6 +437,88 @@ API(kernel32, DWORD, GetDynamicTimeZoneInformation, (void *dtzi))
     return r;
 }
 
+/* The working set is the host's concern: the limits a program sets are kept and reported back, and
+ * nothing enforces or trims them (there is no Windows working-set manager to ask). The defaults are
+ * Windows' own (345 and 1,413 pages of 4 kB). */
+static SIZE_T ws_min = 345 * 4096, ws_max = 1413 * 4096;
+
+static int ws_process_ok(HANDLE process)
+{
+    return process == (HANDLE)(intptr_t)-1 || aw_handle_object(process) != NULL;
+}
+
+API(kernel32, BOOL, GetProcessWorkingSetSize, (HANDLE process, SIZE_T *min, SIZE_T *max))
+{
+    if (!ws_process_ok(process))
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (!min || !max)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    *min = __atomic_load_n(&ws_min, __ATOMIC_RELAXED);
+    *max = __atomic_load_n(&ws_max, __ATOMIC_RELAXED);
+    return TRUE;
+}
+
+API(kernel32, BOOL, SetProcessWorkingSetSize, (HANDLE process, SIZE_T min, SIZE_T max))
+{
+    if (!ws_process_ok(process))
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (min == (SIZE_T)-1 && max == (SIZE_T)-1) /* (-1, -1) trims the working set: nothing to do */
+        return TRUE;
+    if (min > max)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    __atomic_store_n(&ws_min, min, __ATOMIC_RELAXED);
+    __atomic_store_n(&ws_max, max, __ATOMIC_RELAXED);
+    return TRUE;
+}
+
+/* VerLanguageName: the English name of a language ID (a table of the common ones; another ID gets
+ * "Language Neutral"). The return value is the length without the terminator when the name fits,
+ * otherwise the buffer size the whole name needs, with as much as fits copied (terminated). */
+static const struct { WORD id; const char *name; } ver_languages[] = {
+    {0x0000, "Language Neutral"}, {0x0403, "Catalan"},           {0x0405, "Czech"},
+    {0x0407, "German (Standard)"}, {0x0409, "English (United States)"}, {0x040a, "Spanish (Traditional Sort)"},
+    {0x040c, "French (Standard)"}, {0x0410, "Italian (Standard)"}, {0x0411, "Japanese"},
+    {0x0412, "Korean"},           {0x0413, "Dutch (Standard)"},    {0x0415, "Polish"},
+    {0x0416, "Portuguese (Brazil)"}, {0x0418, "Romanian"},         {0x0419, "Russian"},
+    {0x041d, "Swedish"},          {0x041f, "Turkish"},            {0x0404, "Chinese (Taiwan)"},
+    {0x0804, "Chinese (PRC)"},    {0x0809, "English (United Kingdom)"}, {0x0c0a, "Spanish (International Sort)"},
+};
+
+static const char *ver_language(WORD lang)
+{
+    for (size_t i = 0; i < sizeof ver_languages / sizeof ver_languages[0]; i++)
+        if (ver_languages[i].id == lang)
+            return ver_languages[i].name;
+    return ver_languages[0].name;
+}
+
+API(kernel32, DWORD, VerLanguageNameA, (DWORD lang, char *buf, DWORD cch))
+{
+    const char *n = ver_language((WORD)lang);
+    DWORD len = (DWORD)strlen(n); /* the names are ASCII */
+    if (buf && cch) {
+        DWORD k = len < cch ? len : cch - 1;
+        memcpy(buf, n, k);
+        buf[k] = 0;
+    }
+    return buf && len < cch ? len : len + 1;
+}
+
+API(kernel32, DWORD, VerLanguageNameW, (DWORD lang, WCHAR *buf, DWORD cch))
+{
+    const char *n = ver_language((WORD)lang);
+    DWORD len = (DWORD)strlen(n);
+    if (buf && cch) {
+        DWORD k = len < cch ? len : cch - 1;
+        for (DWORD i = 0; i < k; i++)
+            buf[i] = (WCHAR)(unsigned char)n[i];
+        buf[k] = 0;
+    }
+    return buf && len < cch ? len : len + 1;
+}
+ALIAS(version, VerLanguageNameA, __aw_kernel32_VerLanguageNameA)
+ALIAS(version, VerLanguageNameW, __aw_kernel32_VerLanguageNameW)
+
 /* local time to UTC with the UTC offset in force at that instant */
 API(kernel32, BOOL, LocalFileTimeToFileTime, (const FILETIME *local, FILETIME *utc))
 {

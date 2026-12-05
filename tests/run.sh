@@ -86,6 +86,7 @@ run k32_pipe_overlapped --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_pipe_o
 run clr_host_apis --tool x86_64-w64-mingw32-gcc -- "$root/tests/clr_host_apis.sh" "$build"
 run dll_tls_late --tool clang -- "$root/tests/dll_tls_late.sh" "$build"
 run k32_misc_gaps --tool x86_64-w64-mingw32-gcc -- "$root/tests/k32_misc_gaps.sh" "$build"
+run win32_import_gaps --tool x86_64-w64-mingw32-gcc -- "$root/tests/win32_import_gaps.sh" "$build"
 run dll_regress      --tool Xvfb -- "$root/tests/dll_regress.sh" "$build"
 run perf_rt       --tool x86_64-w64-mingw32-gcc -- "$root/tests/perf_rt.sh" "$build"
 run ucrt_math     --tool x86_64-w64-mingw32-gcc -- "$root/tests/ucrt_math.sh" "$build"

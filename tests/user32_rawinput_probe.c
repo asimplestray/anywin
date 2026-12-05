@@ -8,7 +8,7 @@
 #include <windows.h>
 #include <stdio.h>
 
-static int fails, clipping, sum_dx, sum_dy;
+static int fails, clipping, sum_dx, sum_dy, buffer_used;
 
 #define CHECK(c, msg)                                                                                      \
     do {                                                                                                   \
@@ -20,32 +20,33 @@ static int fails, clipping, sum_dx, sum_dy;
         }                                                                                                  \
     } while (0)
 
-static void on_input(HRAWINPUT h, WPARAM wp)
+/* one raw record, already read */
+static void on_raw(const RAWINPUT *ri, WPARAM wp)
 {
-    UINT size = 0;
-    if (GetRawInputData(h, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER)) != 0 || size != sizeof(RAWINPUT)) {
-        printf("FAIL raw size %u\n", size);
-        fails++;
-        return;
-    }
-    RAWINPUT ri;
-    UINT got = GetRawInputData(h, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER));
-    if (got != sizeof ri) {
-        printf("FAIL raw read %u\n", got);
-        fails++;
-        return;
-    }
-    if (ri.header.dwType == RIM_TYPEMOUSE) {
-        RAWMOUSE *m = &ri.data.mouse;
+    if (ri->header.dwType == RIM_TYPEMOUSE) {
+        RAWMOUSE const *m = &ri->data.mouse;
         if (m->usButtonFlags)
             printf("raw mouse buttons=0x%x data=%d wparam=%d\n", m->usButtonFlags, (SHORT)m->usButtonData, (int)wp);
         if (clipping) {
             sum_dx += m->lLastX;
             sum_dy += m->lLastY;
         }
-    } else if (ri.header.dwType == RIM_TYPEKEYBOARD) {
-        RAWKEYBOARD *k = &ri.data.keyboard;
+    } else if (ri->header.dwType == RIM_TYPEKEYBOARD) {
+        const RAWKEYBOARD *k = &ri->data.keyboard;
         printf("raw key make=0x%x vk=0x%x flags=%u msg=0x%x\n", k->MakeCode, k->VKey, k->Flags, k->Message);
+        if (k->VKey == 'V' && !(k->Flags & RI_KEY_BREAK)) {
+            /* a buffer that fits no whole record is the Windows error, nothing is consumed;
+             * wait for a record to be queued so the outcome does not depend on event timing */
+            UINT need = 0;
+            int tries = 100;
+            while (GetRawInputBuffer(NULL, &need, sizeof(RAWINPUTHEADER)) == 0 && !need && tries--)
+                Sleep(2);
+            RAWINPUT tiny;
+            UINT cap = sizeof(RAWINPUTHEADER);
+            CHECK(need && GetRawInputBuffer(&tiny, &cap, sizeof(RAWINPUTHEADER)) == (UINT)-1 &&
+                      GetLastError() == ERROR_INSUFFICIENT_BUFFER,
+                  "GetRawInputBuffer rejects a tiny buffer");
+        }
         if (k->VKey == 'C' && !(k->Flags & RI_KEY_BREAK)) {
             RECT r = {200, 150, 202, 152};
             CHECK(ClipCursor(&r), "ClipCursor tiny rectangle");
@@ -60,6 +61,28 @@ static void on_input(HRAWINPUT h, WPARAM wp)
             PostQuitMessage(0);
         }
     }
+}
+
+static void on_input(HRAWINPUT h, WPARAM wp)
+{
+    /* the needed size is the record's real size: header + keyboard or mouse data */
+    UINT size = 0;
+    if (GetRawInputData(h, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER)) != 0 || !size ||
+        size > sizeof(RAWINPUT)) {
+        printf("FAIL raw size %u\n", size);
+        fails++;
+        return;
+    }
+    RAWINPUT ri;
+    UINT got = size;
+    if (GetRawInputData(h, RID_INPUT, &ri, &got, sizeof(RAWINPUTHEADER)) != got ||
+        got != sizeof(RAWINPUTHEADER) +
+                   (ri.header.dwType == RIM_TYPEMOUSE ? sizeof(RAWMOUSE) : sizeof(RAWKEYBOARD))) {
+        printf("FAIL raw read %u type %u\n", got, (unsigned)ri.header.dwType);
+        fails++;
+        return;
+    }
+    on_raw(&ri, wp);
 }
 
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
@@ -133,7 +156,34 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     SetTimer(w, 1, 8000, NULL);
     MSG msg;
     int rc = 1;
-    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+    for (;;) {
+        /* drain every queued raw record through GetRawInputBuffer first, like a game would */
+        UINT need = 0;
+        if (GetRawInputBuffer(NULL, &need, sizeof(RAWINPUTHEADER)) == 0 && need) {
+            static RAWINPUT buf[64];
+            UINT cap = sizeof buf;
+            UINT n = GetRawInputBuffer(buf, &cap, sizeof(RAWINPUTHEADER));
+            if (n && n != (UINT)-1) {
+                if (!buffer_used++)
+                    printf("buffer drained %u\n", n);
+                BYTE *p = (BYTE *)buf;
+                for (UINT i = 0; i < n; i++) {
+                    RAWINPUT *r = (RAWINPUT *)p;
+                    if (r->header.dwSize < sizeof(RAWINPUTHEADER) ||
+                        r->header.dwSize != sizeof(RAWINPUTHEADER) +
+                                   (r->header.dwType == RIM_TYPEMOUSE ? sizeof(RAWMOUSE)
+                                                                      : sizeof(RAWKEYBOARD))) {
+                        printf("FAIL buffer record size %u type %u\n", (unsigned)r->header.dwSize, (unsigned)r->header.dwType);
+                        fails++;
+                        break;
+                    }
+                    on_raw(r, r->header.wParam);
+                    p = (BYTE *)r + ((r->header.dwSize + 7) & ~7u); /* NEXTRAWINPUTBLOCK */
+                }
+            }
+        }
+        if (!GetMessageW(&msg, NULL, 0, 0))
+            break;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }

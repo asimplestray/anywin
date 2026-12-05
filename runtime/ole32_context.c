@@ -4,7 +4,8 @@
  * there is one object context: the default context of the process. CoGetContextToken gives its
  * address and CoGetObjectContext hands out its interfaces, IUnknown and IContextCallback, whose
  * ContextCallback calls the function directly, as COM does when the caller already is in the
- * target context. The object is static: AddRef and Release only count.
+ * target context, and IComThreadingInfo, which reports that multi-threaded apartment (as does
+ * CoGetApartmentType). The object is static: AddRef and Release only count.
  *
  * CoWaitForMultipleHandles waits like WaitForMultipleObjectsEx (no messages to pump in this
  * apartment); a timeout is RPC_S_CALLPENDING. CoRegisterInitializeSpy keeps a reference to the
@@ -33,24 +34,40 @@ typedef struct {
 
 static const GUID_C iid_unknown = {0x00000000, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 static const GUID_C iid_context_callback = {0x000001DA, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+static const GUID_C iid_threading_info = {0x0000017E, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+
+/* The one apartment is a multi-threaded one: the runtime's threads are plain threads with no message
+ * filter between them, whatever model CoInitializeEx was given. */
+#define APTTYPE_MTA 1
+#define APTTYPEQUALIFIER_NONE 0
+#define THDTYPE_BLOCKMESSAGES 0
 
 DWORD WINAPI __aw_kernel32_WaitForMultipleObjectsEx(DWORD n, const HANDLE *h, BOOL all, DWORD ms, BOOL alertable);
 
 /* ---- the default object context ---- */
 typedef HRESULT(WINAPI *PFNCONTEXTCALL)(void *data);
 
+/* The context object: IUnknown and IContextCallback on the first vtable, IComThreadingInfo on the
+ * second; both share one reference count, and IUnknown is always the first. */
 static struct {
     const void *const *vtbl;
+    const void *const *threading_vtbl;
     LONG refs;
 } context;
 
 static HRESULT WINAPI ctx_qi(void *self, const GUID_C *iid, void **out)
 {
+    (void)self;
     if (!out)
         return E_POINTER;
-    if (iid && (!memcmp(iid, &iid_unknown, sizeof *iid) || !memcmp(iid, &iid_context_callback, sizeof *iid))) {
+    void *itf = NULL;
+    if (iid && (!memcmp(iid, &iid_unknown, sizeof *iid) || !memcmp(iid, &iid_context_callback, sizeof *iid)))
+        itf = &context.vtbl;
+    else if (iid && !memcmp(iid, &iid_threading_info, sizeof *iid))
+        itf = &context.threading_vtbl;
+    if (itf) {
         __atomic_add_fetch(&context.refs, 1, __ATOMIC_RELAXED);
-        *out = self;
+        *out = itf;
         return S_OK;
     }
     *out = NULL;
@@ -86,10 +103,65 @@ static HRESULT WINAPI ctx_callback(void *self, PFNCONTEXTCALL fn, void *data, co
 static const void *const ctx_vtbl[] = {(const void *)ctx_qi, (const void *)ctx_addref, (const void *)ctx_release,
                                        (const void *)ctx_callback};
 
+/* IComThreadingInfo: the apartment and thread types, and the logical thread id, which COM gives
+ * each thread on first request and SetCurrentLogicalThreadId replaces */
+static HRESULT WINAPI thr_apartment_type(void *self, DWORD *type)
+{
+    (void)self;
+    if (!type)
+        return E_INVALIDARG;
+    *type = APTTYPE_MTA;
+    return S_OK;
+}
+
+static HRESULT WINAPI thr_thread_type(void *self, DWORD *type)
+{
+    (void)self;
+    if (!type)
+        return E_INVALIDARG;
+    *type = THDTYPE_BLOCKMESSAGES;
+    return S_OK;
+}
+
+static __thread GUID_C logical_tid;
+static __thread int logical_tid_set;
+HRESULT WINAPI __aw_ole32_CoCreateGuid(void *out);
+
+static HRESULT WINAPI thr_get_logical_id(void *self, GUID_C *id)
+{
+    (void)self;
+    if (!id)
+        return E_INVALIDARG;
+    if (!logical_tid_set) {
+        HRESULT hr = __aw_ole32_CoCreateGuid(&logical_tid);
+        if (hr != S_OK)
+            return hr;
+        logical_tid_set = 1;
+    }
+    *id = logical_tid;
+    return S_OK;
+}
+
+static HRESULT WINAPI thr_set_logical_id(void *self, const GUID_C *id)
+{
+    (void)self;
+    if (!id)
+        return E_INVALIDARG;
+    logical_tid = *id;
+    logical_tid_set = 1;
+    return S_OK;
+}
+
+static const void *const thr_vtbl[] = {(const void *)ctx_qi,           (const void *)ctx_addref,
+                                       (const void *)ctx_release,      (const void *)thr_apartment_type,
+                                       (const void *)thr_thread_type,  (const void *)thr_get_logical_id,
+                                       (const void *)thr_set_logical_id};
+
 static void *default_context(void)
 {
     if (!__atomic_load_n(&context.vtbl, __ATOMIC_ACQUIRE)) {
         context.refs = 1;
+        context.threading_vtbl = thr_vtbl;
         __atomic_store_n(&context.vtbl, ctx_vtbl, __ATOMIC_RELEASE);
     }
     return &context;
@@ -112,6 +184,16 @@ API(ole32, HRESULT, CoGetObjectContext, (const GUID_C *iid, void **out))
     return ctx_qi(default_context(), iid, out);
 }
 ALIAS(combase, CoGetObjectContext, __aw_ole32_CoGetObjectContext);
+
+API(ole32, HRESULT, CoGetApartmentType, (DWORD *type, DWORD *qualifier))
+{
+    if (!type || !qualifier)
+        return E_INVALIDARG;
+    *type = APTTYPE_MTA;
+    *qualifier = APTTYPEQUALIFIER_NONE;
+    return S_OK;
+}
+ALIAS(combase, CoGetApartmentType, __aw_ole32_CoGetApartmentType);
 
 /* ---- CoWaitForMultipleHandles ---- */
 API(ole32, HRESULT, CoWaitForMultipleHandles, (DWORD flags, DWORD ms, ULONG n, HANDLE *handles, DWORD *index))

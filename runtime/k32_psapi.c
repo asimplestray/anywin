@@ -5,6 +5,7 @@
 #include "k32.h"
 #include "modules.h"
 #include <dirent.h>
+#include <errno.h>
 #include <sys/sysinfo.h>
 #include <unistd.h>
 
@@ -255,3 +256,35 @@ API(psapi, BOOL, GetProcessMemoryInfo, (HANDLE h, void *counters, DWORD cb))
     return __aw_kernel32_K32GetProcessMemoryInfo(h, counters, cb);
 }
 ALIAS(psapi, GetPerformanceInfo, __aw_kernel32_K32GetPerformanceInfo)
+
+/* The host pids in /proc (GetCurrentProcessId is the host pid), as many as fit. Like Windows,
+ * *needed is the number of bytes stored in the array, not the size of the whole list: a caller that
+ * gets needed == cb retries with a larger array. */
+API(kernel32, BOOL, K32EnumProcesses, (DWORD *pids, DWORD cb, DWORD *needed))
+{
+    if (!pids || !needed) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    *needed = 0;
+    DWORD max = cb / sizeof(DWORD), n = 0;
+    DIR *d = opendir("/proc");
+    if (!d) {
+        aw_set_last_error(aw_errno_to_win(errno));
+        return FALSE;
+    }
+    struct dirent *e;
+    while (n < max && (e = readdir(d))) {
+        if (e->d_name[0] < '1' || e->d_name[0] > '9')
+            continue;
+        char *end;
+        unsigned long pid = strtoul(e->d_name, &end, 10);
+        if (*end || !pid || pid > 0xffffffffu)
+            continue;
+        pids[n++] = (DWORD)pid;
+    }
+    closedir(d);
+    *needed = n * (DWORD)sizeof(DWORD);
+    return TRUE;
+}
+ALIAS(psapi, EnumProcesses, __aw_kernel32_K32EnumProcesses)

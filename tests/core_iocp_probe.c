@@ -1,6 +1,7 @@
 /* Probe for the completion-port / thread-pool / process-statistics APIs added with the Win32 DLL
  * gap closing: CreateIoCompletionPort, PostQueuedCompletionStatus, GetQueuedCompletionStatus (with
- * packet and timeout), QueueUserWorkItem, CreateWaitableTimerA, CancelSynchronousIo,
+ * packet and timeout), GetQueuedCompletionStatusEx (batch, timeout and rejected arguments),
+ * QueueUserWorkItem, CreateWaitableTimerA, CancelSynchronousIo,
  * SetFileCompletionNotificationModes, CreateFile2/ReOpenFile, GetProcessId, GetProcessIoCounters,
  * K32GetProcessMemoryInfo, K32GetModuleBaseNameW, SetPriorityClass, job objects, Toolhelp process
  * snapshots and the named-pipe state/endpoint calls. Work dir: argv[1] as a Windows path. */
@@ -60,6 +61,28 @@ int main(int argc, char **argv)
     SetLastError(0);
     CHECK(!GetQueuedCompletionStatus(port, &bytes, &key, &ov, 50) && ov == NULL && GetLastError() == WAIT_TIMEOUT,
           "GetQueuedCompletionStatus timeout");
+
+    /* the batch form: drains several packets at once, in order, and reports how many */
+    CHECK(PostQueuedCompletionStatus(port, 1, 0x11, NULL) && PostQueuedCompletionStatus(port, 2, 0x22, NULL) &&
+              PostQueuedCompletionStatus(port, 3, 0x33, NULL),
+          "PostQueuedCompletionStatus x3");
+    OVERLAPPED_ENTRY entries[2];
+    ULONG removed = 0;
+    CHECK(GetQueuedCompletionStatusEx(port, entries, 2, &removed, 0, FALSE) && removed == 2 &&
+              entries[0].lpCompletionKey == 0x11 && entries[0].dwNumberOfBytesTransferred == 1 &&
+              entries[1].lpCompletionKey == 0x22 && entries[1].dwNumberOfBytesTransferred == 2 &&
+              entries[0].lpOverlapped == NULL,
+          "GetQueuedCompletionStatusEx batch");
+    CHECK(GetQueuedCompletionStatus(port, &bytes, &key, &ov, 0) && bytes == 3 && key == 0x33,
+          "third packet left for the single form");
+    SetLastError(0);
+    CHECK(!GetQueuedCompletionStatusEx(port, entries, 2, &removed, 50, FALSE) && removed == 0 &&
+              GetLastError() == WAIT_TIMEOUT,
+          "GetQueuedCompletionStatusEx timeout");
+    SetLastError(0);
+    CHECK(!GetQueuedCompletionStatusEx(port, NULL, 2, &removed, 0, FALSE) &&
+              GetLastError() == ERROR_INVALID_PARAMETER,
+          "GetQueuedCompletionStatusEx rejects no entries");
 
     /* thread-pool work item runs on its own thread */
     worker_ran = 0;

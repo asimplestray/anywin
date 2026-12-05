@@ -80,10 +80,15 @@ struct synth_rec {
 static struct synth_rec *synth_head, *synth_tail;
 static DWORD synth_count;
 
+/* records PeekConsoleInputA has seen but nobody consumed yet, in the order a read returns them:
+ * ReadConsoleInputA takes them first, so a peeked event is neither lost nor reordered */
+static struct synth_rec *peek_head, *peek_tail;
+static DWORD peek_count;
+
 DWORD aw_console_input_events(void)
 {
     pthread_mutex_lock(&in_lock);
-    DWORD n = synth_count + (have_up ? 1 : 0);
+    DWORD n = peek_count + synth_count + (have_up ? 1 : 0);
     pthread_mutex_unlock(&in_lock);
     return n;
 }
@@ -210,6 +215,15 @@ API(kernel32, BOOL, ReadConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD
         return fail(ERR_INVALID_PARAMETER), FALSE;
     DWORD n = 0;
     pthread_mutex_lock(&in_lock);
+    while (n < len && peek_head) { /* what a peek read but the caller did not consume */
+        struct synth_rec *s = peek_head;
+        peek_head = s->next;
+        if (!peek_head)
+            peek_tail = NULL;
+        peek_count--;
+        buf[n++] = s->rec;
+        free(s);
+    }
     while (n < len && synth_head) {
         struct synth_rec *s = synth_head;
         synth_head = s->next;
@@ -243,6 +257,82 @@ API(kernel32, BOOL, ReadConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD
     return TRUE;
 }
 
+/* append a record to the peek queue; in_lock held */
+static int peek_push(const KEY_REC *r)
+{
+    struct synth_rec *s = malloc(sizeof *s);
+    if (!s)
+        return 0;
+    s->rec = *r;
+    s->next = NULL;
+    if (peek_tail)
+        peek_tail->next = s;
+    else
+        peek_head = s;
+    peek_tail = s;
+    peek_count++;
+    return 1;
+}
+
+/* Like ReadConsoleInputA without consuming. Everything a read would return before new terminal
+ * input (the WriteConsoleInput records, the release of the last key) moves to the peek queue, in
+ * that order; the terminal is then read only while bytes are waiting (FIONREAD), each byte giving
+ * its press and release records. The peek queue thus holds the events in read order, and the call
+ * never blocks: with nothing waiting it returns TRUE with no record. */
+API(kernel32, BOOL, PeekConsoleInputA, (HANDLE h, KEY_REC *buf, DWORD len, DWORD *nread))
+{
+    if (nread)
+        *nread = 0;
+    int fd = console_in_fd(h);
+    if (fd < 0)
+        return FALSE;
+    if (!buf || !nread)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    pthread_mutex_lock(&in_lock);
+    while (synth_head) {
+        struct synth_rec *s = synth_head;
+        synth_head = s->next;
+        synth_count--;
+        s->next = NULL;
+        if (peek_tail)
+            peek_tail->next = s;
+        else
+            peek_head = s;
+        peek_tail = s;
+        peek_count++;
+    }
+    synth_tail = NULL;
+    if (have_up && peek_push(&pending_up))
+        have_up = 0;
+    while (peek_count < len) {
+        int c = next_byte(fd, 0);
+        if (c < 0)
+            break;
+        KEY_REC r;
+        key_from_byte(fd, c, &r);
+        KEY_REC up = r;
+        up.down = 0;
+        if (!peek_push(&r))
+            break; /* out of memory: this key is dropped, as a failed read would drop it */
+        if (!peek_push(&up)) {
+            pending_up = up; /* the release still follows the press */
+            have_up = 1;
+            break;
+        }
+    }
+    DWORD n = 0;
+    for (const struct synth_rec *s = peek_head; s && n < len; s = s->next)
+        buf[n++] = s->rec;
+    pthread_mutex_unlock(&in_lock);
+    *nread = n;
+    return TRUE;
+}
+
+API(kernel32, BOOL, PeekConsoleInputW, (HANDLE h, KEY_REC *buf, DWORD len, DWORD *nread))
+{
+    return __aw_kernel32_PeekConsoleInputA(h, buf, len, nread);
+}
+
 API(kernel32, BOOL, FlushConsoleInputBuffer, (HANDLE h))
 {
     int fd = console_in_fd(h);
@@ -250,6 +340,20 @@ API(kernel32, BOOL, FlushConsoleInputBuffer, (HANDLE h))
         return FALSE;
     pthread_mutex_lock(&in_lock);
     have_up = 0;
+    while (peek_head) { /* peeked input is input still in the buffer */
+        struct synth_rec *s = peek_head;
+        peek_head = s->next;
+        free(s);
+    }
+    peek_tail = NULL;
+    peek_count = 0;
+    while (synth_head) { /* and so are the WriteConsoleInput records */
+        struct synth_rec *s = synth_head;
+        synth_head = s->next;
+        free(s);
+    }
+    synth_tail = NULL;
+    synth_count = 0;
     pthread_mutex_unlock(&in_lock);
     tcflush(fd, TCIFLUSH);
     return TRUE;

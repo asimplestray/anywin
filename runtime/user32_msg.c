@@ -209,6 +209,8 @@ LRESULT aw_call_proc(aw_win *w, UINT msg, WPARAM wp, LPARAM lp, int src_unicode)
 {
     if (!w || !w->proc)
         return 0;
+    if (aw_itrace_on && (msg == 6 || msg == 7 || msg == 8 || msg == 0x1c || msg == 0x21 || msg == 0x281))
+        ITRACE("proc: hwnd %p msg %#x wp %#lx lp %#lx", (void *)w->hwnd, msg, (unsigned long)wp, (unsigned long)lp);
     if (__builtin_expect(aw_hook_mask & (AW_HOOK_BIT(4) | AW_HOOK_BIT(12)), 0)) {
         HWND h = w->hwnd;
         if (aw_hook_mask & AW_HOOK_BIT(4))
@@ -894,6 +896,9 @@ API(user32, LRESULT, DispatchMessageA, (const MSG *m))
     }
     aw_win *w = from(m->hwnd);
     if (!w) return 0;
+    if (m->message == WM_INPUT || m->message == WM_KEYDOWN || m->message == WM_KEYUP)
+        ITRACE("dispatch: msg %#x wp %#lx lp %#lx hwnd %p", m->message, (unsigned long)m->wParam,
+               (unsigned long)m->lParam, (void *)m->hwnd);
     aw_region painted;
     rgn_init(&painted);
     if (m->message == WM_PAINT)

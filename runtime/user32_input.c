@@ -122,7 +122,28 @@ API(user32, BOOL, ReleaseCapture, (void))
 API(user32, HWND, GetCapture, (void)) { return cur_q()->capture; }
 
 /* ------------------------------------------------------------------ activation and focus */
-/* Makes top the active top-level (or deactivates it), sending WM_ACTIVATE / WM_SETFOCUS / WM_KILLFOCUS. */
+/* WM_ACTIVATEAPP goes to every top-level window of the thread whose activation state changes, as on
+ * Windows: the thread gains or loses the active window to one outside it. The list is taken first,
+ * so a window procedure may create or destroy windows. */
+static void send_activate_app(DWORD tid, BOOL active)
+{
+    HWND list[256];
+    int n = 0;
+    for (int i = 0; i < aw_win_limit && n < 256; i++) {
+        aw_win *w = aw_win_slot(i);
+        if (!w || !w->used || w->destroyed || w->is_desktop || w->is_message || w->parent || w->tid != tid)
+            continue;
+        list[n++] = w->hwnd;
+    }
+    for (int i = 0; i < n; i++) {
+        aw_win *w = from(list[i]);
+        if (w && !w->destroyed)
+            aw_call_proc(w, WM_ACTIVATEAPP, (WPARAM)active, 0, w->unicode);
+    }
+}
+
+/* Makes top the active top-level (or deactivates it), sending WM_ACTIVATEAPP / WM_ACTIVATE /
+ * WM_SETFOCUS / WM_KILLFOCUS. A switch between two windows of the thread sends no WM_ACTIVATEAPP. */
 void aw_activate_top(aw_win *top, int active)
 {
     if (!top || top->parent || top->is_desktop || top->destroyed)
@@ -154,7 +175,10 @@ void aw_activate_top(aw_win *top, int active)
         top->active = 1;
         HWND f = (top->last_focus && from(top->last_focus)) ? top->last_focus : top->hwnd;
         q->focus = f;
-        aw_win *t2 = from(top->hwnd);
+        HWND th = top->hwnd;
+        if (!oldh) /* the thread had no active window: the activation comes from outside it */
+            send_activate_app(top->tid, TRUE);
+        aw_win *t2 = from(th);
         if (t2) aw_call_proc(t2, WM_ACTIVATE, 1 /* WA_ACTIVE */, 0, t2->unicode);
         aw_win *fw = from(f);
         if (fw) aw_call_proc(fw, WM_SETFOCUS, 0, 0, fw->unicode);
@@ -171,7 +195,9 @@ void aw_activate_top(aw_win *top, int active)
     q->active = NULL;
     top->active = 0;
     aw_win *t2 = from(top->hwnd);
+    DWORD tid = top->tid;
     if (t2) aw_call_proc(t2, WM_ACTIVATE, 0 /* WA_INACTIVE */, 0, t2->unicode);
+    send_activate_app(tid, FALSE); /* after WM_ACTIVATE, as Windows orders them */
 }
 
 /* X focus loss is applied after a short delay: window managers move the focus away and back
@@ -255,6 +281,7 @@ API(user32, HWND, SetFocus, (HWND h))
 API(user32, HWND, GetFocus, (void))
 {
     aw_queue *q = cur_q();
+    ITRACE("focus: GetFocus -> %p (active %p)", (void *)q->focus, (void *)q->active);
     return q->active ? q->focus : NULL;
 }
 
@@ -271,7 +298,11 @@ API(user32, HWND, SetActiveWindow, (HWND h))
     return prev;
 }
 
-API(user32, HWND, GetForegroundWindow, (void)) { return cur_q()->active; }
+API(user32, HWND, GetForegroundWindow, (void))
+{
+    ITRACE("focus: GetForegroundWindow -> %p", (void *)cur_q()->active);
+    return cur_q()->active;
+}
 
 API(user32, BOOL, SetForegroundWindow, (HWND h))
 {
@@ -355,6 +386,7 @@ static int is_toggle_vk(int vk) { return vk == 0x14 || vk == 0x90 || vk == 0x91;
 
 API(user32, SHORT, GetAsyncKeyState, (int vk))
 {
+    ITRACE("keystate: GetAsyncKeyState vk=%#x -> %04x", vk, vk >= 0 && vk <= 255 ? (aw_key_live[vk] & 0x80 ? 0x8000 : 0) : 0);
     if (vk < 0 || vk > 255) return 0;
     return (aw_key_live[vk] & 0x80) ? (SHORT)0x8000 : 0;
 }
@@ -498,6 +530,7 @@ static void key_message(aw_plat_event *ev, int down)
     if (!down) lp |= ((LPARAM)1 << 30) | ((LPARAM)1 << 31);
     else if (ev->is_repeat) lp |= (LPARAM)1 << 30;
     aw_key_set(ev->vk, down, 0);
+    ITRACE("key: %s vk=%#x scan=%#x to %p", down ? "down" : "up", ev->vk, ev->scancode, (void *)target);
     if (ev->vk == 0x14 || ev->vk == 0x90 || ev->vk == 0x91) {
         int tog = (ev->vk == 0x14) ? (ev->mods & AW_MOD_CAPSLOCK) != 0
                 : (ev->vk == 0x90) ? (ev->mods & AW_MOD_NUMLOCK) != 0 : 0;

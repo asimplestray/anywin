@@ -27,6 +27,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
 | **Grand Theft Auto: San Andreas** (Steam) | Playable | 32-bit, Direct3D 9 through DXVK, keyboard and mouse, new game and gameplay |
 | **Geometry Dash 2.2** | Playable | OpenGL, FMOD sound, online levels |
 | **Stardew Valley 1.6** | Playable | .NET 6 (CoreCLR) with MonoGame, SDL2 and OpenGL; fullscreen and borderless fullscreen |
+| **ULTRAKILL** (Unity) | Runs | 64-bit, Direct3D 11 through DXVK, menu with sound and raw input |
 | **Fogo Cruzado** | Playable | Nuitka/pygame, sound |
 | **SuperTuxKart 1.5** | Partial | OpenGL; no game controllers |
 | **PuTTY** | Partial | Config dialog and SSH sessions |
@@ -140,15 +141,15 @@ Wayland, anti-cheat) are in the [FAQ](FAQ.md).
 
 ## API coverage
 
-[![Windows APIs implemented](docs/img/badge-api-9b3984c322.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-9b3984c322.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-9b3984c322.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-9b3984c322.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-54d47f8413.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-54d47f8413.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-54d47f8413.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-54d47f8413.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-9b3984c322.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-54d47f8413.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 2,207 / 18,319 (12.05%).** Started modules: 2,207 / 9,082 (24.30%). Sample-program imports: 2,349 / 2,349 (100.00%). Runtime exports: 3,932.
+**Windows APIs implemented: 2,255 / 18,319 (12.31%).** Started modules: 2,255 / 9,082 (24.83%). Sample-program imports: 2,389 / 2,389 (100.00%). Runtime exports: 3,984.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata

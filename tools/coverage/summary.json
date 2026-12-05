@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T20:45:51Z",
+ "generated": "2026-12-05T21:16:11Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2207,
+  "implemented": 2255,
   "total": 18319,
-  "pct": 12.05
+  "pct": 12.31
  },
  "started_modules": {
-  "implemented": 2207,
+  "implemented": 2255,
   "total": 9082,
-  "pct": 24.3
+  "pct": 24.83
  },
  "runtime": {
-  "exports": 3932,
+  "exports": 3984,
   "modules": 50,
-  "matched": 2207,
-  "outside_inventory": 1725
+  "matched": 2255,
+  "outside_inventory": 1729
  },
  "sample_imports": {
-  "covered": 2349,
-  "total": 2349,
+  "covered": 2389,
+  "total": 2389,
   "pct": 100.0
  },
- "sample_programs": 158,
+ "sample_programs": 160,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 627,
-   "pct": 39.56,
+   "implemented": 638,
+   "pct": 40.25,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 407,
-   "pct": 52.18,
+   "implemented": 415,
+   "pct": 53.21,
    "started": true
   },
   {
@@ -63,8 +63,8 @@
   {
    "module": "advapi32",
    "apis": 624,
-   "implemented": 110,
-   "pct": 17.63,
+   "implemented": 123,
+   "pct": 19.71,
    "started": true
   },
   {
@@ -98,8 +98,15 @@
   {
    "module": "ole32",
    "apis": 319,
-   "implemented": 27,
-   "pct": 8.46,
+   "implemented": 28,
+   "pct": 8.78,
+   "started": true
+  },
+  {
+   "module": "oleaut32",
+   "apis": 405,
+   "implemented": 26,
+   "pct": 6.42,
    "started": true
   },
   {
@@ -159,17 +166,17 @@
    "started": true
   },
   {
-   "module": "oleaut32",
-   "apis": 405,
-   "implemented": 12,
-   "pct": 2.96,
-   "started": true
-  },
-  {
    "module": "dbghelp",
    "apis": 217,
    "implemented": 10,
    "pct": 4.61,
+   "started": true
+  },
+  {
+   "module": "psapi",
+   "apis": 27,
+   "implemented": 10,
+   "pct": 37.04,
    "started": true
   },
   {
@@ -191,13 +198,6 @@
    "apis": 115,
    "implemented": 9,
    "pct": 7.83,
-   "started": true
-  },
-  {
-   "module": "psapi",
-   "apis": 27,
-   "implemented": 9,
-   "pct": 33.33,
    "started": true
   },
   {
@@ -2344,8 +2344,8 @@
   },
   {
    "program": "build/core_console_io_probe.exe",
-   "imports": 58,
-   "covered": 58,
+   "imports": 60,
+   "covered": 60,
    "pct": 100.0
   },
   {
@@ -2374,8 +2374,8 @@
   },
   {
    "program": "build/core_iocp_probe.exe",
-   "imports": 85,
-   "covered": 85,
+   "imports": 86,
+   "covered": 86,
    "pct": 100.0
   },
   {
@@ -2991,6 +2991,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/tests/wayland/wayland_gl.exe",
+   "imports": 63,
+   "covered": 63,
+   "pct": 100.0
+  },
+  {
    "program": "build/tuxkart/build-x86_64/bin/supertuxkart.exe",
    "imports": 618,
    "covered": 618,
@@ -3076,8 +3082,8 @@
   },
   {
    "program": "build/user32_rawinput_probe.exe",
-   "imports": 67,
-   "covered": 67,
+   "imports": 68,
+   "covered": 68,
    "pct": 100.0
   },
   {
@@ -3147,6 +3153,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/win32_import_gaps/x86_64/probe.exe",
+   "imports": 102,
+   "covered": 102,
+   "pct": 100.0
+  },
+  {
    "program": "build/win32_misc_more_probe.exe",
    "imports": 101,
    "covered": 101,
@@ -3205,12 +3217,14 @@
    "RegOpenKeyExA.part.0",
    "RegSetValueA.part.0",
    "RegSetValueExA.part.0",
-   "ReportEventW.part.0"
+   "ReportEventW.part.0",
+   "SetEntriesInAclA.part.0"
   ],
   "bcrypt": [
    "BCryptDeriveKey.part.0"
   ],
   "combase": [
+   "CoGetApartmentType",
    "CoGetContextToken",
    "CoGetObjectContext",
    "CoRegisterInitializeSpy",
@@ -4697,6 +4711,10 @@
   ],
   "userenv": [
    "GetUserProfileDirectoryW.part.0"
+  ],
+  "version": [
+   "VerLanguageNameA",
+   "VerLanguageNameW"
   ],
   "vulkan_1": [
    "vkAcquireNextImage2KHR",

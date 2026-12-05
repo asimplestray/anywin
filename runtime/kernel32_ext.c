@@ -92,6 +92,7 @@ API(kernel32, BOOL, SetConsoleCP, (UINT cp))
     console_in_cp = cp;
     return TRUE;
 }
+API(kernel32, BOOL, FreeConsole, (void)) { return TRUE; } /* the terminal stays attached */
 
 API(kernel32, BOOL, WriteConsoleW, (HANDLE h, const WCHAR *buf, DWORD n, DWORD *written, void *reserved))
 {
