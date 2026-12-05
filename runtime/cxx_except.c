@@ -141,28 +141,46 @@ void cxx_destroy_object(const cxx_thrown *t)
         }
 }
 
+void *cxx_copy_object(const cxx_thrown *t)
+{
+    if (!t->object || !t->ti)
+        return NULL;
+    const cxx_catchable_type_array *cta = cxx_ptr(t->base, t->ti->catchable);
+    const cxx_catchable_type *ct = cta && cta->count > 0 ? cxx_ptr(t->base, cta->types[0]) : NULL;
+    if (!ct) /* the first catchable type is the thrown type itself */
+        return NULL;
+    void *p = malloc(ct->size > 0 ? (size_t)ct->size : 1);
+    if (!p)
+        return NULL;
+    void *cp = cxx_ptr(t->base, ct->copy);
+    if ((ct->properties & CT_IsSimpleType) || !cp)
+        memcpy(p, t->object, (size_t)ct->size);
+    else if (ct->properties & CT_HasVirtualBase)
+        ((copy_vb_fn)cp)(p, t->object, 1);
+    else
+        ((copy_fn)cp)(p, t->object);
+    return p;
+}
+
+int cxx_own_heap_object(void *p)
+{
+    if (nheap == NHEAP)
+        return 0;
+    heap_objs[nheap++] = p;
+    return 1;
+}
+
 void cxx_relocate_thrown(cxx_exception_record *rec)
 {
     cxx_thrown t;
     cxx_thrown_of(rec, &t);
-    if (!t.object || !t.ti || nheap == NHEAP)
+    if (nheap == NHEAP)
         return;
-    const cxx_catchable_type_array *cta = cxx_ptr(t.base, t.ti->catchable);
-    const cxx_catchable_type *ct = cta && cta->count > 0 ? cxx_ptr(t.base, cta->types[0]) : NULL;
-    if (!ct)
-        return;
-    void *p = malloc(ct->size > 0 ? (size_t)ct->size : 1);
+    void *p = cxx_copy_object(&t);
     if (!p)
         return;
-    void *cp = cxx_ptr(t.base, ct->copy);
-    if ((ct->properties & CT_IsSimpleType) || !cp)
-        memcpy(p, t.object, (size_t)ct->size);
-    else if (ct->properties & CT_HasVirtualBase)
-        ((copy_vb_fn)cp)(p, t.object, 1);
-    else
-        ((copy_fn)cp)(p, t.object);
     cxx_destroy_object(&t); /* the original (freed too if it was a relocated one) */
-    heap_objs[nheap++] = p;
+    cxx_own_heap_object(p);
     rec->ExceptionInformation[1] = (ULONG_PTR)p;
 }
 

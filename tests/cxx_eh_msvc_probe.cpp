@@ -26,6 +26,24 @@ __declspec(dllimport) se_translator __cdecl _set_se_translator(se_translator);
 __declspec(dllimport) void __cdecl abort(void);
 }
 
+// std::exception_ptr, as <exception> reaches it (msvcp140)
+struct xptr {
+    void *a, *b;
+};
+#ifdef _M_IX86
+#define XPN(x64, x86) x86
+#else
+#define XPN(x64, x86) x64
+#endif
+extern "C" {
+__declspec(dllimport) void xp_create(xptr *) __asm__(XPN("?__ExceptionPtrCreate@@YAXPEAX@Z", "?__ExceptionPtrCreate@@YAXPAX@Z"));
+__declspec(dllimport) void xp_destroy(xptr *) __asm__(XPN("?__ExceptionPtrDestroy@@YAXPEAX@Z", "?__ExceptionPtrDestroy@@YAXPAX@Z"));
+__declspec(dllimport) void xp_copy(xptr *, const xptr *) __asm__(XPN("?__ExceptionPtrCopy@@YAXPEAXPEBX@Z", "?__ExceptionPtrCopy@@YAXPAXPBX@Z"));
+__declspec(dllimport) void xp_current(xptr *) __asm__(XPN("?__ExceptionPtrCurrentException@@YAXPEAX@Z", "?__ExceptionPtrCurrentException@@YAXPAX@Z"));
+__declspec(dllimport) void xp_rethrow(const xptr *) __asm__(XPN("?__ExceptionPtrRethrow@@YAXPEBX@Z", "?__ExceptionPtrRethrow@@YAXPBX@Z"));
+__declspec(dllimport) bool xp_to_bool(const xptr *) __asm__(XPN("?__ExceptionPtrToBool@@YA_NPEBX@Z", "?__ExceptionPtrToBool@@YA_NPBX@Z"));
+}
+
 // without a CRT: the type_info vftable (a COMDAT the CRT normally provides), the operator delete
 // of the deleting destructors (never called: nothing is allocated) and atexit (globals' destructors)
 extern "C" {
@@ -450,6 +468,59 @@ static void t_thread()
     check(thread_result == 99, 28);
 }
 
+static xptr thread_xp;
+static unsigned long __stdcall thread_capture(void *)
+{
+    try {
+        throw_tracked(88);
+    } catch (...) {
+        xp_current(&thread_xp);
+    }
+    return 0;
+}
+static void t_exception_ptr()
+{
+    xptr p, q;
+    xp_create(&p);
+    xp_current(&p);
+    check(!xp_to_bool(&p), 29); // no exception being handled
+    ctors = dtors = copies = 0;
+    try {
+        throw_tracked(80);
+    } catch (Tracked &) {
+        xp_current(&p);
+    }
+    check(xp_to_bool(&p), 30);
+    xp_copy(&q, &p);
+    int got = 0, again = 0;
+    try {
+        xp_rethrow(&q);
+    } catch (const Tracked &t) {
+        got = t.v;
+    }
+    try {
+        xp_rethrow(&p);
+    } catch (Tracked &t) {
+        again = t.v;
+    }
+    check(got == 80 && again == 80, 31);
+    xp_destroy(&q);
+    xp_destroy(&p);
+    check(ctors + copies == dtors, 32); // every copy the exception_ptr made is gone
+    // captured in a thread, rethrown here (what std::future does)
+    xp_create(&thread_xp);
+    HANDLE h = CreateThread(0, 0, thread_capture, 0, 0, 0);
+    WaitForSingleObject(h, 0xffffffff);
+    got = 0;
+    try {
+        xp_rethrow(&thread_xp);
+    } catch (Tracked &t) {
+        got = t.v;
+    }
+    xp_destroy(&thread_xp);
+    check(got == 88, 33);
+}
+
 static void __cdecl on_terminate()
 {
     out("terminate handler\n");
@@ -497,6 +568,7 @@ extern "C" int entry()
     t_uncaught();
     t_translator();
     t_thread();
+    t_exception_ptr();
     (void)t_seh;
     out("cxx_eh: ");
     outn(checks);

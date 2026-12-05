@@ -168,6 +168,10 @@ void cxx_destroy_object(const cxx_thrown *t);
 /* Moves the thrown object of a C++ exception record to the heap (copy, then destroy the original),
  * for an exception whose thrower's frame goes away before it is caught (a translator's throw) */
 void cxx_relocate_thrown(cxx_exception_record *rec);
+/* A heap copy of the thrown object (copy constructor of its exact type), NULL on failure; and
+ * handing such a copy to the runtime, which frees it when the exception's last catch ends */
+void *cxx_copy_object(const cxx_thrown *t);
+int cxx_own_heap_object(void *p);
 
 /* std::terminate (handler set with set_terminate, then abort) */
 void cxx_terminate(void) __attribute__((noreturn));

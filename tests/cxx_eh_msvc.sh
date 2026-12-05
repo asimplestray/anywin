@@ -1,6 +1,6 @@
 #!/bin/bash
 # MSVC C++ exception handling (catch blocks, destructors, rethrow, nested catches, translators,
-# std::terminate) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
+# std::terminate, std::exception_ptr) on x86-64 and x86: tests/cxx_eh_msvc_probe.cpp is compiled by clang for the MSVC
 # targets (x86_64-pc-windows-msvc: __CxxFrameHandler3 tables and catch funclets; i686-pc-windows-msvc:
 # fs:[0] registrations, __CxxFrameHandler3 thunks, catch blocks on the function's ebp), linked with
 # lld-link without a CRT, relinked and run. Also: an exception leaving a noexcept function calls the
@@ -43,6 +43,28 @@ _set_se_translator
 set_terminate
 EOF
 
+# exception_ptr: x64 and x86 decorated names
+cat >"$work/msvcp_x86_64.def" <<'EOF'
+LIBRARY msvcp140.dll
+EXPORTS
+?__ExceptionPtrCreate@@YAXPEAX@Z
+?__ExceptionPtrDestroy@@YAXPEAX@Z
+?__ExceptionPtrCopy@@YAXPEAXPEBX@Z
+?__ExceptionPtrCurrentException@@YAXPEAX@Z
+?__ExceptionPtrRethrow@@YAXPEBX@Z
+?__ExceptionPtrToBool@@YA_NPEBX@Z
+EOF
+cat >"$work/msvcp_i686.def" <<'EOF'
+LIBRARY msvcp140.dll
+EXPORTS
+?__ExceptionPtrCreate@@YAXPAX@Z
+?__ExceptionPtrDestroy@@YAXPAX@Z
+?__ExceptionPtrCopy@@YAXPAXPBX@Z
+?__ExceptionPtrCurrentException@@YAXPAX@Z
+?__ExceptionPtrRethrow@@YAXPBX@Z
+?__ExceptionPtrToBool@@YA_NPBX@Z
+EOF
+
 fails=0
 run_arch() { # arch: x86_64 | i686
     local a=$1 m rt d=$work/$1 dt
@@ -58,13 +80,14 @@ run_arch() { # arch: x86_64 | i686
     fi
     mkdir -p "$d"
     llvm-dlltool -m $dt -k -d "$work/k32_$a.def" -l "$d/kernel32.lib" &&
-        llvm-dlltool -m $dt -k -d "$work/vcr_$a.def" -l "$d/vcruntime140.lib" ||
+        llvm-dlltool -m $dt -k -d "$work/vcr_$a.def" -l "$d/vcruntime140.lib" &&
+        llvm-dlltool -m $dt -d "$work/msvcp_$a.def" -l "$d/msvcp140.lib" ||
         { echo "cxx_eh_msvc: $a dlltool failed"; fails=$((fails + 1)); return; }
     clang --target=$a-pc-windows-msvc -fexceptions -fcxx-exceptions -O1 -fno-builtin -fno-stack-protector \
         -c "$root/tests/cxx_eh_msvc_probe.cpp" -o "$d/probe.obj" 2>"$d/cc.log" ||
         { cat "$d/cc.log"; echo "cxx_eh_msvc: $a compile failed"; fails=$((fails + 1)); return; }
     lld-link /nodefaultlib /entry:entry /subsystem:console /machine:$m /safeseh:no /out:"$d/probe.exe" \
-        "$d/probe.obj" "$d/kernel32.lib" "$d/vcruntime140.lib" >"$d/link.log" 2>&1 ||
+        "$d/probe.obj" "$d/kernel32.lib" "$d/vcruntime140.lib" "$d/msvcp140.lib" >"$d/link.log" 2>&1 ||
         { cat "$d/link.log"; echo "cxx_eh_msvc: $a link failed"; fails=$((fails + 1)); return; }
     "$bin" -r "$rt" "$d/probe.exe" -o "$d/probe" >"$d/relink.log" 2>&1 ||
         { cat "$d/relink.log"; echo "cxx_eh_msvc: $a relink failed"; fails=$((fails + 1)); return; }
