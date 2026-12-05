@@ -368,6 +368,21 @@ static void test_misc(void)
     check("getversion", (GetVersion() & 0xff) == 10);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     check("geterrormode", GetErrorMode() == (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX));
+    {
+        /* per-thread error mode: kept apart from the process mode, invalid bits refused */
+        DWORD (WINAPI *get_tem)(void) = (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadErrorMode");
+        BOOL (WINAPI *set_tem)(DWORD, DWORD *) =
+            (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetThreadErrorMode");
+        DWORD old = 0xdead;
+        check("threaderrormode exports", get_tem && set_tem);
+        if (get_tem && set_tem) {
+            check("setthreaderrormode", set_tem(SEM_FAILCRITICALERRORS, &old) && old == 0);
+            check("getthreaderrormode", get_tem() == SEM_FAILCRITICALERRORS);
+            check("setthreaderrormode old", set_tem(0, &old) && old == SEM_FAILCRITICALERRORS && get_tem() == 0);
+            check("setthreaderrormode invalid", !set_tem(0x10, NULL) && GetLastError() == ERROR_INVALID_PARAMETER);
+            check("process mode unchanged", GetErrorMode() == (SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX));
+        }
+    }
     check("activeprocessorcount", GetActiveProcessorCount(0) >= 1);
     DWORD adj, inc;
     BOOL dis;

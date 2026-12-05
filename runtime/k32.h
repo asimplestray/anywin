@@ -15,6 +15,12 @@ void aw_obj_set_fd(aw_object *o, int fd);
 int aw_obj_type(aw_object *o);
 void **aw_obj_ext(aw_object *o);
 char **aw_obj_path(aw_object *o);
+int *aw_obj_image(aw_object *o);
+DWORD aw_locale_canonical(DWORD lcid);          /* k32_localedata.c: 0x0409 / 0x0009 / 0x007F, 0 if unknown */
+DWORD aw_locale_from_name(const WCHAR *name);    /* k32_localedata.c: canonical LCID of a locale name */
+int aw_locale_info(DWORD lcid, DWORD type, WCHAR *buf, int cch); /* k32_localedata.c */                /* H_MAPPING: a SEC_IMAGE mapping */
+uint64_t aw_image_mapping_size(int fd);          /* k32_mapimage.c: SizeOfImage, 0 when no PE image */
+void *aw_image_view(int fd, void *want, size_t *len); /* k32_mapimage.c: an image view */
 int *aw_obj_delete_on_close(aw_object *o);
 int *aw_obj_console(aw_object *o);
 void aw_obj_reset(aw_object *o);           /* clear the signaled state (timers) */
@@ -32,6 +38,8 @@ int aw_process_poll(aw_object *o);        /* child reaping for waits; nonzero wh
 void aw_find_release(void *state);        /* file.c: frees a FindFirstFile state */
 int aw_dirwatch_cancel(aw_object *o, void *ov); /* k32_dirwatch.c: CancelIo(Ex) of a pending ReadDirectoryChangesW */
 void aw_dirwatch_release(aw_object *o);   /* k32_dirwatch.c: stops ReadDirectoryChangesW state of a closing handle */
+int aw_pipe_cancel(aw_object *o, void *ov);  /* k32_pipe.c: CancelIo(Ex) of a pending overlapped ConnectNamedPipe */
+void aw_pipe_release(aw_object *o);          /* k32_pipe.c: ends a pending connect, forgets a closing server instance */
 void aw_dirscan_release(aw_object *o);    /* k32_fileinfo.c: drops the directory scan of a closing handle */
 struct stat;
 DWORD aw_stat_attrs(const struct stat *st, const char *name); /* file.c: FILE_ATTRIBUTE_* of a stat */

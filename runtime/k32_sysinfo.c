@@ -43,6 +43,22 @@ API(kernel32, DWORD, GetVersion, (void)) { return 10u | (0u << 8) | (19045u << 1
 
 API(kernel32, UINT, GetErrorMode, (void)) { return __atomic_load_n(&aw_error_mode, __ATOMIC_RELAXED); }
 
+/* The thread's own error mode (Windows 7+): SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX and
+ * SEM_NOOPENFILEERRORBOX. No error box is ever shown here, so it is only kept and returned. */
+static __thread DWORD thread_error_mode;
+
+API(kernel32, DWORD, GetThreadErrorMode, (void)) { return thread_error_mode; }
+
+API(kernel32, BOOL, SetThreadErrorMode, (DWORD mode, DWORD *old))
+{
+    if (mode & ~(DWORD)(0x0001 | 0x0002 | 0x8000))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    if (old)
+        *old = thread_error_mode;
+    thread_error_mode = mode;
+    return TRUE;
+}
+
 /* OSVERSIONINFOEXA keeps szCSDVersion as 128 bytes, the W form as 256 bytes: copy the fields over */
 /* RtlVerifyVersionInfo is the ntdll form of VerifyVersionInfoW: NTSTATUS, no last error. */
 API(ntdll, LONG, RtlVerifyVersionInfo, (void *vi, DWORD types, ULONGLONG mask))

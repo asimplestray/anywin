@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T05:29:29Z",
+ "generated": "2026-12-05T18:43:31Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,33 +10,33 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2126,
+  "implemented": 2171,
   "total": 18319,
-  "pct": 11.61
+  "pct": 11.85
  },
  "started_modules": {
-  "implemented": 2126,
+  "implemented": 2171,
   "total": 9082,
-  "pct": 23.41
+  "pct": 23.9
  },
  "runtime": {
-  "exports": 3826,
+  "exports": 3884,
   "modules": 50,
-  "matched": 2126,
-  "outside_inventory": 1700
+  "matched": 2171,
+  "outside_inventory": 1713
  },
  "sample_imports": {
-  "covered": 2119,
-  "total": 2119,
+  "covered": 2289,
+  "total": 2289,
   "pct": 100.0
  },
- "sample_programs": 127,
+ "sample_programs": 144,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 564,
-   "pct": 35.58,
+   "implemented": 599,
+   "pct": 37.79,
    "started": true
   },
   {
@@ -63,8 +63,8 @@
   {
    "module": "advapi32",
    "apis": 624,
-   "implemented": 100,
-   "pct": 16.03,
+   "implemented": 110,
+   "pct": 17.63,
    "started": true
   },
   {
@@ -2289,6 +2289,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/comctl32_subclass_work/ord.exe",
+   "imports": 54,
+   "covered": 54,
+   "pct": 100.0
+  },
+  {
+   "program": "build/comctl32_subclass_work/probe.exe",
+   "imports": 60,
+   "covered": 60,
+   "pct": 100.0
+  },
+  {
    "program": "build/contract_file_sharing_probe.exe",
    "imports": 8,
    "covered": 8,
@@ -2356,8 +2368,8 @@
   },
   {
    "program": "build/core_keys_probe.exe",
-   "imports": 57,
-   "covered": 57,
+   "imports": 59,
+   "covered": 59,
    "pct": 100.0
   },
   {
@@ -2412,6 +2424,12 @@
    "program": "build/core_seh/veh.exe",
    "imports": 55,
    "covered": 55,
+   "pct": 100.0
+  },
+  {
+   "program": "build/core_stack/x64.exe",
+   "imports": 58,
+   "covered": 58,
    "pct": 100.0
   },
   {
@@ -2502,6 +2520,30 @@
    "program": "build/dll_basic/exe_static.exe",
    "imports": 53,
    "covered": 53,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dll_rebase_noreloc/app.exe",
+   "imports": 45,
+   "covered": 45,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dll_rebase_noreloc/clr/app.exe",
+   "imports": 45,
+   "covered": 45,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dll_rebase_noreloc/ok/app.exe",
+   "imports": 45,
+   "covered": 45,
+   "pct": 100.0
+  },
+  {
+   "program": "build/dll_rebase_noreloc/stripped/app.exe",
+   "imports": 45,
+   "covered": 45,
    "pct": 100.0
   },
   {
@@ -2619,6 +2661,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_fileex_probe.exe",
+   "imports": 61,
+   "covered": 61,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_fileinfo_x86_64/probe.exe",
+   "imports": 69,
+   "covered": 69,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_files_time_probe.exe",
    "imports": 68,
    "covered": 68,
@@ -2691,9 +2745,39 @@
    "pct": 100.0
   },
   {
+   "program": "build/msvcrt_concrt/x86_64/probe.exe",
+   "imports": 72,
+   "covered": 72,
+   "pct": 100.0
+  },
+  {
+   "program": "build/msvcrt_crtint/probe.exe",
+   "imports": 45,
+   "covered": 45,
+   "pct": 100.0
+  },
+  {
+   "program": "build/msvcrt_cxx110/probe.exe",
+   "imports": 41,
+   "covered": 41,
+   "pct": 100.0
+  },
+  {
+   "program": "build/msvcrt_fmt110/probe.exe",
+   "imports": 19,
+   "covered": 19,
+   "pct": 100.0
+  },
+  {
    "program": "build/msvcrt_undname_probe.exe",
    "imports": 58,
    "covered": 58,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ncrypt_probe.exe",
+   "imports": 64,
+   "covered": 64,
    "pct": 100.0
   },
   {
@@ -2718,6 +2802,18 @@
    "program": "build/ntdll_time_x86_64/probe.exe",
    "imports": 49,
    "covered": 49,
+   "pct": 100.0
+  },
+  {
+   "program": "build/oleaut32_errorinfo_work/name.exe",
+   "imports": 54,
+   "covered": 54,
+   "pct": 100.0
+  },
+  {
+   "program": "build/oleaut32_errorinfo_work/ord.exe",
+   "imports": 54,
+   "covered": 54,
    "pct": 100.0
   },
   {
@@ -2958,6 +3054,12 @@
    "program": "build/win32_gaps4/x86_64/probe.exe",
    "imports": 105,
    "covered": 105,
+   "pct": 100.0
+  },
+  {
+   "program": "build/win32_gaps5/x86_64/probe.exe",
+   "imports": 86,
+   "covered": 86,
    "pct": 100.0
   },
   {
@@ -3633,6 +3735,7 @@
    "_controlfp",
    "_controlfp_s",
    "_copysign",
+   "_copysignf",
    "_create_locale",
    "_crt_at_quick_exit",
    "_crt_atexit",
@@ -3681,6 +3784,7 @@
    "_finite",
    "_finitef",
    "_flsbuf",
+   "_flushall",
    "_fmode",
    "_fpclass",
    "_fpreset",
@@ -3723,6 +3827,7 @@
    "_hypot",
    "_hypotf",
    "_i64toa",
+   "_i64tow_s",
    "_initialize_narrow_environment",
    "_initialize_onexit_table",
    "_initialize_wide_environment",
@@ -3738,8 +3843,10 @@
    "_isctype",
    "_ismbblead",
    "_isnan",
+   "_isnanf",
    "_itoa",
    "_itoa_s",
+   "_itow_s",
    "_kbhit",
    "_ldclass",
    "_ldpcomp",
@@ -3757,6 +3864,7 @@
    "_lseek",
    "_lseeki64",
    "_ltoa",
+   "_ltow_s",
    "_makepath",
    "_makepath_s",
    "_malloc_base",
@@ -3786,12 +3894,14 @@
    "_putenv",
    "_putenv_s",
    "_putwch",
+   "_putws",
    "_read",
    "_realloc_base",
    "_realloc_crt",
    "_recalloc",
    "_register_onexit_function",
    "_register_thread_local_exe_atexit_callback",
+   "_resetstkoflw",
    "_rmdir",
    "_scalb",
    "_seh_filter_dll",
@@ -3850,7 +3960,9 @@
    "_tzname",
    "_tzset",
    "_ui64toa",
+   "_ui64tow_s",
    "_ultoa",
+   "_ultow_s",
    "_umask",
    "_umask_s",
    "_ungetch",
@@ -3873,6 +3985,7 @@
    "_wchmod",
    "_wcmdln",
    "_wcsdup",
+   "_wcserror",
    "_wcsicmp",
    "_wcslwr",
    "_wcslwr_s",
@@ -4405,6 +4518,7 @@
    "NtContinue",
    "NtDelayExecution",
    "NtQueryPerformanceCounter",
+   "NtQuerySystemInformation",
    "NtQueryTimerResolution",
    "NtSetTimerResolution",
    "NtWriteFile",
@@ -4425,6 +4539,7 @@
    "RtlUnwindEx",
    "RtlVerifyVersionInfo",
    "RtlVirtualUnwind",
+   "ZwQuerySystemInformation",
    "__chkstk",
    "_alloca_probe",
    "_chkstk"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # S8 SEH. (1) An unhandled host fault (MinGW probe) ends in the runtime's crash report: the
-# exception code, RIP and RVA, stdout kept, the process killed by SIGSEGV (status 139). An
+# exception code, RIP and RVA, stdout kept, the process ends with the exception code as its status, as on Windows. An
 # UnhandledExceptionFilter set by the program runs first. (2) C __try/__except/__finally and
 # RaiseException (tests/core_seh_try_probe.c, compiled by clang for the mingw target because gcc
 # has no __try; skipped when clang is missing). (3) tests/core_seh_veh_probe.c: chained and v2
@@ -38,12 +38,12 @@ check "plain fault: stdout written before the fault" "$(grep -qx before "$work/c
 check "plain fault: report names exception 0xc0000005" "$(grep -q 'unhandled exception 0xc0000005' "$work/crash.err"; echo $?)"
 check "plain fault: report gives RIP and RVA in the PE image" \
     "$(grep -Eq 'rip=0x[0-9a-f]+ in PE image, rva=0x[0-9a-f]+' "$work/crash.err"; echo $?)"
-check "plain fault: process ends by SIGSEGV (status 139)" "$([ "$rc" = 139 ]; echo $?)"
+check "plain fault: exit status is the exception code (0xc0000005 & 0xff)" "$([ "$rc" = 5 ]; echo $?)"
 
 (ulimit -c 0; "$work/crash" filter >"$work/filter.out" 2>"$work/filter.err"); rc=$?
 check "filter: UnhandledExceptionFilter runs first" "$(grep -qx 'filter code=c0000005' "$work/filter.out"; echo $?)"
 check "filter: report still printed after the filter" "$(grep -Eq 'rva=0x' "$work/filter.err"; echo $?)"
-check "filter: process ends by SIGSEGV (status 139)" "$([ "$rc" = 139 ]; echo $?)"
+check "filter: exit status is the exception code (0xc0000005 & 0xff)" "$([ "$rc" = 5 ]; echo $?)"
 
 # ---- (2) C structured exceptions: clang-built probe ------------------------------------------
 if ! command -v clang >/dev/null 2>&1; then

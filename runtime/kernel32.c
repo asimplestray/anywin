@@ -1086,6 +1086,8 @@ API(kernel32, BOOL, WriteFile, (HANDLE h, const void *buf, DWORD n, DWORD *writt
 /* sync.c hooks: CloseHandle of H_FILE / H_FIND / H_MAPPING, H_PROCESS, and waits */
 void aw_file_close(aw_object *o)
 {
+    if (aw_obj_type(o) == H_FILE)
+        aw_pipe_release(o); /* first: a pending ConnectNamedPipe may still set the descriptor */
     int fd = aw_obj_fd(o);
     char **path = aw_obj_path(o);
     if (aw_obj_type(o) == H_FILE) {

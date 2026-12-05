@@ -20,6 +20,7 @@
 #include "modules.h"
 #include "k32.h"
 #include <signal.h>
+#include <sys/mman.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -1150,13 +1151,15 @@ static void seh_fault(int sig, siginfo_t *si, void *uc)
 
 void aw_seh_init(void)
 {
-    size_t sz = 256 * 1024;
+    size_t sz = AW_SIGSTACK_SIZE;
     stack_t ss;
     memset(&ss, 0, sizeof ss);
-    ss.ss_sp = malloc(sz);
-    ss.ss_size = ss.ss_sp ? sz : 0;
-    if (ss.ss_sp)
+    void *p = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p != MAP_FAILED) {
+        ss.ss_sp = p;
+        ss.ss_size = sz;
         sigaltstack(&ss, NULL);
+    }
 
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);

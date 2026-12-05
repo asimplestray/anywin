@@ -37,6 +37,17 @@
 #define AW_THISCALL __attribute__((ms_abi))
 #endif
 
+/* Each thread's signal stack. A fault's exception dispatch runs there, and with it whatever the
+ * program's handlers do: a managed runtime compiles and runs its catch and filter code during the
+ * dispatch, which on Windows runs on the thread's stack. So it is as large as a thread stack
+ * usually is; it is reserved address space (MAP_NORESERVE), only the pages a dispatch touches
+ * cost memory. x86 address space is scarce: smaller there. */
+#if AW_X86
+#define AW_SIGSTACK_SIZE ((size_t)1 << 20)
+#else
+#define AW_SIGSTACK_SIZE ((size_t)8 << 20)
+#endif
+
 /* An explicit alignment pad that only the x86-64 layout has (pointer-sized members follow it) */
 #if AW_X86
 #define AW_PAD64(name)

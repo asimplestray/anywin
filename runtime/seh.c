@@ -15,6 +15,7 @@
 #include "modules.h"
 #include "k32.h"
 #include <signal.h>
+#include <sys/mman.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -104,14 +105,19 @@ typedef struct {
  *   - RtlAddFunctionTable (stk_kernel.c): a fixed table, identified by its address.
  *   - RtlAddGrowableFunctionTable (below): the caller keeps the array, sorted, and appends to it,
  *     publishing each new count with RtlGrowFunctionTable; identified by a handle (the record).
+ *   - RtlInstallFunctionTableCallback (below): a range whose entries a callback hands out one pc
+ *     at a time (a managed runtime's code heaps); identified by the TableIdentifier (low bits 3).
  * A table covers [lo, hi): the growable range as given, or the span of a fixed table's entries,
  * so a lookup skips tables whose range does not hold the pc. A JIT registers one table per code
  * chunk, so the list grows without a fixed limit. */
+typedef RUNTIME_FUNCTION *(WINAPI *func_table_callback)(uint64_t pc, void *context);
 typedef struct dyn_table {
     struct dyn_table *next;
-    const RUNTIME_FUNCTION *tab;
+    const RUNTIME_FUNCTION *tab; /* the TableIdentifier for a callback table */
     uint32_t n;
     uint64_t base, lo, hi;
+    func_table_callback callback;
+    void *context;
 } dyn_table;
 static dyn_table *dyn_list;
 static pthread_mutex_t dyn_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -173,10 +179,19 @@ int aw_seh_delete_function_table(const void *table)
 static int dyn_img_of(uint64_t pc, IMG *im)
 {
     int found = 0;
+    func_table_callback cb = NULL;
+    void *cb_ctx = NULL;
+    uint64_t cb_base = 0;
     pthread_mutex_lock(&dyn_lock);
     for (const dyn_table *d = dyn_list; d && !found; d = d->next) {
         if (pc < d->lo || pc >= d->hi)
             continue;
+        if (d->callback) { /* asked outside the lock: the callback takes the JIT's own locks */
+            cb = d->callback;
+            cb_ctx = d->context;
+            cb_base = d->base;
+            break;
+        }
         uint32_t rva = (uint32_t)(pc - d->base);
         for (uint32_t k = 0; k < d->n; k++)
             if (rva >= d->tab[k].BeginAddress && rva < d->tab[k].EndAddress) {
@@ -188,7 +203,34 @@ static int dyn_img_of(uint64_t pc, IMG *im)
             }
     }
     pthread_mutex_unlock(&dyn_lock);
+    if (cb) {
+        /* the range is the callback's whether or not it knows the pc: no entry is a leaf frame */
+        RUNTIME_FUNCTION *rf = cb(pc, cb_ctx);
+        im->base = cb_base;
+        im->pdata = rf;
+        im->n = rf ? 1 : 0;
+        found = 1;
+    }
     return found;
+}
+
+/* RtlInstallFunctionTableCallback: the entries of [base, base + length) come from callback(pc,
+ * context), their RVAs relative to base. TableIdentifier must have its two low bits set; it is what
+ * RtlDeleteFunctionTable takes. The out-of-process DLL (for debuggers) is not used. */
+API(kernel32, uint8_t, RtlInstallFunctionTableCallback,
+    (uint64_t id, uint64_t base, DWORD length, func_table_callback callback, void *context, const WCHAR *dll))
+{
+    (void)dll;
+    if ((id & 3) != 3 || !length || !callback) {
+        aw_set_last_error(87); /* ERROR_INVALID_PARAMETER */
+        return 0;
+    }
+    dyn_table *t = dyn_add((const RUNTIME_FUNCTION *)(uintptr_t)id, 0, base, base, base + length);
+    if (!t)
+        return 0;
+    t->context = context;
+    __atomic_store_n(&t->callback, callback, __ATOMIC_RELEASE);
+    return 1;
 }
 
 /* Windows 8+: RVAs are relative to RangeBase; returns an NTSTATUS */
@@ -498,25 +540,78 @@ static int seh_step(const CONTEXT *cur, int call_site, FRAME *f)
 #define STATUS_UNWIND 0xC0000027u
 
 typedef struct CONT {
-    struct CONT *prev;      /* active calls, innermost first */
     const struct CONT *next;
     const CONTEXT *ctx;
-    int site, sig;          /* ctx.Rip is a return address; the dispatch runs on the signal stack */
+    int site, sig;          /* ctx.Rip is a return address; a fault's dispatch */
 } CONT;
-static __thread CONT *ktop;
-static __thread int seh_busy; /* a fault is being dispatched: a fault inside is reported, not dispatched */
+/* The handler calls in progress, innermost last. The records live in the callers' frames; the
+ * list of them is kept here, with what deciding their fate needs, because code may leave a
+ * dispatch without coming back (a managed runtime restoring a context after a catch block on its
+ * own): the records it left behind are dead stack, dropped (kprune) without being read. */
+#define KMAX 256
+static __thread struct {
+    CONT *k;
+    int alt, sig; /* the record is on the signal stack; it is a fault's dispatch */
+} kstk[KMAX];
+static __thread int kdepth;
+#define ktop (kdepth ? kstk[kdepth - 1].k : (CONT *)NULL)
+/* a fault is being dispatched on the signal stack, or the crash report walks the stack: a fault
+ * inside is reported, not dispatched */
+static __thread int seh_busy;
 
-extern uint64_t aw_seh_call(void *fn, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
-extern char aw_seh_call_ret[];
+extern uint64_t aw_seh_call_k(void *fn, uint64_t a, uint64_t b, uint64_t c, uint64_t d, const void *cont);
+extern char aw_seh_call_ret[], aw_seh_call_k_base[];
+extern const RUNTIME_FUNCTION aw_seh_call_pdata[1];
+#define aw_seh_call(fn, a, b, c, d) aw_seh_call_k(fn, a, b, c, d, NULL)
 
-/* aw_seh_call(fn, a, b, c, d): fn(a, b, c, d) with the Windows x64 convention */
-__asm__(".text\n"
-        ".globl aw_seh_call\n"
-        "aw_seh_call:\n"
+/* aw_seh_call_k(fn, a, b, c, d, cont): fn(a, b, c, d) with the Windows x64 convention. The frame
+ * also holds cont's nonvolatile registers and a machine frame with its Rip and Rsp, and its unwind
+ * data restores them: code that unwinds out of a handler on its own (a managed runtime walking
+ * its stack from inside its exception handler, for a garbage collection) goes from here straight
+ * to the context the dispatch started from, as it goes through the dispatcher's frames on Windows
+ * (KiUserExceptionDispatcher). The runtime's own walk does the same with its records (CONT).
+ * Layout from the stack pointer at the call: 0x20 home space, rbx rbp rsi rdi r12-r15 at 0x20,
+ * xmm6-xmm15 at 0x60, the machine frame (Rip, Cs, EFlags, Rsp, Ss) at 0x100. A NULL cont gives
+ * Rip 0, where an unwind ends. */
+__asm__(".text\n\t.p2align 4\n"
+        ".globl aw_seh_call_k_base\n"
+        "aw_seh_call_k_base:\n"
+        ".globl aw_seh_call_k\n"
+        "aw_seh_call_k:\n"
         "\tpush %rbp\n"
         "\tmov %rsp, %rbp\n"
-        "\tsub $0x20, %rsp\n"
-        "\tmov %rdi, %rax\n"
+        "\tsub $0x130, %rsp\n"
+        "\tand $-16, %rsp\n"
+        "\ttest %r9, %r9\n"
+        "\tjz 2f\n"
+        "\tmov 0x90(%r9), %rax\n\tmov %rax, 0x20(%rsp)\n"
+        "\tmov 0xa0(%r9), %rax\n\tmov %rax, 0x28(%rsp)\n"
+        "\tmov 0xa8(%r9), %rax\n\tmov %rax, 0x30(%rsp)\n"
+        "\tmov 0xb0(%r9), %rax\n\tmov %rax, 0x38(%rsp)\n"
+        "\tmov 0xd8(%r9), %rax\n\tmov %rax, 0x40(%rsp)\n"
+        "\tmov 0xe0(%r9), %rax\n\tmov %rax, 0x48(%rsp)\n"
+        "\tmov 0xe8(%r9), %rax\n\tmov %rax, 0x50(%rsp)\n"
+        "\tmov 0xf0(%r9), %rax\n\tmov %rax, 0x58(%rsp)\n"
+        "\tmovups 0x200(%r9), %xmm0\n\tmovaps %xmm0, 0x60(%rsp)\n"
+        "\tmovups 0x210(%r9), %xmm0\n\tmovaps %xmm0, 0x70(%rsp)\n"
+        "\tmovups 0x220(%r9), %xmm0\n\tmovaps %xmm0, 0x80(%rsp)\n"
+        "\tmovups 0x230(%r9), %xmm0\n\tmovaps %xmm0, 0x90(%rsp)\n"
+        "\tmovups 0x240(%r9), %xmm0\n\tmovaps %xmm0, 0xa0(%rsp)\n"
+        "\tmovups 0x250(%r9), %xmm0\n\tmovaps %xmm0, 0xb0(%rsp)\n"
+        "\tmovups 0x260(%r9), %xmm0\n\tmovaps %xmm0, 0xc0(%rsp)\n"
+        "\tmovups 0x270(%r9), %xmm0\n\tmovaps %xmm0, 0xd0(%rsp)\n"
+        "\tmovups 0x280(%r9), %xmm0\n\tmovaps %xmm0, 0xe0(%rsp)\n"
+        "\tmovups 0x290(%r9), %xmm0\n\tmovaps %xmm0, 0xf0(%rsp)\n"
+        "\tmov 0xf8(%r9), %rax\n\tmov %rax, 0x100(%rsp)\n"
+        "\tmovq $0x33, 0x108(%rsp)\n"
+        "\tmov 0x44(%r9), %eax\n\tmov %rax, 0x110(%rsp)\n"
+        "\tmov 0x98(%r9), %rax\n\tmov %rax, 0x118(%rsp)\n"
+        "\tmovq $0x2b, 0x120(%rsp)\n"
+        "\tjmp 3f\n"
+        "2:\txor %eax, %eax\n"
+        "\tmov %rax, 0x100(%rsp)\n"
+        "\tmov %rax, 0x118(%rsp)\n"
+        "3:\tmov %rdi, %rax\n"
         "\tmov %rcx, %r10\n"
         "\tmov %rsi, %rcx\n"
         "\tmov %r8, %r9\n"
@@ -524,29 +619,94 @@ __asm__(".text\n"
         "\tcall *%rax\n"
         ".globl aw_seh_call_ret\n"
         "aw_seh_call_ret:\n"
-        "\tleave\n"
-        "\tret\n");
+        "\tmov %rbp, %rsp\n"
+        "\tpop %rbp\n"
+        "\tret\n"
+        ".Lsc_end:\n"
+        "\t.p2align 2\n"
+        ".Lsc_unwind:\n"
+        "\t.byte 0x01, 0, 39, 0\n" /* v1, no prolog, 39 slots */
+        "\t.byte 0, 0x34\n\t.short 0x20/8\n"  /* SAVE_NONVOL rbx */
+        "\t.byte 0, 0x54\n\t.short 0x28/8\n"  /* rbp */
+        "\t.byte 0, 0x64\n\t.short 0x30/8\n"  /* rsi */
+        "\t.byte 0, 0x74\n\t.short 0x38/8\n"  /* rdi */
+        "\t.byte 0, 0xc4\n\t.short 0x40/8\n"  /* r12 */
+        "\t.byte 0, 0xd4\n\t.short 0x48/8\n"  /* r13 */
+        "\t.byte 0, 0xe4\n\t.short 0x50/8\n"  /* r14 */
+        "\t.byte 0, 0xf4\n\t.short 0x58/8\n"  /* r15 */
+        "\t.byte 0, 0x68\n\t.short 0x60/16\n" /* SAVE_XMM128 xmm6 */
+        "\t.byte 0, 0x78\n\t.short 0x70/16\n"
+        "\t.byte 0, 0x88\n\t.short 0x80/16\n"
+        "\t.byte 0, 0x98\n\t.short 0x90/16\n"
+        "\t.byte 0, 0xa8\n\t.short 0xa0/16\n"
+        "\t.byte 0, 0xb8\n\t.short 0xb0/16\n"
+        "\t.byte 0, 0xc8\n\t.short 0xc0/16\n"
+        "\t.byte 0, 0xd8\n\t.short 0xd0/16\n"
+        "\t.byte 0, 0xe8\n\t.short 0xe0/16\n"
+        "\t.byte 0, 0xf8\n\t.short 0xf0/16\n" /* xmm15 */
+        "\t.byte 0, 0x01\n\t.short 0x100/8\n" /* ALLOC_LARGE 0x100 */
+        "\t.byte 0, 0x0a\n"                    /* PUSH_MACHFRAME */
+        "\t.byte 0, 0\n"                       /* (pad to an even count) */
+        "\t.p2align 2\n"
+        ".globl aw_seh_call_pdata\n"
+        "aw_seh_call_pdata:\n"
+        "\t.long 0, .Lsc_end - aw_seh_call_k_base, .Lsc_unwind - aw_seh_call_k_base\n");
+
+static int alt_dispatch_active(void);
+static int on_altstack(uint64_t sp);
+
+/* drops the records below the stack pointer of the caller: frames that were left without return */
+static void kprune(void)
+{
+    if (!kdepth)
+        return;
+    volatile char here;
+    uint64_t sp = (uint64_t)(uintptr_t)&here;
+    int on_alt = on_altstack(sp);
+    while (kdepth) {
+        uint64_t k = (uint64_t)(uintptr_t)kstk[kdepth - 1].k;
+        int dead = kstk[kdepth - 1].alt ? (on_alt ? k < sp : !alt_dispatch_active()) : (!on_alt && k < sp);
+        if (!dead)
+            break;
+        kdepth--;
+    }
+}
+
+static int kpush(CONT *k, int sig)
+{
+    kprune();
+    if (kdepth == KMAX)
+        return 0; /* nested beyond reason: the walk from inside stops at this call */
+    kstk[kdepth].k = k;
+    kstk[kdepth].alt = alt_dispatch_active();
+    kstk[kdepth].sig = sig;
+    return ++kdepth;
+}
 
 static int call_handler(void *fn, EXCEPTION_RECORD *rec, uint64_t frame, CONTEXT *ctx, DISPATCHER_CONTEXT *dc,
                         const CONTEXT *cont, int site, const CONT *next, int sig)
 {
-    CONT k = {ktop, next, cont, site, sig};
-    ktop = &k;
-    int r = (int)aw_seh_call(fn, (uint64_t)rec, frame, (uint64_t)ctx, (uint64_t)dc);
-    ktop = k.prev;
+    CONT k = {next, cont, site, sig};
+    int depth = kdepth, pushed = kpush(&k, sig);
+    int r = (int)aw_seh_call_k(fn, (uint64_t)rec, frame, (uint64_t)ctx, (uint64_t)dc, cont);
+    (void)depth;
+    if (pushed)
+        kdepth = pushed - 1;
     return r;
 }
 
 /* a call made by a handler (termination funclet, filter): same continuation as the handler's own */
 static uint64_t call_nested(void *fn, uint64_t a, uint64_t b, uint64_t c, uint64_t d)
 {
-    if (!ktop)
+    kprune();
+    if (!kdepth)
         return aw_seh_call(fn, a, b, c, d);
     CONT k = *ktop;
-    k.prev = ktop;
-    ktop = &k;
-    uint64_t r = aw_seh_call(fn, a, b, c, d);
-    ktop = k.prev;
+    int depth = kdepth, pushed = kpush(&k, kstk[kdepth - 1].sig);
+    uint64_t r = aw_seh_call_k(fn, a, b, c, d, k.ctx);
+    (void)depth;
+    if (pushed)
+        kdepth = pushed - 1;
     return r;
 }
 
@@ -560,6 +720,7 @@ static void walk_init(WALK *w, const CONTEXT *c, int site)
 {
     w->cur = *c;
     w->site = site;
+    kprune();
     w->k = ktop;
 }
 
@@ -618,6 +779,7 @@ static __thread struct {
 } alt_teb;
 /* the thread's own context while a fault's dispatch runs on the signal stack (aw_ctx_capture) */
 static __thread const CONTEXT *fault_ctx;
+static int alt_dispatch_active(void) { return alt_teb.active; }
 
 static void alt_teb_enter(void)
 {
@@ -649,13 +811,15 @@ static void abandon_below(uint64_t rsp)
     int on_alt = on_altstack(rsp);
     if (!on_alt)
         alt_teb_leave();
-    CONT *k = ktop;
-    while (k && (k->sig ? (on_alt ? (uint64_t)k < rsp : 1) : (!on_alt && (uint64_t)k < rsp)))
-        k = k->prev;
-    ktop = k;
+    while (kdepth) {
+        uint64_t k = (uint64_t)(uintptr_t)kstk[kdepth - 1].k;
+        if (!(kstk[kdepth - 1].alt ? (on_alt ? k < rsp : 1) : (!on_alt && k < rsp)))
+            break;
+        kdepth--;
+    }
     int sig = 0;
-    for (; k; k = k->prev)
-        sig |= k->sig;
+    for (int i = 0; i < kdepth; i++)
+        sig |= kstk[i].sig && kstk[i].alt;
     seh_busy = sig;
     if (!sig)
         fetch_fault_set = 0;
@@ -665,6 +829,130 @@ static void resume_ctx(const CONTEXT *c)
 {
     abandon_below(c->Rsp);
     aw_restore_context(c);
+}
+
+/* ---- unwind consolidation ------------------------------------------------------------------
+ * RtlUnwindEx with a STATUS_UNWIND_CONSOLIDATE record (the MSVC C++ runtime catching an
+ * exception: a DLL that links vcruntime statically does this for every catch): once the target
+ * frame is reached, ExceptionInformation[0](rec) is called, which runs the catch block and returns
+ * the address to continue at in the target frame. As in Windows (RcConsolidateFrames) it runs
+ * below the frames of the dispatch, so the thrown object in the thrower's frame is still intact,
+ * and a machine frame holding the target frame's Rip/Rsp (with the target's nonvolatile registers
+ * loaded) makes a walk from inside it (a rethrow, a nested exception) go straight back to the
+ * target frame. An unwind that started on the signal stack (a fault's dispatch) runs it on the
+ * thread's stack below the target frame instead. */
+#define STATUS_UNWIND_CONSOLIDATE 0x80000029u
+typedef struct {
+    CONTEXT ctx;              /* 0x000 the target frame's context */
+    uint64_t callback;        /* 0x4d0 */
+    uint64_t rec;             /* 0x4d8 */
+    uint64_t stack;           /* 0x4e0 rsp to run on, 0: the current stack */
+    EXCEPTION_RECORD rec_copy; /* when the record has to move off the signal stack */
+} __attribute__((aligned(16))) consolidate_info;
+_Static_assert(offsetof(consolidate_info, callback) == 0x4d0 && offsetof(consolidate_info, stack) == 0x4e0,
+               "consolidate_info");
+
+void aw_consolidate_tramp(consolidate_info *info) __attribute__((noreturn));
+void aw_consolidate_done(consolidate_info *info, uint64_t ip) __attribute__((used, noreturn));
+extern const RUNTIME_FUNCTION aw_consolidate_pdata[1];
+extern char aw_consolidate_base[];
+
+__asm__(".text\n\t.p2align 4\n"
+        ".globl aw_consolidate_base\n"
+        "aw_consolidate_base:\n"
+        ".globl aw_consolidate_tramp\n"
+        "aw_consolidate_tramp:\n"
+        "\tmov %rdi, %r11\n"
+        "\tmov 0x4e0(%r11), %rax\n"
+        "\ttest %rax, %rax\n"
+        "\tjz 1f\n"
+        "\tmov %rax, %rsp\n"
+        "1:\tpushq $0\n"               /* SS (entered with rsp = 8 mod 16) */
+        "\tpushq 0x98(%r11)\n"         /* RSP */
+        "\tpushq $0\n"                 /* EFLAGS */
+        "\tpushq $0\n"                 /* CS */
+        "\tpushq 0xf8(%r11)\n"         /* RIP */
+        ".Lcs_mach:\n"
+        "\tsub $0x30, %rsp\n"
+        ".Lcs_prolog:\n"
+        "\tmov %r11, 0x20(%rsp)\n"
+        "\tmov 0x90(%r11), %rbx\n"
+        "\tmov 0xa0(%r11), %rbp\n"
+        "\tmov 0xa8(%r11), %rsi\n"
+        "\tmov 0xb0(%r11), %rdi\n"
+        "\tmov 0xd8(%r11), %r12\n"
+        "\tmov 0xe0(%r11), %r13\n"
+        "\tmov 0xe8(%r11), %r14\n"
+        "\tmov 0xf0(%r11), %r15\n"
+        "\tmovups 0x200(%r11), %xmm6\n"
+        "\tmovups 0x210(%r11), %xmm7\n"
+        "\tmovups 0x220(%r11), %xmm8\n"
+        "\tmovups 0x230(%r11), %xmm9\n"
+        "\tmovups 0x240(%r11), %xmm10\n"
+        "\tmovups 0x250(%r11), %xmm11\n"
+        "\tmovups 0x260(%r11), %xmm12\n"
+        "\tmovups 0x270(%r11), %xmm13\n"
+        "\tmovups 0x280(%r11), %xmm14\n"
+        "\tmovups 0x290(%r11), %xmm15\n"
+        "\tmov 0x4d8(%r11), %rcx\n"
+        "\tcall *0x4d0(%r11)\n"
+        "\tmov 0x20(%rsp), %rdi\n"
+        "\tmov %rax, %rsi\n"
+        "\tcall aw_consolidate_done\n"
+        "\tint3\n"
+        ".Lcs_end:\n"
+        "\t.p2align 2\n"
+        ".Lcs_unwind:\n"
+        "\t.byte 0x01, .Lcs_prolog - aw_consolidate_base, 2, 0\n" /* v1, no handler */
+        "\t.byte .Lcs_prolog - aw_consolidate_base, 0x52\n"     /* ALLOC_SMALL 0x30 */
+        "\t.byte .Lcs_mach - aw_consolidate_base, 0x0a\n"       /* PUSH_MACHFRAME */
+        "\t.p2align 2\n"
+        ".globl aw_consolidate_pdata\n"
+        "aw_consolidate_pdata:\n"
+        "\t.long 0, .Lcs_end - aw_consolidate_base, .Lcs_unwind - aw_consolidate_base\n");
+
+static pthread_once_t consolidate_once = PTHREAD_ONCE_INIT;
+static void consolidate_register(void)
+{
+    if (!aw_seh_add_function_table(aw_consolidate_pdata, 1, (uint64_t)(uintptr_t)aw_consolidate_base))
+        aw_fatal("cannot register the unwind consolidation trampoline");
+}
+
+void aw_consolidate_done(consolidate_info *info, uint64_t ip)
+{
+    CONTEXT c = info->ctx;
+    c.Rip = ip;
+    resume_ctx(&c);
+    __builtin_unreachable();
+}
+
+static int is_consolidate(const EXCEPTION_RECORD *rec)
+{
+    return rec && rec->ExceptionCode == STATUS_UNWIND_CONSOLIDATE && rec->NumberParameters >= 1 &&
+           rec->ExceptionInformation[0];
+}
+
+static void __attribute__((noreturn)) consolidate(const CONTEXT *target, EXCEPTION_RECORD *rec)
+{
+    pthread_once(&consolidate_once, consolidate_register);
+    consolidate_info local, *info = &local;
+    volatile char here;
+    if (on_altstack((uint64_t)(uintptr_t)&here)) {
+        /* below the target frame on the thread's stack: what lies there is dead */
+        uint64_t blk = (target->Rsp - 0x200 - sizeof(consolidate_info)) & ~(uint64_t)63;
+        info = (consolidate_info *)(uintptr_t)blk;
+        info->rec_copy = *rec;
+        rec = &info->rec_copy;
+        info->stack = blk - 8;
+    } else {
+        info->stack = 0;
+    }
+    info->ctx = *target;
+    info->callback = rec->ExceptionInformation[0];
+    info->rec = (uint64_t)(uintptr_t)rec;
+    if (info->stack)
+        abandon_below(info->stack);
+    aw_consolidate_tramp(info);
 }
 
 /* ---- RtlUnwindEx: second pass --------------------------------------------------------- */
@@ -700,7 +988,10 @@ static void unwind_run(uint64_t target, uint64_t target_ip, EXCEPTION_RECORD *re
         FRAME f;
         if (!walk_step(&w, &f))
             break;
-        if (target && f.est > target) {
+        /* frames on one stack are ordered; an unwind that starts in a handler running on the
+         * signal stack (a fault's dispatch) crosses over to the thread's stack, which can lie
+         * below or above it */
+        if (target && f.est > target && on_altstack(f.est) == on_altstack(target)) {
             fprintf(stderr, "[anywin] RtlUnwindEx: invalid unwind target %#llx (passed frame %#llx)\n",
                     (unsigned long long)target, (unsigned long long)f.est);
             aw_fatal("RtlUnwindEx: invalid unwind target");
@@ -720,6 +1011,8 @@ static void unwind_run(uint64_t target, uint64_t target_ip, EXCEPTION_RECORD *re
                 return;
             }
             w.cur.Rax = retval;
+            if (is_consolidate(rec)) /* the callback gives the address to continue at */
+                consolidate(&w.cur, rec);
             w.cur.Rip = target_ip;
             resume_ctx(&w.cur);
         }
@@ -901,7 +1194,9 @@ AW_EXPORT_ENTRY(kernel32, "RtlCaptureContext", __aw_kernel32_RtlCaptureContext)
 
 API(ntdll, void, RtlRestoreContext, (CONTEXT * ctx, void *rec))
 {
-    (void)rec; /* only STATUS_UNWIND_CONSOLIDATE records ask for more than a plain restore */
+    /* a STATUS_UNWIND_CONSOLIDATE record: its callback runs first and gives the Rip */
+    if (is_consolidate(rec))
+        consolidate(ctx, rec);
     resume_ctx(ctx);
 }
 ALIAS(kernel32, RtlRestoreContext, __aw_ntdll_RtlRestoreContext)
@@ -1154,7 +1449,7 @@ __asm__(".text\n"
         "\tmov %rcx, 0x80(%rsp)\n"
         "\tmov %rdx, 0x88(%rsp)\n"
         "\tmov %rbx, 0x90(%rsp)\n"
-        "\tlea 0x10(%rbp), %rax\n"
+        "\tlea 0x8(%rbp), %rax\n"         /* Rsp: at the return address (aw_raise_site) */
         "\tmov %rax, 0x98(%rsp)\n"
         "\tmov (%rbp), %rax\n"
         "\tmov %rax, 0xa0(%rsp)\n"
@@ -1168,7 +1463,7 @@ __asm__(".text\n"
         "\tmov %r13, 0xe0(%rsp)\n"
         "\tmov %r14, 0xe8(%rsp)\n"
         "\tmov %r15, 0xf0(%rsp)\n"
-        "\tmov 8(%rbp), %rax\n"
+        "\tlea aw_raise_site+1(%rip), %rax\n"
         "\tmov %rax, 0xf8(%rsp)\n"
         "\tfxsave 0x100(%rsp)\n"
         "\tmov %rcx, 0x4d0(%rsp)\n"
@@ -1179,6 +1474,27 @@ __asm__(".text\n"
         "\tlea 0x4d0(%rsp), %rsi\n"
         "\tcall aw_seh_raise_c\n"
         "\thlt\n");
+
+/* The context RaiseException dispatches starts inside RaiseException, as on Windows (in
+ * KERNELBASE), not at its caller: handlers tell an exception raised on purpose from a fault in the
+ * calling code by that (a managed runtime treats a fault whose address is in its own DLL as its own
+ * crash). aw_raise_site+1 is that address: unwind data without codes, the return address at Rsp, and
+ * a `ret` there, so a handler that continues execution returns from RaiseException. */
+extern char aw_raise_site[];
+extern const RUNTIME_FUNCTION aw_raise_pdata[1];
+__asm__(".text\n\t.p2align 4\n"
+        ".globl aw_raise_site\n"
+        "aw_raise_site:\n"
+        "\tnop\n\tret\n"         /* resuming the context (a handler continued execution) returns */
+        "\tint3\n\tint3\n"
+        ".Lrs_end:\n"
+        "\t.p2align 2\n"
+        ".Lrs_unwind:\n"
+        "\t.byte 0x01, 0, 0, 0\n" /* v1, no prolog, no codes */
+        "\t.p2align 2\n"
+        ".globl aw_raise_pdata\n"
+        "aw_raise_pdata:\n"
+        "\t.long 0, .Lrs_end - aw_raise_site, .Lrs_unwind - aw_raise_site\n");
 
 /* Resumes the context: loads every register it saved and jumps to Rip (RtlRestoreContext). */
 __asm__(".text\n"
@@ -1223,7 +1539,8 @@ void aw_seh_raise_c(CONTEXT *ctx, const uint64_t *a)
     CONTEXT resume;
     if (dispatch(&rec, ctx, 1, &resume) || unhandled(&rec, ctx, &resume))
         aw_restore_context(&resume);
-    fprintf(stderr, "[anywin] unhandled exception %#x at %p\n", rec.ExceptionCode, rec.ExceptionAddress);
+    fprintf(stderr, "[anywin] unhandled exception %#x raised from %p\n", rec.ExceptionCode,
+            (void *)*(const uint64_t *)ctx->Rsp);
     fprintf(stderr, "[anywin] backtrace (PE frames):\n");
     print_backtrace(ctx);
     fflush(stderr);
@@ -1414,6 +1731,155 @@ void aw_seh_print_backtrace(void *uc_)
  * (the ucontext is rewritten and the kernel restores it), 0 when the fault is unhandled: the
  * caller (start.c) then prints the RIP/RVA report and terminates with the signal. */
 void aw_crash_report(int sig, siginfo_t *si, void *uc_);
+int aw_vmem_contains(uintptr_t addr); /* k32_mem.c */
+
+/* ---- a fault's dispatch on the thread's own stack -------------------------------------------
+ * As on Windows (KiUserExceptionDispatcher), a fault is dispatched on the stack of the thread that
+ * faulted, below its stack pointer: the signal handler only copies the context and the record
+ * there and returns into aw_seh_fault_tramp, which runs the dispatch as ordinary code. Handlers
+ * then run on the stack the TEB names, and code that leaves the dispatch on its own (a managed
+ * runtime restoring the context after a catch itself, never calling back) lands on the stack it
+ * left. A fault inside a handler is dispatched the same way, nested. The signal stack is still
+ * used for a stack overflow and for a stack that is not a Win32 thread's. */
+typedef struct {
+    CONTEXT ctx;
+    EXCEPTION_RECORD rec;
+    ucontext_t uc; /* for the report when nothing handles the fault */
+    struct _libc_fpstate fp;
+    siginfo_t si;
+    uint64_t fetch_pc;
+    int fetch, sig, winsig;
+} __attribute__((aligned(64))) fault_frame;
+
+/* the dispatches on the thread's stack in progress, innermost last; one whose frame is below the
+ * stack pointer of a new fault was left without return (see kstk) */
+#define FMAX 16
+static __thread uint64_t fstk[FMAX];
+static __thread int fdepth;
+
+static int fault_depth(uint64_t rsp)
+{
+    while (fdepth && fstk[fdepth - 1] < rsp)
+        fdepth--;
+    return fdepth;
+}
+
+void aw_seh_fault_tramp(void) __attribute__((noreturn));
+void aw_seh_fault_dispatch_c(fault_frame *f) __attribute__((used, noreturn));
+void aw_restore_full(const CONTEXT *c, uint64_t *iret) __attribute__((noreturn));
+
+/* aw_seh_fault_tramp: entered with rsp at the fault frame (64-byte aligned).
+ * aw_restore_full(ctx, iret): every integer register, the FPU/SSE state and, through iretq,
+ * Rip, EFlags and Rsp exactly (a fault resumed where it happened needs r11 and the flags) */
+__asm__(".text\n\t.p2align 4\n"
+        ".globl aw_seh_fault_tramp\n"
+        "aw_seh_fault_tramp:\n"
+        "\tmov %rsp, %rdi\n"
+        "\tcall aw_seh_fault_dispatch_c\n"
+        "\tud2\n"
+        "\t.p2align 4\n"
+        ".globl aw_restore_full\n"
+        "aw_restore_full:\n"
+        "\tfxrstor 0x100(%rdi)\n"
+        "\tmov %rsi, %rsp\n"
+        "\tmov 0x78(%rdi), %rax\n"
+        "\tmov 0x80(%rdi), %rcx\n"
+        "\tmov 0x88(%rdi), %rdx\n"
+        "\tmov 0x90(%rdi), %rbx\n"
+        "\tmov 0xa0(%rdi), %rbp\n"
+        "\tmov 0xa8(%rdi), %rsi\n"
+        "\tmov 0xb8(%rdi), %r8\n"
+        "\tmov 0xc0(%rdi), %r9\n"
+        "\tmov 0xc8(%rdi), %r10\n"
+        "\tmov 0xd0(%rdi), %r11\n"
+        "\tmov 0xd8(%rdi), %r12\n"
+        "\tmov 0xe0(%rdi), %r13\n"
+        "\tmov 0xe8(%rdi), %r14\n"
+        "\tmov 0xf0(%rdi), %r15\n"
+        "\tmov 0xb0(%rdi), %rdi\n"
+        "\tiretq\n");
+
+static void __attribute__((noreturn)) resume_full(const CONTEXT *c)
+{
+    uint64_t iret[5] __attribute__((aligned(16)));
+    uint16_t cs, ss;
+    __asm__ volatile("mov %%cs, %0\n\tmov %%ss, %1" : "=r"(cs), "=r"(ss));
+    iret[0] = c->Rip;
+    iret[1] = cs;
+    iret[2] = (c->EFlags & 0x254dd5u) | 0x202u; /* the flags user code may set */
+    iret[3] = c->Rsp;
+    iret[4] = ss;
+    abandon_below(c->Rsp);
+    aw_restore_full(c, iret);
+}
+
+void aw_seh_fault_dispatch_c(fault_frame *f)
+{
+    int fetch = fetch_fault_set, depth = fault_depth((uint64_t)(uintptr_t)f);
+    uint64_t fetch_pc = fetch_fault_pc;
+    fstk[depth] = (uint64_t)(uintptr_t)f; /* aw_seh_signal left room */
+    fdepth = depth + 1;
+    fetch_fault_set = f->fetch;
+    fetch_fault_pc = f->fetch_pc;
+    CONTEXT resume;
+    int resumed = dispatch(&f->rec, &f->ctx, 0, &resume);
+    if (!resumed)
+        resumed = unhandled(&f->rec, &f->ctx, &resume);
+    fdepth = depth;
+    fetch_fault_set = fetch;
+    fetch_fault_pc = fetch_pc;
+    if (resumed) {
+        uint64_t rip = (uint64_t)(uintptr_t)f->rec.ExceptionAddress;
+        inplace_rip = resume.Rip == rip ? rip : 0;
+        resume_full(&resume);
+    }
+    (void)aw_msvcrt_fault_signal(f->winsig);
+    fprintf(stderr, "[anywin] unhandled exception %#x\n", f->rec.ExceptionCode);
+    aw_crash_report(f->sig, &f->si, &f->uc);
+    fflush(NULL);
+    _exit((int)f->rec.ExceptionCode);
+}
+
+/* moves the dispatch of the fault in uc to the thread's stack; 0 when that stack cannot take it */
+static int thread_stack_dispatch(ucontext_t *uc, siginfo_t *si, int sig, int winsig, const CONTEXT *ctx,
+                                 const EXCEPTION_RECORD *rec)
+{
+    uint8_t *t = (uint8_t *)aw_teb_current();
+    uint64_t rsp = ctx->Rsp;
+    if (!t || on_altstack(rsp))
+        return 0;
+    uint64_t base = (uint64_t)(uintptr_t) * (void **)(t + AW_TEB_STACKBASE);
+    uint64_t lo = (uint64_t)(uintptr_t) * (void **)(t + AW_TEB_DEALLOCSTACK);
+    if (!lo)
+        lo = (uint64_t)(uintptr_t) * (void **)(t + AW_TEB_STACKLIMIT);
+    /* below the stack pointer and the red zone a System V function may use */
+    uint64_t at = (rsp - 128 - sizeof(fault_frame)) & ~(uint64_t)63;
+    if (rsp > base || at > rsp || at < lo + 0x10000)
+        return 0;
+    fault_frame *f = (fault_frame *)(uintptr_t)at;
+    f->ctx = *ctx;
+    f->rec = *rec;
+    f->si = *si;
+    memcpy(&f->uc, uc, sizeof *uc);
+    if (uc->uc_mcontext.fpregs) {
+        f->fp = *uc->uc_mcontext.fpregs;
+        f->uc.uc_mcontext.fpregs = &f->fp;
+    }
+    f->fetch = fetch_fault_set;
+    f->fetch_pc = fetch_fault_pc;
+    fetch_fault_set = 0;
+    f->sig = sig;
+    f->winsig = winsig;
+    uc->uc_mcontext.gregs[REG_RSP] = (greg_t)at;
+    uc->uc_mcontext.gregs[REG_RIP] = (greg_t)(uintptr_t)aw_seh_fault_tramp;
+    uc->uc_mcontext.gregs[REG_EFL] &= ~(greg_t)0x500; /* DF, TF */
+    if (uc->uc_mcontext.fpregs) { /* the dispatcher runs with the default FPU/SSE control */
+        uc->uc_mcontext.fpregs->cwd = 0x37f;
+        uc->uc_mcontext.fpregs->swd = 0;
+        uc->uc_mcontext.fpregs->mxcsr = 0x1f80;
+    }
+    return 1;
+}
 
 int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
 {
@@ -1431,7 +1897,14 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
     if (stk == 4)
         stk = -1; /* the stack's own committed page: never an overflow */
     if (seh_busy)
-        return 0; /* a fault while dispatching a fault: report it and stop */
+        return 0; /* a fault while dispatching a fault on the signal stack: report it and stop */
+    if (fault_depth(rsp)) {
+        /* inside a dispatch on the thread's stack: a handler's own code faulting is dispatched
+         * (nested, as on Windows); a fault in the dispatcher (a corrupt stack) is reported */
+        uint64_t pc = uc->uc_mcontext.gregs[REG_RIP];
+        if (fdepth >= FMAX || (aw_mod_find_addr(pc) < 0 && aw_vmem_contains(pc) != 1))
+            return 0;
+    }
     switch (sig) {
     case SIGSEGV:
     case SIGBUS:
@@ -1507,6 +1980,15 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
         fetch_fault_pc = rip;
     }
 
+    if (aw_debug) {
+        int mi = aw_mod_find_addr(rip);
+        const aw_module *m = mi >= 0 ? aw_mod_get(mi) : NULL;
+        aw_log("fault %#x at rip %#llx (%s+%#llx) addr %#llx rsp %#llx", code, (unsigned long long)rip,
+               m ? m->name : "?", m ? (unsigned long long)(rip - m->base) : 0ULL, (unsigned long long)addr,
+               (unsigned long long)rsp);
+    }
+    if (code != STATUS_STACK_OVERFLOW && thread_stack_dispatch(uc, si, sig, winsig, &ctx, &rec))
+        return 1;
     seh_busy = 1;
     fault_ctx = &ctx;
     alt_teb_enter();
@@ -1544,13 +2026,18 @@ static void seh_fault(int sig, siginfo_t *si, void *uc)
  * call (see the report); both route to aw_seh_signal. */
 void aw_seh_init(void)
 {
-    size_t sz = 256 * 1024;
+    if (!aw_seh_add_function_table(aw_raise_pdata, 1, (uint64_t)(uintptr_t)aw_raise_site) ||
+        !aw_seh_add_function_table(aw_seh_call_pdata, 1, (uint64_t)(uintptr_t)aw_seh_call_k_base))
+        aw_fatal("cannot register the exception dispatcher's unwind data");
+    size_t sz = AW_SIGSTACK_SIZE;
     stack_t ss;
     memset(&ss, 0, sizeof ss);
-    ss.ss_sp = malloc(sz);
-    ss.ss_size = ss.ss_sp ? sz : 0;
-    if (ss.ss_sp)
+    void *p = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p != MAP_FAILED) {
+        ss.ss_sp = p;
+        ss.ss_size = sz;
         sigaltstack(&ss, NULL);
+    }
 
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);

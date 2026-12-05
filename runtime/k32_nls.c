@@ -65,8 +65,12 @@ API(kernel32, int, LCMapStringEx,
 
 API(kernel32, int, GetLocaleInfoEx, (const WCHAR *locale, DWORD type, WCHAR *buf, int cch))
 {
-    (void)locale;
-    return __aw_kernel32_GetLocaleInfoW(LCID_EN_US, type, buf, cch);
+    DWORD lcid = aw_locale_from_name(locale);
+    if (!lcid) { /* a name this runtime does not have: as Windows, not a fallback to the default */
+        aw_set_last_error(87); /* ERROR_INVALID_PARAMETER */
+        return 0;
+    }
+    return aw_locale_info(lcid, type, buf, cch);
 }
 
 /* ---- ANSI versions ---------------------------------------------------------------------

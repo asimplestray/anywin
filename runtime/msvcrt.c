@@ -51,11 +51,15 @@ typedef aw_file aw_iob3[3];
 extern void WINAPI __aw_kernel32_InitializeCriticalSection(void *cs);
 extern void WINAPI __aw_kernel32_DeleteCriticalSection(void *cs);
 #define AW_CS_SIZE 40
+/* streams allocated outside _iob and not yet deleted: _flushall counts them */
+static int heap_streams;
 aw_file *aw_file_new(void)
 {
     aw_file *f = calloc(1, sizeof(aw_file) + AW_CS_SIZE);
-    if (f)
+    if (f) {
         __aw_kernel32_InitializeCriticalSection(f + 1);
+        __atomic_add_fetch(&heap_streams, 1, __ATOMIC_RELAXED);
+    }
     return f;
 }
 void aw_file_delete(aw_file *f)
@@ -63,6 +67,7 @@ void aw_file_delete(aw_file *f)
     if (!f)
         return;
     __aw_kernel32_DeleteCriticalSection(f + 1);
+    __atomic_sub_fetch(&heap_streams, 1, __ATOMIC_RELAXED);
     free(f);
 }
 
@@ -607,6 +612,34 @@ API(msvcrt, int, putchar, (int c))
 API(msvcrt, int, puts, (const char *s))
 {
     return puts(s);
+}
+
+/* _putws: the wide string as UTF-8 and a newline on stdout; WEOF on error */
+API(msvcrt, int, _putws, (const WCHAR *s))
+{
+    if (!s) {
+        errno = EINVAL;
+        return 0xffff;
+    }
+    char *u = aw_w2u(s, -1);
+    if (!u)
+        return 0xffff;
+    int r = fputs(u, stdout) >= 0 && fputc('\n', stdout) != EOF_CODE ? 0 : 0xffff;
+    free(u);
+    return r;
+}
+
+/* _flushall: flushes every open stream and returns how many there were (the three standard streams
+ * that are open, plus the streams from fopen and friends) */
+API(msvcrt, int, _flushall, (void))
+{
+    int n = 0;
+    for (int i = 0; i < 3; i++)
+        if (IOB[i]._tmpfname)
+            n++;
+    n += __atomic_load_n(&heap_streams, __ATOMIC_RELAXED);
+    fflush(NULL);
+    return n;
 }
 
 API(msvcrt, size_t, fwrite, (const void *p, size_t sz, size_t n, aw_file *f))

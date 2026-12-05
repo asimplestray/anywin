@@ -49,7 +49,7 @@
 #else
 #define HOST_EXTRA (8 * MIB)
 #endif
-#define ALT_SIZE (256u << 10) /* the signal stack: fault dispatch runs there (x86-64) */
+#define ALT_SIZE AW_SIGSTACK_SIZE /* the signal stack: fault dispatch runs there (aw.h) */
 
 struct aw_stack {
     uintptr_t lo;      /* host headroom: [lo, dealloc) */
@@ -205,7 +205,7 @@ static void key_init(void) { pthread_key_create(&stack_key, stack_release); }
 
 /* On the new thread, before any Win32 code: the TEB names the stack, the thread gets a signal stack
  * if it has none (a fault on an exhausted stack is handled there), and the stack is freed when the
- * thread ends (ExitThread's pthread_exit, TerminateThread's cancellation, or a return). */
+ * thread ends (ExitThread, TerminateThread's cancellation, or a return). */
 void aw_stack_enter(struct aw_stack *s, int owned)
 {
     cur = s;
@@ -252,7 +252,30 @@ __asm__(".text\n.globl aw_stack_call\n.type aw_stack_call,@function\naw_stack_ca
         "\t.cfi_endproc\n.size aw_stack_call, .-aw_stack_call\n");
 #endif
 
-void aw_stack_run(struct aw_stack *s, void (*fn)(void *), void *arg) { aw_stack_call(arg, fn, s->base); }
+/* Leaving a thread from its Win32 stack (ExitThread). pthread_exit's forced unwind would have to
+ * walk the frames on that stack, and the program's own frames have no DWARF unwind data: the walk
+ * reads garbage and the process dies. As on Windows, those frames are dropped instead: back on the
+ * host stack, where aw_stack_run started the switch, pthread_exit unwinds host frames only. */
+static __thread void *leave_buf[5];
+static __thread int leave_set;
+
+void aw_stack_run(struct aw_stack *s, void (*fn)(void *), void *arg)
+{
+    if (__builtin_setjmp(leave_buf)) {
+        leave_set = 0;
+        pthread_exit(NULL);
+    }
+    leave_set = 1;
+    aw_stack_call(arg, fn, s->base);
+    leave_set = 0;
+}
+
+void aw_stack_exit_thread(void)
+{
+    if (leave_set)
+        __builtin_longjmp(leave_buf, 1);
+    pthread_exit(NULL);
+}
 
 /* The main thread: fn(arg) on a stack sized by the PE header (on the host stack if none can be had) */
 void aw_stack_main(void (*fn)(void *), void *arg)

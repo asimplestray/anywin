@@ -338,11 +338,16 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
         return fail(ERR_INVALID_HANDLE), FALSE;
     ssize_t r;
     if (ov) {
-        /* OVERLAPPED Offset/OffsetHigh; the call is synchronous */
+        /* OVERLAPPED Offset/OffsetHigh; the call is synchronous. Pipes and sockets have no offset
+         * (ESPIPE): a plain read */
         uint64_t off = AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32);
         do
             r = pread(fd, buf, n, (off_t)off);
         while (r < 0 && errno == EINTR);
+        if (r < 0 && errno == ESPIPE)
+            do
+                r = read(fd, buf, n);
+            while (r < 0 && errno == EINTR);
     } else {
         do
             r = read(fd, buf, n);
@@ -921,8 +926,10 @@ API(kernel32, BOOL, SetFileTime, (HANDLE h, const FILETIME *created, const FILET
 }
 
 /* ---- file mappings -------------------------------------------------------- */
+#define SEC_IMAGE 0x01000000u
+#define ERR_BAD_EXE_FORMAT 193
 /* Live views: base address and length, so UnmapViewOfFile can release them. */
-#define MAX_VIEWS 256
+#define MAX_VIEWS 4096 /* a managed program maps one view per assembly */
 static struct { void *addr; size_t len; } views[MAX_VIEWS];
 static pthread_mutex_t views_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -948,7 +955,13 @@ API(kernel32, HANDLE, CreateFileMappingA, (HANDLE file, void *sa, DWORD protect,
         fd = fcntl(src, F_DUPFD_CLOEXEC, 0);
         if (fd < 0)
             return fail_errno(), NULL;
-        if (!size) {
+        if (protect & SEC_IMAGE) { /* views are laid out as a loaded image (k32_mapimage.c) */
+            size = aw_image_mapping_size(fd);
+            if (!size) {
+                close(fd);
+                return fail(ERR_BAD_EXE_FORMAT), NULL;
+            }
+        } else if (!size) {
             struct stat st;
             fstat(fd, &st);
             size = (uint64_t)st.st_size;
@@ -957,6 +970,7 @@ API(kernel32, HANDLE, CreateFileMappingA, (HANDLE file, void *sa, DWORD protect,
     aw_object *o = aw_object_new(H_MAPPING);
     aw_obj_set_fd(o, fd);
     *aw_obj_ext(o) = (void *)(uintptr_t)size; /* size kept in the pointer slot, nothing to free */
+    *aw_obj_image(o) = file != INVALID_HANDLE_VALUE && (protect & SEC_IMAGE);
     HANDLE h = aw_handle_alloc(H_MAPPING, o);
     if (!h) {
         close(fd);
@@ -978,6 +992,28 @@ static void *map_view(HANDLE h, DWORD access, DWORD off_hi, DWORD off_lo, SIZE_T
     aw_object *o = aw_handle_get(h, H_MAPPING);
     if (!o)
         return fail(ERR_INVALID_HANDLE), NULL;
+    if (*aw_obj_image(o)) { /* the whole image, from offset 0 */
+        if (off_hi || off_lo)
+            return fail(ERR_INVALID_PARAMETER), NULL;
+        if (want && ((uintptr_t)want & 0xFFFF))
+            return fail(ERR_MAPPED_ALIGNMENT), NULL;
+        size_t ilen = 0;
+        void *img = aw_image_view(aw_obj_fd(o), want, &ilen);
+        if (!img)
+            return NULL;
+        (void)access;
+        (void)bytes;
+        pthread_mutex_lock(&views_lock);
+        for (int i = 0; i < MAX_VIEWS; i++)
+            if (!views[i].addr) {
+                views[i].addr = img;
+                views[i].len = ilen;
+                break;
+            }
+        pthread_mutex_unlock(&views_lock);
+        aw_set_last_error(0);
+        return img;
+    }
     uint64_t total = (uint64_t)(uintptr_t)*aw_obj_ext(o);
     uint64_t off = ((uint64_t)off_hi << 32) | off_lo;
     if (off > total)

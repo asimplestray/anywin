@@ -14,7 +14,16 @@ Windows.
 
 A DLL whose name the program builds at run time is invisible to the relinker: add it with `--bundle`
 (a path, or a DLL name searched like an import). `--bundle-all` embeds every `*.dll`/`*.pyd` in the exe's
-folder tree, but stops at a file it cannot relink (.NET assemblies, for example).
+folder tree, but stops at a file it cannot relink.
+
+.NET assemblies (a CLR header with `COMIMAGE_FLAGS_ILONLY`, or `COMIMAGE_FLAGS_IL_LIBRARY` for ReadyToRun
+images) are never embedded: the CLR opens and maps them from disk itself, without `LoadLibrary`
+(`CreateFileMapping` with `SEC_IMAGE`, which maps the file as the Windows memory manager maps an image),
+so they stay next to the program as data files. The native DLLs that managed code names (P/Invoke
+targets: names in the assemblies' metadata and user strings) are found by scanning the assemblies of the
+exe's folder for the names of the DLLs there, and embedded like imports. A DLL whose preferred base is
+taken is rebased with its `.reloc` fixups; one with no `.reloc` directory is moved without fixups, as the
+Windows loader does, unless its COFF header says `IMAGE_FILE_RELOCS_STRIPPED`.
 
 ## The runtime
 
@@ -25,6 +34,23 @@ memory, display mode), setupapi, opengl32 (WGL over GLX), vulkan-1, the MSVC C++
 (`msvcp140`: iostreams, library exceptions, threads, `std::exception_ptr`), structured exception handling,
 and MSVC C++ exception handling (`__CxxFrameHandler3`/`4` catch blocks and destructors, RTTI, `/EHa`,
 translators), all on x86-64 and x86. MinGW C++ exceptions work through the same SEH.
+
+On x86-64 a fault is dispatched as Windows dispatches it, on the stack of the thread that faulted: the
+signal handler copies the context and the exception record below the faulting stack pointer and returns
+into a trampoline that runs the handlers there. A handler that leaves the dispatch by restoring a context
+on its own (a managed runtime resuming after a catch block) therefore lands on the stack it left, and a
+fault inside a handler is dispatched too. Only a stack overflow, or a fault on a stack that is not a
+Win32 thread's, is dispatched on the signal stack. The context that `RaiseException` hands to handlers
+starts inside `RaiseException` rather than in the calling module, and the frame that calls each handler
+carries Windows unwind data that leads back to the context the dispatch started from, so code that walks
+its own stack from inside a handler gets through the dispatcher as it gets through `ntdll` on Windows.
+`RtlUnwindEx` and `RtlRestoreContext` with a `STATUS_UNWIND_CONSOLIDATE` record (how the MSVC C++ runtime
+of a DLL that links it statically runs a catch block) call the record's callback once the target frame
+is reached and continue at the address it returns. `ExitThread` drops the frames of the thread's stack
+without unwinding them, as Windows does, and ends the thread from the host stack.
+
+The TLS block of a DLL loaded at run time is allocated in every thread that already exists, not only in
+the threads created afterwards.
 
 Every Win32 thread, the main thread included, runs on a stack laid out as Windows lays it out
 (`runtime/k32_stack.c`): a reservation sized by the PE header or by CreateThread, its committed top,

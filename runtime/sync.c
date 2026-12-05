@@ -23,6 +23,7 @@ struct aw_object {
     int console;
     char *path;
     int delete_on_close;
+    int image; /* mapping: CreateFileMapping(SEC_IMAGE), views are image views (k32_mapimage.c) */
     /* waitable */
     int signaled;
     int manual_reset;
@@ -138,6 +139,7 @@ int aw_obj_type(aw_object *o) { return o->type; }
 void **aw_obj_ext(aw_object *o) { return &o->ext; }
 char **aw_obj_path(aw_object *o) { return &o->path; }
 int *aw_obj_delete_on_close(aw_object *o) { return &o->delete_on_close; }
+int *aw_obj_image(aw_object *o) { return &o->image; }
 int *aw_obj_console(aw_object *o) { return &o->console; }
 int *aw_obj_inherit(aw_object *o) { return &o->inherit; }
 
@@ -620,6 +622,7 @@ int aw_child_nice(DWORD flags, DWORD *cls)
 struct aw_stack *aw_stack_create(size_t size, DWORD flags); /* k32_stack.c */
 void aw_stack_enter(struct aw_stack *s, int owned);
 void aw_stack_run(struct aw_stack *s, void (*fn)(void *), void *arg);
+void aw_stack_exit_thread(void) __attribute__((noreturn));
 
 /* on the thread's Win32 stack: DllMain(THREAD_ATTACH), the thread procedure, ExitThread */
 static void thread_run(void *p)
@@ -632,8 +635,9 @@ static void thread_run(void *p)
 }
 
 /* Starts on a small host stack (the pthread's), sets up the TEB, then switches to the Win32 stack
- * that CreateThread allocated. pthread_exit (ExitThread) unwinds back here; the Win32 stack is freed
- * when the thread ends (k32_stack.c). */
+ * that CreateThread allocated. ExitThread comes back to the host stack without unwinding the Win32
+ * one (aw_stack_exit_thread) and ends the pthread there; the Win32 stack is freed when the thread
+ * ends (k32_stack.c). */
 static void *thread_start(void *p)
 {
     aw_object *o = p;
@@ -721,7 +725,7 @@ API(kernel32, void, ExitThread, (DWORD code))
         wake_obj(o);
         pthread_mutex_unlock(&wait_lock);
     }
-    pthread_exit(NULL);
+    aw_stack_exit_thread(); /* k32_stack.c: never unwinds the program's frames */
 }
 
 static aw_object *thread_of(HANDLE h);
@@ -1226,11 +1230,30 @@ API(kernel32, HANDLE, CreateEventExW, (void *sa, const WCHAR *name, DWORD flags,
     free(n);
     return h;
 }
+/* OpenEvent: the named event of this process (CreateEvent with a name); a NULL name is invalid */
+static HANDLE open_event(const char *name)
+{
+    if (!name) {
+        aw_set_last_error(87); /* ERROR_INVALID_PARAMETER */
+        return NULL;
+    }
+    HANDLE h = find_named(H_EVENT, name);
+    aw_set_last_error(h ? 0 : 2); /* ERROR_FILE_NOT_FOUND */
+    return h;
+}
 API(kernel32, HANDLE, OpenEventA, (DWORD access, BOOL inherit, const char *name))
 {
-    HANDLE h = find_named(H_EVENT, name);
-    if (!h)
-        aw_set_last_error(2);
+    return open_event(name);
+}
+API(kernel32, HANDLE, OpenEventW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    if (!name) {
+        aw_set_last_error(87);
+        return NULL;
+    }
+    char *n = aw_w2u(name, -1);
+    HANDLE h = open_event(n);
+    free(n);
     return h;
 }
 

@@ -182,14 +182,14 @@ API(kernel32, BOOL, CallNamedPipeA,
     return ok;
 }
 
-/* I/O completes before ReadFile/WriteFile return; the only request that can be pending is an
- * overlapped ReadDirectoryChangesW */
+/* I/O completes before ReadFile/WriteFile return; the only requests that can be pending are an
+ * overlapped ReadDirectoryChangesW and an overlapped ConnectNamedPipe */
 API(kernel32, BOOL, CancelIoEx, (HANDLE h, void *ov))
 {
     aw_object *o = aw_handle_object(h);
     if (!o)
         return fail(ERR_INVALID_HANDLE), FALSE;
-    if (aw_dirwatch_cancel(o, ov))
+    if (aw_dirwatch_cancel(o, ov) | aw_pipe_cancel(o, ov))
         return TRUE;
     return fail(ERR_NOT_FOUND), FALSE;
 }

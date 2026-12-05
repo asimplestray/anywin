@@ -454,13 +454,14 @@ API(kernel32, BOOL, FlushViewOfFile, (void *addr, SIZE_T bytes))
 
 /* ---- handles ------------------------------------------------------------ */
 /* Reads and writes complete before they return; the only I/O that can be pending is an overlapped
- * ReadDirectoryChangesW (k32_dirwatch.c). */
+ * ReadDirectoryChangesW (k32_dirwatch.c) or ConnectNamedPipe (k32_pipe.c). */
 API(kernel32, BOOL, CancelIo, (HANDLE h))
 {
     aw_object *o = aw_handle_object(h);
     if (!o)
         return fail(ERR_INVALID_HANDLE), FALSE;
     aw_dirwatch_cancel(o, NULL);
+    aw_pipe_cancel(o, NULL);
     return TRUE;
 }
 
