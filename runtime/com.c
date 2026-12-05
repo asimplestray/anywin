@@ -1,6 +1,6 @@
 /* anywin runtime - COM and OLE Automation basics (ole32, combase, oleaut32, comctl32).
  * The registered classes are Core Audio's MMDeviceEnumerator (mmdevapi.c), DirectSound and DirectSound8
- * (dsound.c); creating any other object fails with REGDB_E_CLASSNOTREG, and
+ * (dsound.c) and DirectDraw (ddraw.c); creating any other object fails with REGDB_E_CLASSNOTREG, and
  * initialization succeeds. BSTRs use the standard layout: a 32-bit byte count followed by the UTF-16
  * characters and a terminator, so SysStringLen reads the length back. */
 #include "aw.h"
@@ -23,12 +23,15 @@ API(ole32, void, CoUninitialize, (void)) { }
 
 HRESULT aw_mmdevapi_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 HRESULT aw_dsound_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
+HRESULT aw_ddraw_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 
 API(ole32, HRESULT, CoCreateInstance, (const void *clsid, void *outer, DWORD ctx, const void *iid, void **out))
 {
     HRESULT hr = aw_mmdevapi_create(clsid, outer, ctx, iid, out);
     if (hr == REGDB_E_CLASSNOTREG)
         hr = aw_dsound_create(clsid, outer, ctx, iid, out);
+    if (hr == REGDB_E_CLASSNOTREG)
+        hr = aw_ddraw_create(clsid, outer, ctx, iid, out);
     return hr; /* REGDB_E_CLASSNOTREG for other classes */
 }
 

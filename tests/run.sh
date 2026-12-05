@@ -116,6 +116,7 @@ run msvcrt_undname --tool x86_64-w64-mingw32-gcc -- "$root/tests/msvcrt_undname.
 run ntdll_ldr      --tool x86_64-w64-mingw32-gcc -- "$root/tests/ntdll_ldr.sh" "$build"
 run mmdevapi       --tool x86_64-w64-mingw32-gcc -- "$root/tests/mmdevapi.sh" "$build"
 run dsound         --tool x86_64-w64-mingw32-gcc -- "$root/tests/dsound.sh" "$build"
+run ddraw          --tool Xvfb -- "$root/tests/ddraw.sh" "$build"
 run steam_api      --tool x86_64-w64-mingw32-gcc -- "$root/tests/steam_api.sh" "$build"
 run win32_gaps3    --tool x86_64-w64-mingw32-gcc -- "$root/tests/win32_gaps3.sh" "$build"
 run vulkan_thunks    --tool python3 -- "$root/tests/vulkan_thunks.sh" "$build"

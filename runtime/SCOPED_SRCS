@@ -188,3 +188,4 @@ runtime/dinput8.c
 runtime/net_resolv.c
 # runtime/steamclient.c is not listed: it is libanywin_steam.o, linked only with --steam (Makefile)
 runtime/dsound.c
+runtime/ddraw.c
