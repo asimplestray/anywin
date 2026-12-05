@@ -76,27 +76,31 @@ XKB_FUNCS(DECL)
 
 static int g_xkb_ok;
 
-static int load_libs(void) {
-    static int state; /* 0 untried, 1 ok, 2 failed */
-    if (state) return state == 1;
-    state = 1; /* the backend works without xkbcommon: keys then translate by evdev position */
-    /* xkbcommon is optional: without it keys still work by evdev position (aw_vk_from_evdev) */
+/* plat_init() runs on whichever thread first asks for a window, and several may ask at once, so the
+ * symbols are resolved exactly once under pthread_once: a half-filled table would be read as a set of
+ * NULL function pointers by the thread that arrived while the first one was still inside dlsym(). */
+static void load_xkb_once(void) {
     void *hx = dlopen("libxkbcommon.so.0", RTLD_NOW | RTLD_LOCAL);
     if (!hx) hx = dlopen("libxkbcommon.so", RTLD_NOW | RTLD_LOCAL);
-    if (hx) {
-        int xok = 1;
+    if (!hx) return; /* optional: keys still work by evdev position (aw_vk_from_evdev) */
+    int xok = 1;
 #define LOADX(ret, name, args)                                     \
     lib_##name = (ret(*) args)dlsym(hx, "xkb_" #name);              \
     if (!lib_##name) xok = 0;
-        XKB_FUNCS(LOADX)
+    XKB_FUNCS(LOADX)
 #undef LOADX
-        if (!xok) {
-            TRACE("wayland: xkbcommon incomplete, keys by position only\n");
-            g_xkb_ok = 0;
-        } else {
-            g_xkb_ok = 1;
-        }
+    if (!xok) {
+        TRACE("wayland: xkbcommon incomplete, keys by position only\n");
+        g_xkb_ok = 0;
+    } else {
+        g_xkb_ok = 1;
     }
+}
+
+static pthread_once_t g_xkb_once = PTHREAD_ONCE_INIT;
+
+static int load_libs(void) {
+    pthread_once(&g_xkb_once, load_xkb_once);
     return 1;
 }
 

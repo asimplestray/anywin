@@ -32,6 +32,8 @@ void aw_log(const char *fmt, ...) {
     va_end(ap);
 }
 
+/* start.c owns itrace; the harness links tests/itrace_stub.c for it, so traces stay off here */
+
 #define W 300
 #define H 200
 /* The first paint uses a surface deliberately larger than the window, so clipping is exercised. */

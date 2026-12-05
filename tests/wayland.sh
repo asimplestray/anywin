@@ -102,7 +102,7 @@ pass "build mock compositor"
 if ! cc $CF -o "$work/wayland_check" "$root/tests/wayland_check.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/check_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/check_build.log"; then
     bad "build backend harness" "see $work/check_build.log"
     exit 1
 fi
@@ -753,7 +753,7 @@ fi
 if ! cc $CF -o "$work/wayland_probe" "$root/tests/wayland_probe.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/probe_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/probe_build.log"; then
     bad "broken compositor falls back to X11" "build failed: see $work/probe_build.log"
 else
     start_private_compositor "$work/pin" "$work/pout" "$work/probe_mock.log"
@@ -796,7 +796,7 @@ fi
 if ! cc $CF -o "$work/wayland_screen" "$root/tests/wayland_screen.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/screen_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/screen_build.log"; then
     bad "rotated output reports the logical size" "build failed: see $work/screen_build.log"
 else
     rm -f "$work/rin" "$work/rout"
@@ -887,7 +887,7 @@ fi
 if ! cc $CF -o "$work/wayland_pending" "$root/tests/wayland_pending.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/pending_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/pending_build.log"; then
     bad "paint survives a full buffer pool" "build failed: see $work/pending_build.log"
 else
     rm -f "$work/hin" "$work/hout"
@@ -956,7 +956,7 @@ esac
 if ! cc $CF -o "$work/wayland_seat" "$root/tests/wayland_seat.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/seat_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/seat_build.log"; then
     bad "old seat: devices destroyed, not released" "build failed: see $work/seat_build.log"
 else
     rm -f "$work/sin" "$work/sout"
@@ -1064,7 +1064,7 @@ fi
 if ! cc $CF -o "$work/wayland_dead" "$root/tests/wayland_dead.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/dead_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/dead_build.log"; then
     bad "dead compositor" "build failed: see $work/dead_build.log"
 else
     dead_log="$work/dead.log"
@@ -1120,7 +1120,7 @@ fi
 if ! cc $CF -o "$work/wayland_insane" "$root/tests/wayland_insane.c" \
         "$root/runtime/plat.c" "$root/runtime/keys.c" "$root/runtime/wayland.c" \
         "$root/runtime/wayland-client.c" "$root/runtime/wayland_proto.c" \
-        "$root/runtime/x11.c" -no-pie -ldl -lpthread 2>"$work/insane_build.log"; then
+        "$root/runtime/x11.c" "$root/tests/itrace_stub.c" -no-pie -ldl -lpthread 2>"$work/insane_build.log"; then
     bad "absurd arguments" "build failed: see $work/insane_build.log"
 else
     insane_log="$work/insane.log"
