@@ -9,7 +9,7 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 | Windows APIs | 2,060 | 18,319 | 11.25% |
 | Windows APIs in started modules | 2,060 | 8,977 | 22.95% |
 | Sample-program imports | 2,038 | 2,038 | 100.00% |
-| Runtime exports (including C runtime) | 3,597 | 3,597 | 100.00% |
+| Runtime exports (including C runtime) | 3,569 | 3,569 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -351,8 +351,8 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `gdiplus` | 5 | `GdipCreateBitmapFromGdiDib.part.0`, `GdipCreateBitmapFromResource.part.0`, `GdipGet##Name`, `GdipInitializePalette.cold`, `GdipSet##Name` |
 | `iphlpapi` | 1 | `GetIfTable2Ex.part.0` |
 | `kernel32` | 14 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+6) |
-| `msvcp140` | 244 | `??0" IOSN "IEAA@XZ`, `??0" SBN "IEAA@XZ`, `??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z`, `??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0_Lockit@std@@QEAA@H@Z` … (+236) |
-| `msvcrt` | 882 | `??0exception@@QEAA@AEBQEBDH@Z`, `??0exception@@QEAA@AEBV0@@Z`, `??1exception@@UEAA@XZ`, `??1type_info@@UEAA@XZ`, `??2@YAPEAX_K@Z`, `??3@YAXPEAX@Z`, `??3@YAXPEAX_K@Z`, `??_U@YAPEAX_K@Z` … (+874) |
+| `msvcp140` | 204 | `??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z`, `??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0_Lockit@std@@QEAA@H@Z`, `??0_Lockit@std@@QEAA@XZ`, `??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ` … (+196) |
+| `msvcrt` | 894 | `??0exception@@QEAA@AEBQEBDH@Z`, `??0exception@@QEAA@AEBV0@@Z`, `??1exception@@UEAA@XZ`, `??1type_info@@UEAA@XZ`, `??2@YAPEAX_K@Z`, `??3@YAXPEAX@Z`, `??3@YAXPEAX_K@Z`, `??_U@YAPEAX_K@Z` … (+886) |
 | `ntdll` | 22 | `LdrRegisterDllNotification`, `LdrUnregisterDllNotification`, `NtContinue`, `NtWriteFile`, `RtlAddVectoredContinueHandler`, `RtlAddVectoredExceptionHandler`, `RtlCaptureContext`, `RtlDllShutdownInProgress` … (+14) |
 | `opengl32` | 14 | `wglChoosePixelFormat`, `wglChoosePixelFormatARB`, `wglCreateContextAttribsARB`, `wglDescribePixelFormat`, `wglGetDefaultProcAddress`, `wglGetExtensionsStringARB`, `wglGetExtensionsStringEXT`, `wglGetPixelFormat` … (+6) |
 | `quserex` | 3 | `QueueUserAPCEx`, `QueueUserAPCEx_Fini`, `QueueUserAPCEx_Init` |
@@ -380,6 +380,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/bcrypt_probe.exe` | 74 | 74 | 100.0% |
 | `build/bench_cpu.exe` | 48 | 48 | 100.0% |
 | `build/contract_file_sharing_probe.exe` | 8 | 8 | 100.0% |
+| `build/controls_items.x86_64/controls_items.exe` | 59 | 59 | 100.0% |
 | `build/controls_items/controls_items.exe` | 59 | 59 | 100.0% |
 | `build/core_clip_probe.exe` | 78 | 78 | 100.0% |
 | `build/core_combo.exe` | 73 | 73 | 100.0% |
@@ -444,6 +445,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/perf_sync.exe` | 68 | 68 | 100.0% |
 | `build/putty.exe` | 348 | 348 | 100.0% |
 | `build/schannel/schannel_probe.exe` | 57 | 57 | 100.0% |
+| `build/shell32_fileop.x86_64/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/shell32_fileop/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/steam_api/game/probe.exe` | 60 | 60 | 100.0% |
 | `build/stk_gl_sdl.d/probe.exe` | 380 | 380 | 100.0% |
@@ -457,13 +459,18 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/ucrt_io_probe.exe` | 122 | 122 | 100.0% |
 | `build/ucrt_math_probe.exe` | 103 | 103 | 100.0% |
 | `build/ucrt_more_probe.exe` | 99 | 99 | 100.0% |
+| `build/user32_cbt.x86_64/user32_cbt.exe` | 72 | 72 | 100.0% |
 | `build/user32_cbt/user32_cbt.exe` | 72 | 72 | 100.0% |
 | `build/user32_fullscreen_probe.exe` | 75 | 75 | 100.0% |
 | `build/user32_hook_probe.exe` | 74 | 74 | 100.0% |
+| `build/user32_menuinfo.x86_64/user32_menuinfo.exe` | 91 | 91 | 100.0% |
 | `build/user32_menuinfo/user32_menuinfo.exe` | 91 | 91 | 100.0% |
+| `build/user32_minmax.x86_64/user32_minmax.exe` | 61 | 61 | 100.0% |
 | `build/user32_minmax/user32_minmax.exe` | 61 | 61 | 100.0% |
 | `build/user32_rawinput_probe.exe` | 67 | 67 | 100.0% |
+| `build/user32_wndenum.x86_64/user32_wndenum.exe` | 75 | 75 | 100.0% |
 | `build/user32_wndenum/user32_wndenum.exe` | 75 | 75 | 100.0% |
+| `build/version_info.x86_64/orig/version_info.exe` | 62 | 62 | 100.0% |
 | `build/version_info/version_info.exe` | 62 | 62 | 100.0% |
 | `build/vulkan_1/vulkan_1.exe` | 57 | 57 | 100.0% |
 | `build/win32_dll_gaps_probe.exe` | 150 | 150 | 100.0% |
@@ -472,6 +479,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/win32_gaps4/x86_64/probe.exe` | 105 | 105 | 100.0% |
 | `build/win32_misc_more_probe.exe` | 101 | 101 | 100.0% |
 | `build/win32_remaining_probe.exe` | 123 | 123 | 100.0% |
+| `build/winmm_playsound.x86_64/winmm_playsound.exe` | 55 | 55 | 100.0% |
 | `build/winmm_playsound/winmm_playsound.exe` | 55 | 55 | 100.0% |
 | `build/winsock_probe.exe` | 72 | 72 | 100.0% |
 | `build/winsocktest.exe` | 56 | 56 | 100.0% |
