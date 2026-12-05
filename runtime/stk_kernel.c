@@ -536,14 +536,14 @@ static BOOL do_lock(HANDLE h, uint64_t off, uint64_t len, int type, int wait)
 
 static uint64_t u64(DWORD lo, DWORD hi) { return ((uint64_t)hi << 32) | lo; }
 
-/* OVERLAPPED: Internal +0, InternalHigh +8, Offset +16, OffsetHigh +20, hEvent +24 */
-static uint64_t ov_offset(const void *ov) { return u64(*(const DWORD *)((const char *)ov + 16), *(const DWORD *)((const char *)ov + 20)); }
+/* OVERLAPPED (AW_OV_*): Internal, InternalHigh, Offset, OffsetHigh, hEvent */
+static uint64_t ov_offset(const void *ov) { return u64(AW_OV_OFFSET(ov), AW_OV_OFFSETHIGH(ov)); }
 
 static void ov_done(void *ov)
 {
-    *(uint64_t *)((char *)ov + 0) = 0;
-    *(uint64_t *)((char *)ov + 8) = 0;
-    HANDLE ev = *(HANDLE *)((char *)ov + 24);
+    AW_OV_STATUS(ov) = 0;
+    AW_OV_BYTES(ov) = 0;
+    HANDLE ev = AW_OV_EVENT(ov);
     if (ev)
         __aw_kernel32_SetEvent((HANDLE)((uintptr_t)ev & ~(uintptr_t)1));
 }
@@ -742,7 +742,7 @@ static uint64_t cpuset_to_mask(const cpu_set_t *cs)
     return m;
 }
 
-API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, uint64_t *proc, uint64_t *sys))
+API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, DWORD_PTR *proc, DWORD_PTR *sys))
 {
     if (!self_or_denied(h))
         return FALSE;
@@ -756,17 +756,19 @@ API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, uint64_t *proc, uint64_t 
     long conf = sysconf(_SC_NPROCESSORS_CONF);
     uint64_t sm = conf >= 64 ? ~0ull : conf < 1 ? 1 : ((1ull << conf) - 1);
     sm |= pm;
-    *proc = pm ? pm : 1;
-    *sys = sm;
+    if (AW_X86 && (uint32_t)pm == 0) /* x86: a DWORD_PTR holds the first 32 processors */
+        pm = 1;
+    *proc = (DWORD_PTR)(pm ? pm : 1);
+    *sys = (DWORD_PTR)sm;
     return TRUE;
 }
 
 /* The mask applies to every thread of the process (Linux affinity is per thread). */
-API(kernel32, BOOL, SetProcessAffinityMask, (HANDLE h, uint64_t mask))
+API(kernel32, BOOL, SetProcessAffinityMask, (HANDLE h, DWORD_PTR mask))
 {
     if (!self_or_denied(h))
         return FALSE;
-    uint64_t pm, sm;
+    DWORD_PTR pm, sm;
     if (!__aw_kernel32_GetProcessAffinityMask(h, &pm, &sm))
         return FALSE;
     if (!mask || (mask & ~sm))
@@ -833,7 +835,7 @@ API(kernel32, BOOL, GlobalMemoryStatusEx, (void *ms))
             vsz = pages * 4096ull;
         fclose(f);
     }
-    uint64_t totvirt = 0x7FFFFFFE0000ull;
+    uint64_t totvirt = AW_X86 ? 0x7FFE0000ull : 0x7FFFFFFE0000ull;
     uint8_t *p = ms;
     memset(p + 4, 0, 60);
     *(DWORD *)(p + 4) = total ? (DWORD)((total - (avail > total ? total : avail)) * 100 / total) : 0;
@@ -1632,7 +1634,7 @@ API(ole32, HRESULT, PropVariantClear, (void *pv))
         if (elems) {
             for (uint32_t i = 0; i < n; i++) {
                 if (base == VT_VARIANT)
-                    __aw_ole32_PropVariantClear(elems + 24 * (size_t)i);
+                    __aw_ole32_PropVariantClear(elems + AW_VARIANT_SIZE * (size_t)i);
                 else if (base == VT_LPSTR || base == VT_LPWSTR || base == VT_BSTR || base == VT_UNKNOWN ||
                          base == VT_DISPATCH)
                     clear_value(base, ((void **)elems)[i], NULL);
@@ -1641,7 +1643,7 @@ API(ole32, HRESULT, PropVariantClear, (void *pv))
         }
     } else
         clear_value(vt, *(void **)(p + 8), p);
-    memset(p, 0, 24); /* VT_EMPTY */
+    memset(p, 0, AW_VARIANT_SIZE); /* VT_EMPTY */
     return 0;
 }
 

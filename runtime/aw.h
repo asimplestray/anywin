@@ -224,6 +224,18 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 /* PE optional header: the data directories (the runtime's PE format matches its own word size) */
 #define AW_PE_NDIRS_OFF (AW_X86 ? 92 : 108)
 #define AW_PE_DIRS_OFF (AW_X86 ? 96 : 112)
+
+/* VARIANT / PROPVARIANT: vt and three reserved words, then the value union at +8 (DECIMAL overlays
+ * all of it): 24 bytes on x64, 16 on x86 */
+#define AW_VARIANT_SIZE (AW_X86 ? 16 : 24)
+
+/* OVERLAPPED { ULONG_PTR Internal, InternalHigh; DWORD Offset, OffsetHigh; HANDLE hEvent; }:
+ * 0/8/16/20/24 on x64, 0/4/8/12/16 on x86. Internal holds the NTSTATUS, InternalHigh the bytes. */
+#define AW_OV_STATUS(ov) (*(volatile ULONG_PTR *)((char *)(ov) + 0))
+#define AW_OV_BYTES(ov) (*(volatile ULONG_PTR *)((char *)(ov) + sizeof(void *)))
+#define AW_OV_OFFSET(ov) (*(const DWORD *)((const char *)(ov) + 2 * sizeof(void *)))
+#define AW_OV_OFFSETHIGH(ov) (*(const DWORD *)((const char *)(ov) + 2 * sizeof(void *) + 4))
+#define AW_OV_EVENT(ov) (*(HANDLE *)((char *)(ov) + 2 * sizeof(void *) + 8))
 #define AW_STR_(x) #x
 #define AW_STR(x) AW_STR_(x)
 

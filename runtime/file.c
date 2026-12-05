@@ -313,8 +313,8 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
         return fail(ERR_INVALID_HANDLE), FALSE;
     ssize_t r;
     if (ov) {
-        /* OVERLAPPED: Offset and OffsetHigh are at +16 and +20; the call is synchronous */
-        uint64_t off = *(uint32_t *)((char *)ov + 16) | ((uint64_t)*(uint32_t *)((char *)ov + 20) << 32);
+        /* OVERLAPPED Offset/OffsetHigh; the call is synchronous */
+        uint64_t off = AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32);
         do
             r = pread(fd, buf, n, (off_t)off);
         while (r < 0 && errno == EINTR);
@@ -328,8 +328,8 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
         return FALSE;
     }
     if (ov) { /* OVERLAPPED result: Internal = status 0, InternalHigh = bytes transferred */
-        *(uint64_t *)((char *)ov + 0) = 0;
-        *(uint64_t *)((char *)ov + 8) = (uint64_t)r;
+        AW_OV_STATUS(ov) = 0;
+        AW_OV_BYTES(ov) = (ULONG_PTR)r;
     }
     if (nread)
         *nread = (DWORD)r;

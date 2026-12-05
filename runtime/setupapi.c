@@ -250,7 +250,7 @@ API(setupapi, BOOL, SetupDiGetDeviceInterfaceAlias, (HANDLE set, void *info, con
     (void)info;
     (void)alias;
     if (out)
-        memset(out, 0, 32); /* SP_DEVICE_INTERFACE_DATA */
+        memset(out, 0, 24 + sizeof(ULONG_PTR)); /* SP_DEVICE_INTERFACE_DATA: 32 bytes on x64, 28 on x86 */
     if (!devset_get(set))
         return FALSE;
     aw_set_last_error(E_NO_SUCH_DEVINST);

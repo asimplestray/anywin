@@ -104,7 +104,7 @@ API(kernel32, BOOL, WriteConsoleW, (HANDLE h, const WCHAR *buf, DWORD n, DWORD *
 }
 
 /* ntdll!NtWriteFile(handle, event, apc, apc_ctx, IO_STATUS_BLOCK*, buf, len, offset, key) */
-API(ntdll, LONG, NtWriteFile, (HANDLE h, HANDLE event, void *apc, void *apc_ctx, uint64_t *iosb, const void *buf,
+API(ntdll, LONG, NtWriteFile, (HANDLE h, HANDLE event, void *apc, void *apc_ctx, ULONG_PTR *iosb, const void *buf,
                                ULONG len, int64_t *offset, ULONG *key))
 {
     (void)event;
@@ -131,8 +131,8 @@ API(ntdll, LONG, NtWriteFile, (HANDLE h, HANDLE event, void *apc, void *apc_ctx,
         }
     }
     if (iosb) {
-        iosb[0] = (uint64_t)(uint32_t)status; /* Status */
-        iosb[1] = done;                       /* Information */
+        iosb[0] = (ULONG_PTR)(uint32_t)status; /* IO_STATUS_BLOCK: Status (pointer-sized union) */
+        iosb[1] = done;                        /* Information */
     }
     return status;
 }

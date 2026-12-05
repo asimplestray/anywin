@@ -70,7 +70,8 @@ API(msvcrt, win_lldiv_t, lldiv, (int64_t a, int64_t b))
 
 /* ---- time / ctime ---------------------------------------------------------------------- */
 
-/* time_t is 64 bits: the old names are the 64-bit functions */
+/* x64: time_t is 64 bits, the old names are the 64-bit functions (x86: msvcrt_time_abi.c) */
+#if !AW_X86
 API(msvcrt, int64_t, time, (int64_t * t))
 {
     return __aw_msvcrt__time64(t);
@@ -80,6 +81,7 @@ API(msvcrt, char *, ctime, (const int64_t *t))
 {
     return __aw_msvcrt__ctime64(t);
 }
+#endif
 
 static __thread WCHAR wctime_buf[32];
 
@@ -95,10 +97,12 @@ API(msvcrt, WCHAR *, _wctime64, (const int64_t *t))
     return wctime_buf;
 }
 
+#if !AW_X86
 API(msvcrt, WCHAR *, _wctime, (const int64_t *t))
 {
     return __aw_msvcrt__wctime64(t);
 }
+#endif
 
 /* ---- _ftime64 --------------------------------------------------------------------------- */
 

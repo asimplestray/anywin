@@ -372,14 +372,10 @@ typedef struct { BYTE fVirt; WORD key; WORD cmd; } AW_ACCEL;
 #define DM_SETDEFID (WM_USER + 1)
 #define DM_REPOSITION (WM_USER + 2)
 #define DC_HASDEFID 0x534B
-#define DLGWINDOWEXTRA 30
+#define DLGWINDOWEXTRA (AW_X86 ? 30 : 48)
 #define DWLP_MSGRESULT 0
-#define DWLP_DLGPROC 8
-#define DWLP_USER 16
-/* our own bytes inside DLGWINDOWEXTRA */
-#define AWDLP_DEFID 24
-#define AWDLP_BASEX 26
-#define AWDLP_BASEY 28
+#define DWLP_DLGPROC ((int)sizeof(void *))
+#define DWLP_USER (2 * (int)sizeof(void *))
 
 /* ---- dialog templates (raw field offsets are parsed by hand) --------- */
 typedef struct {

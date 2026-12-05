@@ -1797,10 +1797,12 @@ API(msvcrt, double, _difftime64, (int64_t a, int64_t b))
     return (double)(a - b);
 }
 
+#if !AW_X86 /* x86: the 32-bit difftime, msvcrt_time_abi.c */
 API(msvcrt, double, difftime, (int64_t a, int64_t b))
 {
     return (double)(a - b);
 }
+#endif
 
 API(msvcrt, size_t, wcsftime, (WCHAR *buf, size_t max, const WCHAR *fmt, const struct win_tm *tm))
 {

@@ -9,6 +9,9 @@
 #include "aw.h"
 #include "k32.h"
 #include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
 #include <pthread.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -119,6 +122,73 @@ static int add_alloc(uintptr_t base, size_t npages, DWORD prot)
     return 0;
 }
 
+#if AW_X86
+/* x86: Windows places allocations bottom-up, and a program that is not large-address-aware relies on
+ * them staying below 2 GB (signed pointer comparisons, tagged pointers). The kernel's default is
+ * top-down from 3-4 GB, so the first free, granularity-aligned gap in [LOW_START, LOW_END) is taken
+ * from /proc/self/maps. LOW_START leaves the brk heap after the image room to grow. */
+#define LOW_START 0x10000000u
+#define LOW_END 0x80000000u
+static uintptr_t low_gap(size_t len)
+{
+    int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    uintptr_t cur = LOW_START;
+    char buf[4096];
+    size_t have = 0;
+    int done = 0;
+    for (;;) {
+        ssize_t n = read(fd, buf + have, sizeof buf - 1 - have);
+        if (n <= 0)
+            break;
+        have += (size_t)n;
+        buf[have] = 0;
+        char *line = buf, *nl;
+        while ((nl = memchr(line, '\n', have - (size_t)(line - buf)))) {
+            unsigned long lo = strtoul(line, &line, 16), hi = strtoul(line + 1, NULL, 16);
+            line = nl + 1;
+            if (hi <= cur)
+                continue;
+            if (lo >= cur + len) {
+                done = 1;
+                break;
+            }
+            cur = (hi + GRAN - 1) & ~(uintptr_t)(GRAN - 1);
+            if (cur + len > LOW_END) {
+                done = 1;
+                break;
+            }
+        }
+        if (done)
+            break;
+        have -= (size_t)(line - buf); /* keep the partial last line */
+        memmove(buf, line, have);
+    }
+    close(fd);
+    return cur + len <= LOW_END && cur >= LOW_START ? cur : 0;
+}
+
+static void *reserve_low(size_t len)
+{
+    for (int tries = 0; tries < 8; tries++) { /* another thread may take the gap first */
+        uintptr_t a = low_gap(len);
+        if (!a)
+            return NULL;
+        void *r = mmap((void *)a, len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+        if (r != MAP_FAILED) {
+            if ((uintptr_t)r == a)
+                return r;
+            munmap(r, len); /* kernel without MAP_FIXED_NOREPLACE */
+            return NULL;
+        }
+        if (errno != EEXIST)
+            return NULL;
+    }
+    return NULL;
+}
+#endif
+
 static void *reserve_range(uintptr_t hint, size_t len)
 {
     int fl = MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE;
@@ -133,6 +203,11 @@ static void *reserve_range(uintptr_t hint, size_t len)
         }
         return r;
     }
+#if AW_X86
+    void *low = reserve_low(len);
+    if (low)
+        return low;
+#endif
     void *r = mmap(NULL, len + GRAN, PROT_NONE, fl, -1, 0);
     if (r == MAP_FAILED)
         return NULL;

@@ -218,7 +218,7 @@ enum { PVT_EMPTY = 0, PVT_NULL = 1, PVT_I2 = 2, PVT_I4 = 3, PVT_R4 = 4, PVT_R8 =
 
 extern WCHAR *WINAPI __aw_oleaut32_SysAllocStringLen(const WCHAR *s, UINT n);
 
-/* PROPVARIANT has the VARIANT layout: vt, reserved words, then a 16-byte union.  Owning members
+/* PROPVARIANT has the VARIANT layout: vt, reserved words, then the union (AW_VARIANT_SIZE).  Owning members
  * are copied; scalar members are bit copies. */
 API(ole32, HRESULT, PropVariantCopy, (void *dest, const void *src))
 {
@@ -228,7 +228,7 @@ API(ole32, HRESULT, PropVariantCopy, (void *dest, const void *src))
     const uint8_t *s = src;
     uint16_t vt = *(const uint16_t *)s;
     memcpy(d, s, 8);
-    memset(d + 8, 0, 16);
+    memset(d + 8, 0, AW_VARIANT_SIZE - 8);
     const void *const *sp = (const void *const *)(s + 8);
     void **dp = (void **)(d + 8);
     switch (vt) {
@@ -237,7 +237,7 @@ API(ole32, HRESULT, PropVariantCopy, (void *dest, const void *src))
     case PVT_I1: case PVT_UI1: case PVT_I2: case PVT_UI2: case PVT_I4: case PVT_UI4:
     case PVT_I8: case PVT_UI8: case PVT_INT: case PVT_UINT: case PVT_R4: case PVT_R8:
     case PVT_BOOL: case PVT_DATE: case PVT_CY: case PVT_ERROR: case PVT_DECIMAL:
-        memcpy(d + 8, s + 8, 16);
+        memcpy(d + 8, s + 8, AW_VARIANT_SIZE - 8);
         return S_OK;
     case PVT_BSTR: {
         const WCHAR *str = *sp;

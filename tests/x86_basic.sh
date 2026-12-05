@@ -4,6 +4,7 @@
 #   x86_console_probe.c  CRT, files, threads, TLS, struct layouts, callbacks, setjmp   (static ELF)
 #   x86_dll_probe.cpp    a C++ DLL: stdcall/cdecl/varargs exports, data, DllMain, exceptions
 #   x86_seh_probe.c      MSVC-style SEH (clang, MSVC target): __try/__except/__finally, VEH, longjmp
+#   x86_crt32_probe.c    msvcrt.dll's 32-bit time_t names: time, localtime, _stat, _findfirst, ...
 #   x86_stub             unimplemented stdcall imports pop their arguments (code without frame pointer)
 #   x86_gui_probe.c      windows, controls, messages, timers, GDI read-back (under Xvfb)
 # Each probe prints "ok/FAIL <name>" lines and "done fails=N".
@@ -104,6 +105,13 @@ if command -v clang >/dev/null 2>&1 && command -v lld-link >/dev/null 2>&1; then
         "$lib/libmsvcrt-os.a" "$lib/libkernel32.a" >/dev/null || exit 1
     relink "$work/x86_seh.exe" "$work/x86_seh" || { echo "x86_basic: seh relink failed"; exit 1; }
     check seh ./x86_seh
+    # msvcrt.dll's undecorated time/stat/find names use a 32-bit time_t on x86
+    clang --target=i686-pc-windows-msvc -fms-extensions -O1 -ffreestanding -fno-builtin -Wall \
+        -c "$root/tests/x86_crt32_probe.c" -o "$work/crt32.o" || exit 1
+    lld-link -safeseh:no -entry:entry -subsystem:console -out:"$work/x86_crt32.exe" "$work/crt32.o" \
+        "$lib/libmsvcrt-os.a" "$lib/libkernel32.a" >/dev/null || exit 1
+    relink "$work/x86_crt32.exe" "$work/x86_crt32" || { echo "x86_basic: crt32 relink failed"; exit 1; }
+    check crt32 ./x86_crt32
 else
     echo "x86_basic: seh SKIP (no clang or lld-link)"
 fi

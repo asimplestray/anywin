@@ -31,12 +31,12 @@ typedef struct {
 #define WS_MSG_DONTROUTE 4
 #define WS_MSG_PARTIAL 0x8000
 
-/* OVERLAPPED: Internal +0, InternalHigh +8, hEvent +24 */
+/* OVERLAPPED: Internal, InternalHigh, hEvent (AW_OV_*) */
 static void ov_complete(void *ov, DWORD bytes)
 {
-    *(uint64_t *)((char *)ov + 0) = 0;
-    *(uint64_t *)((char *)ov + 8) = bytes;
-    HANDLE ev = *(HANDLE *)((char *)ov + 24);
+    AW_OV_STATUS(ov) = 0;
+    AW_OV_BYTES(ov) = bytes;
+    HANDLE ev = AW_OV_EVENT(ov);
     if (ev)
         __aw_kernel32_SetEvent((HANDLE)((uintptr_t)ev & ~(uintptr_t)1));
 }

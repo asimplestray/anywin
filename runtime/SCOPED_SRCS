@@ -94,6 +94,7 @@ runtime/k32_fiber.c
 runtime/ucrt_scanf.c
 runtime/ucrt_stdio.c
 runtime/ucrt_io.c
+runtime/msvcrt_time_abi.c
 runtime/k32_fs.c
 runtime/ucrt_rt.c
 runtime/k32_procx.c

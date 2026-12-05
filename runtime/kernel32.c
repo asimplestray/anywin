@@ -1033,8 +1033,16 @@ API(kernel32, BOOL, WriteFile, (HANDLE h, const void *buf, DWORD n, DWORD *writt
     }
     const uint8_t *p = buf;
     DWORD done = 0;
+    /* OVERLAPPED Offset/OffsetHigh on a file: write there (0xFFFFFFFF:FFFFFFFF appends); pipes,
+     * sockets and consoles have no offset (ESPIPE) and take a plain write */
+    int64_t at = -1;
+    if (ov && !(AW_OV_OFFSET(ov) == 0xFFFFFFFFu && AW_OV_OFFSETHIGH(ov) == 0xFFFFFFFFu) &&
+        lseek(fd, 0, SEEK_CUR) >= 0)
+        at = (int64_t)(AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32));
+    else if (ov)
+        lseek(fd, 0, SEEK_END);
     while (done < n) {
-        ssize_t w = write(fd, p + done, n - done);
+        ssize_t w = at >= 0 ? pwrite(fd, p + done, n - done, (off_t)(at + done)) : write(fd, p + done, n - done);
         if (w < 0) {
             if (errno == EINTR)
                 continue;
@@ -1046,8 +1054,8 @@ API(kernel32, BOOL, WriteFile, (HANDLE h, const void *buf, DWORD n, DWORD *writt
     if (written)
         *written = done;
     if (ov) {
-        *(uint64_t *)((char *)ov + 0) = done == n ? 0 : 5; /* STATUS_ACCESS_DENIED for a short write */
-        *(uint64_t *)((char *)ov + 8) = done;
+        AW_OV_STATUS(ov) = done == n ? 0 : 5; /* STATUS_ACCESS_DENIED for a short write */
+        AW_OV_BYTES(ov) = done;
     }
     return done == n;
 }

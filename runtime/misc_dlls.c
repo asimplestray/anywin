@@ -314,8 +314,8 @@ void WINAPI __aw_oleaut32_SysFreeString(WCHAR *bstr);
 API(oleaut32, void, VariantInit, (void *v))
 {
     if (v)
-        memset(v, 0, 24);
-    /* VARIANT: vt at +0, three reserved words, a 16-byte union at +8 */
+        memset(v, 0, AW_VARIANT_SIZE);
+    /* VARIANT: vt at +0, three reserved words, the union at +8 (16 bytes on x64, 8 on x86) */
 }
 
 static int variant_type_ok(unsigned vt)
@@ -632,7 +632,7 @@ API(oleaut32, HRESULT, VariantChangeType, (void *dest, const void *src, WORD fla
     memset(out, 0, sizeof out);
     HRESULT hr = S_OK;
     if ((unsigned)vt == st) {
-        memcpy(out, s, sizeof out); /* a same-type change copies the value; owned members below */
+        memcpy(out, s, AW_VARIANT_SIZE); /* a same-type change copies the value; owned members below */
         if (st == VT_BSTR && *(const WCHAR *const *)(s + 8)) {
             const WCHAR *b = *(const WCHAR *const *)(s + 8);
             WCHAR *copy = __aw_oleaut32_SysAllocStringLen(b, __aw_oleaut32_SysStringLen((WCHAR *)b));
@@ -674,6 +674,6 @@ API(oleaut32, HRESULT, VariantChangeType, (void *dest, const void *src, WORD fla
         return hr;
     *(uint16_t *)out = (uint16_t)vt;
     __aw_oleaut32_VariantClear(d); /* what dest held (it may be src: the value is in `out` by now) */
-    memcpy(d, out, sizeof out);
+    memcpy(d, out, AW_VARIANT_SIZE);
     return S_OK;
 }

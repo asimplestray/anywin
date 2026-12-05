@@ -17,15 +17,24 @@
 #define ERR_INSUFFICIENT_BUFFER 122
 #define ERR_INVALID_PARAMETER 87
 
-/* MODULEENTRY32W, x64 layout (1080 bytes) */
+/* MODULEENTRY32W / MODULEENTRY32 (ANSI): 1080 / 568 bytes on x64, 1064 / 548 on x86 */
+#define MOD_FIELDS                                                                                          \
+    DWORD dwSize, th32ModuleID, th32ProcessID, GlblcntUsage, ProccntUsage;                                  \
+    BYTE *modBaseAddr;                                                                                      \
+    DWORD modBaseSize;                                                                                      \
+    HMODULE hModule
 typedef struct {
-    DWORD dwSize, th32ModuleID, th32ProcessID, GlblcntUsage, ProccntUsage;
-    BYTE *modBaseAddr;
-    DWORD modBaseSize;
-    HMODULE hModule;
+    MOD_FIELDS;
     WCHAR szModule[256];
     WCHAR szExePath[260];
 } MODULEENTRY32W_L;
+typedef struct {
+    MOD_FIELDS;
+    char szModule[256];
+    char szExePath[260];
+} MODULEENTRY32A_L;
+_Static_assert(sizeof(MODULEENTRY32W_L) == (AW_X86 ? 1064 : 1080), "MODULEENTRY32W layout");
+_Static_assert(sizeof(MODULEENTRY32A_L) == (AW_X86 ? 548 : 568), "MODULEENTRY32 layout");
 
 /* ---- process snapshots ---------------------------------------------------------------- */
 struct procinfo {
@@ -220,7 +229,7 @@ static BOOL mod_next(HANDLE snap, void *out, int wide, int first)
         aw_set_last_error(ERR_INVALID_HANDLE);
         return FALSE;
     }
-    DWORD need = wide ? sizeof(MODULEENTRY32W_L) : 568;
+    DWORD need = wide ? sizeof(MODULEENTRY32W_L) : sizeof(MODULEENTRY32A_L);
     if (!out || *(DWORD *)out < need) {
         aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
         return FALSE;
@@ -246,10 +255,11 @@ static BOOL mod_next(HANDLE snap, void *out, int wide, int first)
         memcpy(e->szModule, m->name, sizeof m->name);
         memcpy(e->szExePath, m->path, sizeof m->path);
     } else {
-        aw_w2u_buf(m->name, -1, (char *)out + 48, 256);
-        ((char *)out)[48 + 255] = 0;
-        aw_w2u_buf(m->path, -1, (char *)out + 304, 260);
-        ((char *)out)[304 + 259] = 0;
+        MODULEENTRY32A_L *a = out;
+        aw_w2u_buf(m->name, -1, a->szModule, 256);
+        a->szModule[255] = 0;
+        aw_w2u_buf(m->path, -1, a->szExePath, 260);
+        a->szExePath[259] = 0;
     }
     aw_set_last_error(0);
     return TRUE;
@@ -305,12 +315,13 @@ static BOOL proc_next(HANDLE snap, DWORD size, DWORD need, void *out, WCHAR *wbu
     }
     struct procinfo *pi = &s->v[s->pos++];
     memset(out, 0, need);
-    *(DWORD *)((char *)out + 0) = size;
-    *(DWORD *)((char *)out + 8) = pi->pid;
-    *(DWORD *)((char *)out + 24) = 1;
-    *(DWORD *)((char *)out + 28) = pi->threads ? pi->threads : 1;
-    *(DWORD *)((char *)out + 32) = pi->ppid;
-    *(LONG *)((char *)out + 36) = 8; /* NORMAL_PRIORITY_CLASS base priority */
+    PROCESSENTRY32A_L *pe = out; /* the fields before the file name, shared by A and W */
+    pe->dwSize = size;
+    pe->th32ProcessID = pi->pid;
+    pe->th32ModuleID = 1;
+    pe->cntThreads = pi->threads ? pi->threads : 1;
+    pe->th32ParentProcessID = pi->ppid;
+    pe->pcPriClassBase = 8; /* NORMAL_PRIORITY_CLASS base priority */
     if (wbuf) {
         WCHAR *w = aw_u2w(pi->name, -1);
         if (w) {
