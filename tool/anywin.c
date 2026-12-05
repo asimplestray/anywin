@@ -169,6 +169,7 @@ typedef struct {
     uint16_t subsystem;
     uint64_t pref_base, base;
     uint32_t dd[16][2];      /* data directories: RVA, size */
+    uint16_t coff_chars;     /* COFF header Characteristics (IMAGE_FILE_*) */
     Section *sects;
     int nsects;
     Import *imps;
@@ -186,6 +187,7 @@ typedef struct {
     int dirno;        /* 0: the exe's folder tree, then --dll-path DIR */
     int x64;          /* a PE image for the exe's machine; other files are never used */
     int warned;       /* the "not an image for this machine" note was printed for it */
+    int managed;      /* an IL-only .NET assembly: the CLR maps it from disk, never embedded */
 } DllFile;
 
 static Module *mods;
@@ -200,6 +202,7 @@ static int ndll_dirs;
 static char *exe_dir_real;  /* canonical folder of the exe: module names are relative to it */
 static DllFile *dllfiles;
 static int ndllfiles, cdllfiles;
+static int saw_managed; /* discovery met a .NET assembly: the program runs managed code */
 static char **bundles;
 static int nbundles;
 static int opt_no_dlls, opt_bundle_all;
@@ -421,6 +424,7 @@ static void load_pe(Module *m, const char *path, int is_exe)
     const uint8_t *opt = coff + 20;
     if (rd16(opt) != (pe32 ? 0x10b : 0x20b))
         die("%s: not %s", path, pe32 ? "PE32" : "PE32+");
+    m->coff_chars = chars;
     m->entry_rva = rd32(opt + 16);
     m->pref_base = pe32 ? rd32(opt + 28) : rd64(opt + 24);
     m->base = m->pref_base;
@@ -595,6 +599,57 @@ static int pe_is_x64(const char *path) /* "x64": the exe's machine */
     return ok;
 }
 
+/* Is the file a .NET assembly the CLR loads itself: a CLR header (data directory 14) with
+ * COMIMAGE_FLAGS_ILONLY, or with COMIMAGE_FLAGS_IL_LIBRARY, which ReadyToRun images carry
+ * instead (crossgen clears ILONLY because they hold precompiled code)? The CLR opens and maps
+ * such a file from disk and never calls LoadLibrary on it, so the relinker leaves it there as
+ * a data file next to the program. A mixed-mode (C++/CLI) image has neither flag, is loaded
+ * with LoadLibrary, and is not matched. */
+static int pe_is_managed(const char *path)
+{
+    uint8_t h[0x1000];
+    int r = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    size_t n = fread(h, 1, sizeof h, f);
+    if (n < 0x40 || rd16(h) != 0x5a4d)
+        goto out;
+    uint32_t pe = rd32(h + 0x3c);
+    if ((uint64_t)pe + 24 > n || rd32(h + pe) != 0x4550)
+        goto out;
+    const uint8_t *coff = h + pe + 4, *opt = coff + 20;
+    uint16_t optsize = rd16(coff + 16), nsects = rd16(coff + 2);
+    if ((size_t)(opt - h) + optsize > n || optsize < 2)
+        goto out;
+    int is32 = rd16(opt) == 0x10b;
+    if (!is32 && rd16(opt) != 0x20b)
+        goto out;
+    uint32_t dirs = is32 ? 96 : 112, ndirs = rd32(opt + (is32 ? 92 : 108));
+    if (ndirs <= 14 || dirs + 15 * 8 > optsize)
+        goto out;
+    uint32_t clr = rd32(opt + dirs + 14 * 8), clrsize = rd32(opt + dirs + 14 * 8 + 4);
+    if (!clr || clrsize < 72)
+        goto out;
+    const uint8_t *sh = opt + optsize;
+    for (int i = 0; i < nsects; i++, sh += 40) {
+        if ((size_t)(sh - h) + 40 > n)
+            break;
+        uint32_t va = rd32(sh + 12), vs = rd32(sh + 8), raw = rd32(sh + 20), rs = rd32(sh + 16);
+        if (!vs)
+            vs = rs;
+        if (clr < va || clr - va + 20 > (vs < rs ? vs : rs))
+            continue;
+        uint8_t cor[20];
+        if (!fseek(f, (long)(raw + (clr - va)), SEEK_SET) && fread(cor, 1, 20, f) == 20)
+            r = rd32(cor) >= 72 && (rd32(cor + 16) & 5); /* cb; Flags: ILONLY | IL_LIBRARY */
+        break;
+    }
+out:
+    fclose(f);
+    return r;
+}
+
 /* the exe's folder is indexed with its subfolders (programs keep DLLs and extension modules
  * there and add them to the search path at run time); --dll-path folders are not */
 #define INDEX_MAX_DEPTH 8
@@ -634,6 +689,7 @@ static void index_dir(const char *dir, int dirno, int depth)
         dllfiles[ndllfiles].dirno = dirno;
         dllfiles[ndllfiles].x64 = pe_is_x64(p);
         dllfiles[ndllfiles].warned = 0;
+        dllfiles[ndllfiles].managed = pe_is_managed(p);
         ndllfiles++;
     }
     closedir(d);
@@ -662,6 +718,16 @@ static char *find_dll_file_from(const char *from, const char *name)
             if (ok)
                 for (int c = 0; c < nc; c++)
                     if (!strcasecmp(f->name, cand[c])) {
+                        if (f->managed) {
+                            /* a .NET assembly: the program's CLR maps it from disk at run time,
+                             * so it is no DLL to embed, and the search goes on */
+                            saw_managed = 1;
+                            if (verbose && !f->warned) {
+                                f->warned = 1;
+                                fprintf(stderr, "anywin: %s: a .NET assembly, left on disk for the CLR\n", f->path);
+                            }
+                            break;
+                        }
                         if (f->x64)
                             return f->path;
                         /* a 32-bit copy is not used, and the search goes on (a 64-bit copy
@@ -821,6 +887,134 @@ static void scan_wide(const uint8_t *p, size_t n)
         i = j;
     }
     free(buf);
+}
+
+/* ---------- native DLLs named by managed code ----------
+ * A .NET program reaches native DLLs through P/Invoke, whose module names live in the assemblies'
+ * metadata, often without the ".dll" (ModuleRef "SDL2"), or as strings it passes to
+ * NativeLibrary.Load. The assemblies are not embedded, so their literals are never scanned as a
+ * module's are. Once discovery has met an assembly, every assembly in the exe's folder tree is
+ * read for tokens (ASCII and UTF-16) equal to the name of a native DLL for the exe's machine in
+ * that tree, with or without its extension; each match is wanted like a string reference of the
+ * exe. Only names of files that exist are looked for, so identifiers that are not DLL names cost
+ * nothing. A DLL the search folders do not hold (e.g. runtimes/win-x64/native/x.dll, which the
+ * CLR probes) is taken from anywhere in the tree. */
+typedef struct {
+    char *stem; /* lower-case basename without its extension */
+    int file;   /* index in dllfiles */
+} DllStem;
+static DllStem *stems;
+static int nstems;
+
+static int stem_cmp(const void *a, const void *b)
+{
+    return strcmp(((const DllStem *)a)->stem, ((const DllStem *)b)->stem);
+}
+
+static void build_stems(void)
+{
+    stems = calloc(ndllfiles + 1, sizeof *stems);
+    for (int j = 0; j < ndllfiles; j++) {
+        DllFile *f = &dllfiles[j];
+        if (f->dirno != 0 || !f->x64 || f->managed || !has_dll_ext(f->name) || is_system_dll(f->name))
+            continue;
+        char *st = strdup(f->name);
+        char *dot = strrchr(st, '.');
+        if (dot)
+            *dot = 0;
+        for (char *c = st; *c; c++)
+            *c = (char)tolower((unsigned char)*c);
+        stems[nstems].stem = st;
+        stems[nstems].file = j;
+        nstems++;
+    }
+    qsort(stems, nstems, sizeof *stems, stem_cmp);
+}
+
+/* a token from an assembly: when it names a native DLL of the tree, want that DLL */
+static void managed_token(const char *t, size_t n)
+{
+    char key[256];
+    if (n < 2 || n >= sizeof key)
+        return;
+    for (size_t k = 0; k < n; k++)
+        key[k] = (char)tolower((unsigned char)t[k]);
+    key[n] = 0;
+    if (n > 4 && !strcmp(key + n - 4, ".dll"))
+        key[n - 4] = 0;
+    DllStem probe = {key, 0}, *hit = bsearch(&probe, stems, nstems, sizeof *stems, stem_cmp);
+    if (!hit)
+        return;
+    /* several files can share a stem (sub/x.dll, runtimes/win-x64/native/x.dll): the search order
+     * decides first, then any of them */
+    if (want_dll(0, dllfiles[hit->file].name, AW_WHY_STRING) >= 0)
+        return;
+    for (DllStem *a = hit; a > stems && !strcmp(a[-1].stem, key); a--)
+        hit = a - 1;
+    if (find_path(dllfiles[hit->file].path) < 0) {
+        if (verbose)
+            fprintf(stderr, "anywin: %s: named by managed code\n", dllfiles[hit->file].path);
+        want_file(dllfiles[hit->file].path, AW_WHY_STRING);
+    }
+}
+
+static int token_char(int c)
+{
+    return isalnum(c) || c == '_' || c == '.' || c == '-';
+}
+
+static void scan_managed_buf(const uint8_t *p, size_t n)
+{
+    for (size_t i = 0; i < n;) { /* ASCII runs (#Strings, #US is UTF-16) */
+        if (!token_char(p[i])) {
+            i++;
+            continue;
+        }
+        size_t j = i;
+        while (j < n && token_char(p[j]))
+            j++;
+        managed_token((const char *)p + i, j - i);
+        i = j;
+    }
+    char tok[256];
+    for (size_t i = 0; i + 1 < n;) { /* UTF-16LE runs */
+        if (p[i + 1] || !token_char(p[i])) {
+            i++;
+            continue;
+        }
+        size_t len = 0, j = i;
+        while (j + 1 < n && !p[j + 1] && token_char(p[j])) {
+            if (len < sizeof tok)
+                tok[len] = (char)p[j];
+            len++;
+            j += 2;
+        }
+        if (len < sizeof tok)
+            managed_token(tok, len);
+        i = j;
+    }
+}
+
+static void scan_managed_assemblies(void)
+{
+    build_stems();
+    if (!nstems)
+        return;
+    for (int j = 0; j < ndllfiles; j++) {
+        if (dllfiles[j].dirno != 0 || !dllfiles[j].managed)
+            continue;
+        FILE *f = fopen(dllfiles[j].path, "rb");
+        if (!f)
+            continue;
+        fseek(f, 0, SEEK_END);
+        long sz = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        uint8_t *buf = sz > 0 ? malloc((size_t)sz) : NULL;
+        if (buf && fread(buf, 1, (size_t)sz, f) == (size_t)sz)
+            scan_managed_buf(buf, (size_t)sz);
+        free(buf);
+        fclose(f);
+    }
 }
 
 static void process_module(int i)
@@ -995,7 +1189,7 @@ static void apply_relocs(Module *m, uint64_t delta)
 {
     uint32_t rva = m->dd[5][0], size = m->dd[5][1];
     if (!rva || !size)
-        die("%s: needs rebasing but has no .reloc directory", m->name);
+        return; /* nothing to fix up (plan_bases refused images with stripped relocations) */
     uint32_t end = rva + size;
     for (uint32_t p = rva; p + 8 <= end;) {
         uint32_t page = rd32(rva_ptr(m, p, 8)), blk = rd32(rva_ptr(m, p + 4, 4));
@@ -1077,8 +1271,10 @@ static void plan_bases(void)
         if (placed[i])
             continue;
         Module *m = &mods[i];
-        if (!m->dd[5][0] || !m->dd[5][1])
-            die("%s: preferred image base 0x%llx is taken and the module has no relocations (.reloc), cannot relink it",
+        /* No .reloc directory: like the Windows loader, rebase it without fixups unless the
+         * image says its relocations were stripped (e.g. resource-only DLLs need none) */
+        if ((!m->dd[5][0] || !m->dd[5][1]) && (m->coff_chars & 0x0001 /* IMAGE_FILE_RELOCS_STRIPPED */))
+            die("%s: preferred image base 0x%llx is taken and the module's relocations were stripped, cannot relink it",
                 m->name, (unsigned long long)m->pref_base);
         uint64_t sz = m->image_size, cand = FIRST_SLOT;
         for (;;) {
@@ -1652,20 +1848,33 @@ int main(int argc, char **argv)
             else
                 path = find_dll_file_from(exe_dir_real, bundles[b]);
             if (!path)
+                for (int j = 0; j < ndllfiles; j++)
+                    if (dllfiles[j].managed && !strcasecmp(dllfiles[j].name, base_of(bundles[b])))
+                        path = strdup(dllfiles[j].path); /* refused below */
+            if (!path)
                 die("--bundle %s: no such DLL", bundles[b]);
+            if (pe_is_managed(path))
+                die("--bundle %s: a .NET assembly, which the program's CLR loads from disk; it is not embedded",
+                    bundles[b]);
             want_file(path, AW_WHY_BUNDLE);
         }
         if (opt_bundle_all)
             for (int j = 0; j < ndllfiles; j++)
-                if (dllfiles[j].dirno == 0 && dllfiles[j].x64 && !is_system_dll(dllfiles[j].name))
+                if (dllfiles[j].dirno == 0 && dllfiles[j].x64 && !dllfiles[j].managed &&
+                    !is_system_dll(dllfiles[j].name))
                     want_file(dllfiles[j].path, AW_WHY_BUNDLE_ALL);
-        /* discovery: every module's imports and literals, until nothing new turns up */
-        for (;;) {
+        /* discovery: every module's imports and literals, until nothing new turns up; then, for a
+         * program that runs .NET code, the native DLLs its assemblies name, and again */
+        for (int managed_done = 0;;) {
             int before = nmods;
             for (int i = 0; i < nmods; i++)
                 if (!mods[i].processed)
                     process_module(i);
             resolve_all();
+            if (nmods == before && saw_managed && !managed_done) {
+                managed_done = 1;
+                scan_managed_assemblies();
+            }
             if (nmods == before)
                 break;
         }
