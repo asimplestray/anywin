@@ -282,6 +282,17 @@ static int build_chain(const char *norm, const char **ch, int max) {
     return n;
 }
 
+/* The families (normalized names) font_open uses for a Windows face name it substitutes
+ * (Arial -> Liberation Sans, Courier New -> DejaVu Sans Mono...); 0 when the name is no alias. */
+int font_alias_chain(const char *face, const char **chain, int max) {
+    char norm[96];
+    norm_name(face ? face : "", norm, sizeof norm);
+    if (!norm[0] || !(in_list(norm, arial_names) || in_list(norm, sans_names) || in_list(norm, mono_names) ||
+                      in_list(norm, serif_names)))
+        return 0;
+    return build_chain(norm, chain, max);
+}
+
 /* ---------------- glyph lookup and outline loading ---------------- */
 static uint32_t cmap_lookup(const face *f, uint32_t cp) {
     size_t sub = f->cmap_sub;

@@ -266,6 +266,17 @@ char *aw_exe_unix_path(const char *win);  /* as aw_unix_path; the own exe's Wind
 char *aw_unix_pathW(const WCHAR *winpath);
 char *aw_win_path(const char *unixpath);     /* malloc'd */
 
+/* installed font faces (font_list.c): one per registry entry, fonts directory order */
+typedef struct aw_font_face {
+    const char *family, *style;     /* UTF-8, from the 'name' table (IDs 1 and 2) */
+    int weight, italic, fixed;      /* usWeightClass, italic / oblique, monospaced */
+    int panose_family, panose_serif;/* PANOSE bFamilyType, bSerifStyle */
+    int upem, ascent, descent;      /* font units: unitsPerEm, usWinAscent, usWinDescent */
+    int avg_width, max_width;       /* xAvgCharWidth, advanceWidthMax */
+    uint32_t codepages;             /* OS/2 ulCodePageRange1 (0: not given) */
+} aw_font_face;
+int aw_font_faces(const aw_font_face **faces);
+
 /* kernel handles */
 enum {
     H_NONE, H_FILE, H_EVENT, H_MUTEX, H_SEM, H_THREAD, H_PROCESS, H_FIND, H_MAPPING, H_CONSOLE_IN, H_TIMER,
