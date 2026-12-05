@@ -48,8 +48,8 @@ typedef struct { const char *module; int ord; const char *name; } aw_ordinal_ent
 
 static const aw_ordinal_entry aw_ordinals[] = {
     {"comctl32", 17, "InitCommonControls"},
-    {"comctl32", 413, "SetWindowSubclass"}, {"comctl32", 410, "SetWindowSubclass"},
-    {"comctl32", 412, "RemoveWindowSubclass"}, {"comctl32", 415, "DefSubclassProc"},
+    {"comctl32", 410, "SetWindowSubclass"}, {"comctl32", 411, "GetWindowSubclass"},
+    {"comctl32", 412, "RemoveWindowSubclass"}, {"comctl32", 413, "DefSubclassProc"},
     {"ws2_32", 1, "accept"}, {"ws2_32", 2, "bind"}, {"ws2_32", 3, "closesocket"},
     {"ws2_32", 4, "connect"}, {"ws2_32", 5, "getpeername"}, {"ws2_32", 6, "getsockname"},
     {"ws2_32", 7, "getsockopt"}, {"ws2_32", 8, "htonl"}, {"ws2_32", 9, "htons"},
@@ -68,6 +68,7 @@ static const aw_ordinal_entry aw_ordinals[] = {
     {"oleaut32", 12, "VariantChangeType"},
     {"ws2_32", 53, "getprotobyname"}, {"ws2_32", 54, "getprotobynumber"}, {"ws2_32", 55, "getservbyname"},
     {"ws2_32", 56, "getservbyport"}, {"oleaut32", 200, "GetErrorInfo"},
+    {"oleaut32", 201, "SetErrorInfo"}, {"oleaut32", 202, "CreateErrorInfo"},
     {"xinput1_4", 2, "XInputGetState"}, {"xinput1_4", 3, "XInputSetState"},
     {"xinput1_3", 2, "XInputGetState"}, {"xinput1_3", 3, "XInputSetState"},
     {"dsound", 1, "DirectSoundCreate"}, {"dsound", 2, "DirectSoundEnumerateA"},

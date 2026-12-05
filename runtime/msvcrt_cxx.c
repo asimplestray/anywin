@@ -40,7 +40,9 @@ API(msvcrt, int, __std_type_info_compare, (const std_type_info_data *a, const st
     return strcmp(a->decorated + 1, b->decorated + 1);
 }
 
-static pthread_mutex_t ti_lock = PTHREAD_MUTEX_INITIALIZER;
+/* also taken by __clean_type_info_names_internal (msvcrt_cxx110.c) */
+pthread_mutex_t aw_ti_lock = PTHREAD_MUTEX_INITIALIZER;
+#define ti_lock aw_ti_lock
 
 /* type_info::name(): "class Foo" for ".?AVFoo@@". Cached in the object; when the name cannot be
  * undecorated the decorated text (without the leading '.') is the name. */
@@ -89,7 +91,9 @@ AW_EXPORT_MEMBER(msvcrt, "??1type_info@@UEAA@XZ", "??1type_info@@UAE@XZ", void, 
 typedef struct {
     void *const *vt;
     const char *what;
-    int do_free;
+    unsigned char do_free; /* a bool in the MSVC class (a program that treats it as an int reads the
+                            * padding too, so the padding is cleared by the constructors) */
+    unsigned char pad[3];
 } std_exc;
 _Static_assert(sizeof(std_exc) == (AW_X86 ? 12 : 24), "std::exception layout");
 
@@ -99,6 +103,7 @@ static void exc_destroy(std_exc *e)
         free((void *)e->what);
     e->what = NULL;
     e->do_free = 0;
+    memset(e->pad, 0, sizeof e->pad);
 }
 
 static void *exc_vt[2];
@@ -107,6 +112,7 @@ static void exc_set(std_exc *e, const char *what, int copy)
 {
     e->vt = exc_vt;
     e->do_free = 0;
+    memset(e->pad, 0, sizeof e->pad);
     e->what = what;
     if (copy && what) {
         char *s = strdup(what);
@@ -115,6 +121,16 @@ static void exc_set(std_exc *e, const char *what, int copy)
             e->do_free = 1;
         }
     }
+}
+
+void aw_std_exception_init(void *e, const char *what, int copy)
+{
+    exc_set(e, what, copy);
+}
+
+void aw_std_exception_destroy(void *e)
+{
+    exc_destroy(e);
 }
 
 /* exception::exception(const char *const &what, int no_copy): a non-zero flag keeps the pointer */

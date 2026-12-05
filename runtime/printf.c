@@ -802,13 +802,13 @@ API(msvcrt, int, __stdio_common_vsprintf, (uint64_t options, char *buf, size_t c
     return format_bounded(buf, count, fmt, ap, legacy, 1);
 }
 
-/* ucrt: __stdio_common_vsnprintf_s(options, buffer, size, max_count, format, locale, va_list).
- * max_count is the most characters to write (_TRUNCATE = size - 1). Without the C99 option
- * (0x2) a truncated result returns -1, as the secure CRT does. */
-API(msvcrt, int, __stdio_common_vsnprintf_s, (uint64_t options, char *buf, size_t size, size_t max_count,
-                                              const char *fmt, void *locale, char *ap))
+/* Shared body of the secure bounded narrow writers. max_count is the most characters to write
+ * (_TRUNCATE = size - 1). A result that does not fit in size is an error (buf[0] = 0, ERANGE, the
+ * invalid-parameter handler, -1). Without the C99 option (0x2) a truncated result returns -1.
+ * strunc: a _TRUNCATE cut sets errno to STRUNCATE (UCRT); msvcr110's _vsnprintf_s leaves errno alone. */
+static int snprintf_s_core(uint64_t options, char *buf, size_t size, size_t max_count, const char *fmt, char *ap,
+                           int strunc)
 {
-    (void)locale;
     if (!fmt || !buf || !size) {
         errno = EINVAL;
         aw_invalid_parameter_soft();
@@ -821,8 +821,8 @@ API(msvcrt, int, __stdio_common_vsnprintf_s, (uint64_t options, char *buf, size_
     if (!s)
         return -1;
     int r = -1;
-    /* same rules as the wide form (ucrt_stdio.c): _TRUNCATE cuts to fit (-1, STRUNCATE); otherwise
-     * at most max_count chars, and when that does not fit in size: buf[0] = 0, ERANGE, the handler */
+    /* same rules as the wide form (ucrt_stdio.c): _TRUNCATE cuts to fit (-1); otherwise at most
+     * max_count chars, and when that does not fit in size: buf[0] = 0, ERANGE, the handler */
     size_t lim = max_count == (size_t)-1 ? size - 1 : max_count;
     size_t k = n < lim ? n : lim;
     if (max_count != (size_t)-1 && k >= size) {
@@ -834,10 +834,102 @@ API(msvcrt, int, __stdio_common_vsnprintf_s, (uint64_t options, char *buf, size_
         buf[k] = 0;
         if (n <= lim || (options & 0x2))
             r = (int)n;
-        else if (max_count == (size_t)-1)
+        else if (max_count == (size_t)-1 && strunc)
             errno = 80; /* STRUNCATE */
     }
     if (heap)
         free(s);
     return r;
+}
+
+/* ucrt: __stdio_common_vsnprintf_s(options, buffer, size, max_count, format, locale, va_list).
+ * max_count is the most characters to write (_TRUNCATE = size - 1). Without the C99 option
+ * (0x2) a truncated result returns -1, as the secure CRT does. */
+API(msvcrt, int, __stdio_common_vsnprintf_s, (uint64_t options, char *buf, size_t size, size_t max_count,
+                                              const char *fmt, void *locale, char *ap))
+{
+    (void)locale;
+    return snprintf_s_core(options, buf, size, max_count, fmt, ap, 1);
+}
+
+/* msvcr110 _vsnprintf_s(buffer, size, count, format, arglist): legacy formatting (option 8). */
+API(msvcrt, int, _vsnprintf_s, (char *buf, size_t size, size_t count, const char *fmt, char *ap))
+{
+    return snprintf_s_core(8, buf, size, count, fmt, ap, 0);
+}
+
+APIV(msvcrt, int, _snprintf_s, (char *buf, size_t size, size_t count, const char *fmt, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, fmt);
+    int r = __aw_msvcrt__vsnprintf_s(buf, size, count, fmt, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
+}
+
+/* msvcr110 _vsnprintf_l / _vsprintf_l / _vscprintf: the locale is ignored (C locale formatting). */
+
+/* A result that is shorter than cap is written with its terminator. An exact fit is written
+ * without one and returns its length; a longer result is cut to cap characters, unterminated,
+ * and returns -1. errno is ERANGE whenever the result did not leave room for the terminator. */
+static int format_legacy_range(char *buf, size_t cap, const char *fmt, char *ap)
+{
+    char scratch[256];
+    size_t n;
+    int heap;
+    char *s = aw_format_tmp(fmt, ap, 1, scratch, sizeof scratch, &n, &heap);
+    if (!s)
+        return -1;
+    int r;
+    if (n < cap) {
+        memcpy(buf, s, n);
+        buf[n] = 0;
+        r = (int)n;
+    } else {
+        if (cap)
+            memcpy(buf, s, cap);
+        errno = ERANGE;
+        r = n == cap ? (int)n : -1;
+    }
+    if (heap)
+        free(s);
+    return r;
+}
+
+API(msvcrt, int, _vsnprintf_l, (char *buf, size_t count, const char *fmt, void *locale, char *ap))
+{
+    (void)locale;
+    if (!fmt || (!buf && count)) {
+        errno = EINVAL;
+        aw_invalid_parameter_soft();
+        return -1;
+    }
+    return format_legacy_range(buf, count, fmt, ap);
+}
+
+API(msvcrt, int, _vsprintf_l, (char *buf, const char *fmt, void *locale, char *ap))
+{
+    (void)locale;
+    if (!buf || !fmt) {
+        errno = EINVAL;
+        aw_invalid_parameter_soft();
+        return -1;
+    }
+    return format_unbounded(buf, fmt, ap, 1);
+}
+
+/* Length of the narrow text that _vsprintf_l would write (no terminator counted). */
+API(msvcrt, int, _vscprintf, (const char *fmt, char *ap))
+{
+    if (!fmt) {
+        errno = EINVAL;
+        aw_invalid_parameter_soft();
+        return -1;
+    }
+    size_t n;
+    char *s = aw_format_alloc(fmt, ap, 1, &n);
+    if (!s)
+        return -1;
+    free(s);
+    return (int)n;
 }

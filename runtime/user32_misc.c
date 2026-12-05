@@ -67,6 +67,53 @@ API(user32, int, GetKeyboardLayoutList, (int n, HANDLE *list))
     return 1;
 }
 
+/* The runtime has one keyboard layout (en-US, KLID 00000409, HKL 0x04090409). A KLID names the HKL
+ * the way Windows builds it: the high word of the KLID is the device, and a KLID whose high word is
+ * 0 has the LANGID in both words. Only the loaded layout is accepted, as on a system that has just
+ * that layout installed. */
+#define AW_HKL_PREV 0u
+#define AW_HKL_NEXT 1u
+#define AW_ERROR_FILE_NOT_FOUND 2
+
+API(user32, HANDLE, LoadKeyboardLayoutA, (const char *klid, UINT flags))
+{
+    (void)flags; /* KLF_ACTIVATE: the one layout is already the active one */
+    if (!klid || strlen(klid) != 8) {
+        aw_set_last_error(AW_ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    DWORD id = 0;
+    for (int i = 0; i < 8; i++) {
+        if (!isxdigit((unsigned char)klid[i])) {
+            aw_set_last_error(AW_ERROR_INVALID_PARAMETER);
+            return NULL;
+        }
+        int c = (unsigned char)klid[i];
+        id = id * 16 + (DWORD)(isdigit(c) ? c - '0' : tolower(c) - 'a' + 10);
+    }
+    DWORD lang = id & 0xffffu, dev = id >> 16;
+    DWORD hkl = dev ? (dev << 16) | lang : (lang << 16) | lang;
+    if (hkl != AW_KLID_US) {
+        aw_set_last_error(AW_ERROR_FILE_NOT_FOUND); /* a layout the runtime does not have */
+        return NULL;
+    }
+    aw_set_last_error(0);
+    return (HANDLE)(uintptr_t)hkl;
+}
+
+/* Returns the previous layout, which is the only one. HKL_NEXT and HKL_PREV (0) name it too. */
+API(user32, HANDLE, ActivateKeyboardLayout, (HANDLE hkl, UINT flags))
+{
+    (void)flags; /* KLF_SETFORPROCESS and the like: nothing to switch between */
+    uintptr_t v = (uintptr_t)hkl;
+    if (v != AW_HKL_PREV && v != AW_HKL_NEXT && v != AW_KLID_US) {
+        aw_set_last_error(AW_ERROR_INVALID_PARAMETER);
+        return NULL;
+    }
+    aw_set_last_error(0);
+    return (HANDLE)(uintptr_t)AW_KLID_US;
+}
+
 /* DISPLAY_DEVICEA / W: cb, name[32], string[128], StateFlags, id[128], key[128] */
 typedef struct {
     DWORD cb;
@@ -524,13 +571,20 @@ API(user32, BOOL, OffsetRect, (RECT *rc, int dx, int dy))
  * next timer), so a posted message is seen as soon as it is queued.  Kernel handles cannot wake
  * that sleep, so with handles the sleep is capped at 10 ms.  The wake mask is not narrowed: any
  * queued message wakes the wait. */
-static DWORD msg_wait(DWORD n, const HANDLE *hs, int wait_all, DWORD ms)
+static DWORD msg_wait(DWORD n, const HANDLE *hs, int wait_all, DWORD ms, int alertable)
 {
+    extern int aw_apc_pending(DWORD tid);   /* sync.c */
+    extern int aw_apc_run(DWORD tid);
+    DWORD self = alertable ? aw_current_tid() : 0;
     uint32_t start = aw_tick_ms();
     extern void aw_net_pump(int timeout_ms); /* ws2_async.c: Winsock socket events into their handles */
     extern void aw_msg_idle_wait(int max_ms); /* user32_msg.c */
     for (;;) {
         aw_net_pump(0);
+        if (alertable && aw_apc_pending(self)) { /* MWMO_ALERTABLE: queued APCs end the wait */
+            aw_apc_run(self);
+            return 192; /* WAIT_IO_COMPLETION */
+        }
         if (n) {
             if (wait_all) {
                 int all = 1;
@@ -547,7 +601,7 @@ static DWORD msg_wait(DWORD n, const HANDLE *hs, int wait_all, DWORD ms)
         MSG m;
         if (__aw_user32_PeekMessageW(&m, NULL, 0, 0, 0 /* PM_NOREMOVE */))
             return AW_WAIT_OBJECT_0 + n;
-        int max = n ? 10 : -1;
+        int max = n || alertable ? 10 : -1;
         if (ms != AW_INFINITE) {
             uint32_t el = aw_tick_ms() - start;
             if (el >= ms)
@@ -562,13 +616,13 @@ static DWORD msg_wait(DWORD n, const HANDLE *hs, int wait_all, DWORD ms)
 API(user32, DWORD, MsgWaitForMultipleObjectsEx, (DWORD n, const HANDLE *hs, DWORD ms, DWORD mask, DWORD flags))
 {
     (void)mask;
-    return msg_wait(n, hs, (flags & AW_MWMO_WAITALL) != 0, ms);
+    return msg_wait(n, hs, (flags & AW_MWMO_WAITALL) != 0, ms, (flags & 2 /* MWMO_ALERTABLE */) != 0);
 }
 
 API(user32, DWORD, MsgWaitForMultipleObjects, (DWORD n, const HANDLE *hs, BOOL wait_all, DWORD ms, DWORD mask))
 {
     (void)mask;
-    return msg_wait(n, hs, wait_all != 0, ms);
+    return msg_wait(n, hs, wait_all != 0, ms, 0);
 }
 
 /* ---------------------------------------------------------------------- */

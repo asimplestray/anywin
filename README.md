@@ -135,15 +135,15 @@ Wayland, anti-cheat) are in the [FAQ](FAQ.md).
 
 ## API coverage
 
-[![Windows APIs implemented](docs/img/badge-api-22d001576b.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-22d001576b.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-22d001576b.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-22d001576b.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-2ff1df65af.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-2ff1df65af.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-2ff1df65af.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-2ff1df65af.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-22d001576b.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-2ff1df65af.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 2,094 / 18,319 (11.43%).** Started modules: 2,094 / 8,994 (23.28%). Sample-program imports: 2,119 / 2,119 (100.00%). Runtime exports: 3,624.
+**Windows APIs implemented: 2,126 / 18,319 (11.61%).** Started modules: 2,126 / 9,082 (23.41%). Sample-program imports: 2,119 / 2,119 (100.00%). Runtime exports: 3,826.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata

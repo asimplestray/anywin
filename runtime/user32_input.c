@@ -1028,6 +1028,19 @@ API(user32, BOOL, DragDetect, (HWND hwnd, POINT pt))
     }
 }
 
+/* keybd_event: the legacy form of SendInput with one keyboard INPUT */
+API(user32, void, keybd_event, (BYTE vk, BYTE scan, DWORD flags, ULONG_PTR extra))
+{
+    INPUT_L in;
+    memset(&in, 0, sizeof in);
+    in.type = INPUT_KEYBOARD;
+    in.u.key.vk = vk;
+    in.u.key.scan = scan;
+    in.u.key.flags = flags;
+    in.u.key.extra = extra;
+    __aw_user32_SendInput(1, &in, sizeof in);
+}
+
 API(user32, BOOL, GetKeyboardLayoutNameW, (WCHAR *name))
 {
     static const char klid[] = "00000409"; /* en-US */

@@ -15,3 +15,6 @@ __pycache__/
 HANDOFF.md
 GOALS.md
 docs/PLAN_32BIT.md
+
+# per-game analysis notes (local, not part of the project)
+per_game_analysis/

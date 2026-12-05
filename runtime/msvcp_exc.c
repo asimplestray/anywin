@@ -128,6 +128,14 @@ static const struct {
     {".?AVinvalid_argument@std@@", MX_LOGIC_ERROR, SZ_EXC},
     {".?AVbad_cast@std@@", MX_EXCEPTION, SZ_EXC},
     {".?AVbad_typeid@std@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVimproper_lock@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVinvalid_operation@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVoperation_timed_out@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVinvalid_link_target@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVmessage_not_found@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVbad_target@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVtask_canceled@Concurrency@@", MX_EXCEPTION, SZ_EXC},
+    {".?AVinvalid_multiple_scheduling@Concurrency@@", MX_EXCEPTION, SZ_EXC},
 };
 
 /* ---- the exception classes' functions (vtable entries and ThrowInfo callbacks: __thiscall on x86) ---- */
@@ -181,11 +189,22 @@ COPYFN(MX_IOS_FAILURE, SZ_SYS)
 COPYFN(MX_INVALID_ARGUMENT, SZ_EXC)
 COPYFN(MX_BAD_CAST, SZ_EXC)
 COPYFN(MX_BAD_TYPEID, SZ_EXC)
+COPYFN(MX_CR_IMPROPER_LOCK, SZ_EXC)
+COPYFN(MX_CR_INVALID_OPERATION, SZ_EXC)
+COPYFN(MX_CR_OPERATION_TIMED_OUT, SZ_EXC)
+COPYFN(MX_CR_INVALID_LINK_TARGET, SZ_EXC)
+COPYFN(MX_CR_MESSAGE_NOT_FOUND, SZ_EXC)
+COPYFN(MX_CR_BAD_TARGET, SZ_EXC)
+COPYFN(MX_CR_TASK_CANCELED, SZ_EXC)
+COPYFN(MX_CR_INVALID_MULTIPLE_SCHEDULING, SZ_EXC)
 static void (*AW_THISCALL const copyfn[MX_COUNT])(void *, const void *) = {
     exc_copy_MX_EXCEPTION,      exc_copy_MX_BAD_ALLOC,     exc_copy_MX_LOGIC_ERROR,
     exc_copy_MX_LENGTH_ERROR,   exc_copy_MX_OUT_OF_RANGE,  exc_copy_MX_BAD_FUNCTION_CALL,
     exc_copy_MX_RUNTIME_ERROR,  exc_copy_MX_SYSTEM_ERROR,  exc_copy_MX_IOS_FAILURE,   exc_copy_MX_INVALID_ARGUMENT,
-    exc_copy_MX_BAD_CAST,       exc_copy_MX_BAD_TYPEID};
+    exc_copy_MX_BAD_CAST,       exc_copy_MX_BAD_TYPEID,
+    exc_copy_MX_CR_IMPROPER_LOCK, exc_copy_MX_CR_INVALID_OPERATION, exc_copy_MX_CR_OPERATION_TIMED_OUT,
+    exc_copy_MX_CR_INVALID_LINK_TARGET, exc_copy_MX_CR_MESSAGE_NOT_FOUND, exc_copy_MX_CR_BAD_TARGET,
+    exc_copy_MX_CR_TASK_CANCELED, exc_copy_MX_CR_INVALID_MULTIPLE_SCHEDULING};
 
 /* ---- error categories (what an error_code of a system_error points at) --------------------------- */
 static void *AW_THISCALL cat_dtor(void *p, unsigned flags) { (void)flags; return p; }
@@ -365,6 +384,12 @@ static void blob_init(void)
     blob.iostream.vptr = &iostream_vt[1];
     blob.iostream.addr = ~(uintptr_t)0 - 1;
     __atomic_store_n(&blob_state, 2, __ATOMIC_RELEASE);
+}
+
+void *const *msvcp_exc_vtable(int cls)
+{
+    blob_init();
+    return (void *const *)&blob.c[cls].vt[1];
 }
 
 /* ---- queued exceptions ----------------------------------------------------------------------------- */

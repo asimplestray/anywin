@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,094 | 18,319 | 11.43% |
-| Windows APIs in started modules | 2,094 | 8,994 | 23.28% |
+| Windows APIs | 2,126 | 18,319 | 11.61% |
+| Windows APIs in started modules | 2,126 | 9,082 | 23.41% |
 | Sample-program imports | 2,119 | 2,119 | 100.00% |
-| Runtime exports (including C runtime) | 3,624 | 3,624 | 100.00% |
+| Runtime exports (including C runtime) | 3,826 | 3,826 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -17,15 +17,15 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 
 | Module | Windows APIs | Implemented | Coverage |
 |---|---:|---:|---:|
-| `kernel32` | 1585 | 556 | 35.1% |
-| `user32` | 780 | 400 | 51.3% |
+| `kernel32` | 1585 | 564 | 35.6% |
+| `user32` | 780 | 407 | 52.2% |
 | `opengl32` | 355 | 355 | 100.0% |
 | `gdi32` | 431 | 136 | 31.6% |
 | `advapi32` | 624 | 100 | 16.0% |
 | `gdiplus` | 629 | 91 | 14.5% |
 | `ws2_32` | 160 | 73 | 45.6% |
 | `winmm` | 176 | 68 | 38.6% |
-| `crypt32` | 229 | 30 | 13.1% |
+| `crypt32` | 229 | 32 | 14.0% |
 | `secur32` | 89 | 26 | 29.2% |
 | `bcrypt` | 59 | 25 | 42.4% |
 | `hid` | 45 | 22 | 48.9% |
@@ -35,21 +35,22 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `setupapi` | 334 | 16 | 4.8% |
 | `winspool` | 172 | 13 | 7.6% |
 | `imm32` | 82 | 13 | 15.8% |
+| `oleaut32` | 405 | 10 | 2.5% |
 | `dbghelp` | 217 | 10 | 4.6% |
 | `version` | 14 | 10 | 71.4% |
 | `dsound` | 10 | 10 | 100.0% |
+| `comctl32` | 115 | 9 | 7.8% |
 | `psapi` | 27 | 9 | 33.3% |
 | `rpcrt4` | 447 | 8 | 1.8% |
-| `oleaut32` | 405 | 8 | 2.0% |
 | `dwmapi` | 31 | 7 | 22.6% |
 | `comdlg32` | 21 | 7 | 33.3% |
 | `ddraw` | 7 | 7 | 100.0% |
+| `shlwapi` | 360 | 6 | 1.7% |
+| `ncrypt` | 88 | 6 | 6.8% |
 | `xinput1_4` | 7 | 6 | 85.7% |
-| `comctl32` | 115 | 5 | 4.3% |
 | `ntdll` | 72 | 4 | 5.6% |
 | `winhttp` | 59 | 4 | 6.8% |
 | `usp10` | 40 | 4 | 10.0% |
-| `shlwapi` | 360 | 3 | 0.8% |
 | `cfgmgr32` | 239 | 3 | 1.3% |
 | `dnsapi` | 65 | 2 | 3.1% |
 | `propsys` | 218 | 1 | 0.5% |
@@ -77,7 +78,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `pdh` | 98 | 0 | 0.0% |
 | `uiautomationcore` | 98 | 0 | 0.0% |
 | `icu` | 95 | 0 | 0.0% |
-| `ncrypt` | 88 | 0 | 0.0% |
 | `powrprof` | 88 | 0 | 0.0% |
 | `chakra` | 85 | 0 | 0.0% |
 | `msdrm` | 84 | 0 | 0.0% |
@@ -353,9 +353,9 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `gdi32` | 40 | `AddFontResourceW.part.0`, `D3DKMTCheckVidPnExclusiveOwnership`, `D3DKMTCloseAdapter`, `D3DKMTCreateDCFromMemory`, `D3DKMTCreateDevice`, `D3DKMTCreateKeyedMutex`, `D3DKMTCreateKeyedMutex2`, `D3DKMTCreateSynchronizationObject` … (+32) |
 | `gdiplus` | 5 | `GdipCreateBitmapFromGdiDib.part.0`, `GdipCreateBitmapFromResource.part.0`, `GdipGet##Name`, `GdipInitializePalette.cold`, `GdipSet##Name` |
 | `iphlpapi` | 1 | `GetIfTable2Ex.part.0` |
-| `kernel32` | 20 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+12) |
+| `kernel32` | 21 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+13) |
 | `msvcp140` | 204 | `??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z`, `??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0_Lockit@std@@QEAA@H@Z`, `??0_Lockit@std@@QEAA@XZ`, `??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ` … (+196) |
-| `msvcrt` | 894 | `??0exception@@QEAA@AEBQEBDH@Z`, `??0exception@@QEAA@AEBV0@@Z`, `??1exception@@UEAA@XZ`, `??1type_info@@UEAA@XZ`, `??2@YAPEAX_K@Z`, `??3@YAXPEAX@Z`, `??3@YAXPEAX_K@Z`, `??_U@YAPEAX_K@Z` … (+886) |
+| `msvcrt` | 1063 | `??0_CancellationTokenState@details@Concurrency@@AEAA@XZ`, `??0_Condition_variable@details@Concurrency@@QEAA@XZ`, `??0_NonReentrantPPLLock@details@Concurrency@@QEAA@XZ`, `??0_ReentrantPPLLock@details@Concurrency@@QEAA@XZ`, `??0_Scoped_lock@_NonReentrantPPLLock@details@Concurrency@@QEAA@AEAV123@@Z`, `??0_Scoped_lock@_ReentrantPPLLock@details@Concurrency@@QEAA@AEAV123@@Z`, `??0_SpinLock@details@Concurrency@@QEAA@AECJ@Z`, `??0_TaskCollection@details@Concurrency@@QEAA@PEAV_CancellationTokenState@12@@Z` … (+1055) |
 | `ntdll` | 28 | `LdrRegisterDllNotification`, `LdrUnregisterDllNotification`, `NtContinue`, `NtDelayExecution`, `NtQueryPerformanceCounter`, `NtQueryTimerResolution`, `NtSetTimerResolution`, `NtWriteFile` … (+20) |
 | `opengl32` | 14 | `wglChoosePixelFormat`, `wglChoosePixelFormatARB`, `wglCreateContextAttribsARB`, `wglDescribePixelFormat`, `wglGetDefaultProcAddress`, `wglGetExtensionsStringARB`, `wglGetExtensionsStringEXT`, `wglGetPixelFormat` … (+6) |
 | `quserex` | 3 | `QueueUserAPCEx`, `QueueUserAPCEx_Fini`, `QueueUserAPCEx_Init` |

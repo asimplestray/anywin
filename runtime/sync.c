@@ -1270,11 +1270,19 @@ API(kernel32, HANDLE, CreateMutexExW, (void *sa, const WCHAR *name, DWORD flags,
     free(n);
     return h;
 }
-API(kernel32, HANDLE, OpenMutexA, (DWORD access, BOOL inherit, const char *name))
+static HANDLE open_mutex(const char *name)
 {
     HANDLE h = find_named(H_MUTEX, name);
     if (!h)
-        aw_set_last_error(2);
+        aw_set_last_error(2); /* ERROR_FILE_NOT_FOUND, as Windows reports for a missing named mutex */
+    return h;
+}
+API(kernel32, HANDLE, OpenMutexA, (DWORD access, BOOL inherit, const char *name)) { return open_mutex(name); }
+API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = open_mutex(n);
+    free(n);
     return h;
 }
 API(kernel32, BOOL, ReleaseMutex, (HANDLE h))
@@ -1407,6 +1415,33 @@ static int apc_pending_locked(DWORD tid)
         if (a->tid == tid)
             return 1;
     return 0;
+}
+
+/* queues an APC for thread `tid` from any thread (QueueUserAPC and the runtime's own completion
+ * routines, e.g. ReadFileEx); 0 when out of memory */
+int aw_apc_queue(DWORD tid, void(WINAPI *fn)(ULONG_PTR), ULONG_PTR arg)
+{
+    struct apc *a = calloc(1, sizeof *a);
+    if (!a)
+        return 0;
+    a->tid = tid;
+    a->fn = fn;
+    a->arg = arg;
+    pthread_mutex_lock(&wait_lock);
+    *apc_tail = a;
+    apc_tail = &a->next;
+    signal_all(); /* an alertable waiter re-checks its queue */
+    pthread_mutex_unlock(&wait_lock);
+    return 1;
+}
+
+/* non-zero when an APC is queued for thread `tid` */
+int aw_apc_pending(DWORD tid)
+{
+    pthread_mutex_lock(&wait_lock);
+    int r = apc_pending_locked(tid);
+    pthread_mutex_unlock(&wait_lock);
+    return r;
 }
 
 /* runs the APCs queued for thread `tid` (the calling thread), in order; returns how many ran */
@@ -1617,17 +1652,8 @@ API(kernel32, DWORD, QueueUserAPC, (APCPROC fn, HANDLE thread, ULONG_PTR arg))
     }
     if (!fn)
         return aw_set_last_error(87), 0;
-    struct apc *a = calloc(1, sizeof *a);
-    if (!a)
+    if (!aw_apc_queue(tid, fn, arg))
         return aw_set_last_error(8), 0;
-    a->tid = tid;
-    a->fn = fn;
-    a->arg = arg;
-    pthread_mutex_lock(&wait_lock);
-    *apc_tail = a;
-    apc_tail = &a->next;
-    signal_all(); /* an alertable waiter re-checks its queue */
-    pthread_mutex_unlock(&wait_lock);
     return 1;
 }
 API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BOOL alertable))

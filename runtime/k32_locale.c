@@ -86,6 +86,8 @@ static int locale_known(DWORD lcid)
 }
 
 API(kernel32, WORD, GetUserDefaultLangID, (void)) { return LCID_EN_US; }
+/* the runtime has a single locale (en-US), so the UI language is the same LANGID as the user default */
+API(kernel32, WORD, GetUserDefaultUILanguage, (void)) { return LCID_EN_US; }
 API(kernel32, DWORD, GetUserDefaultLCID, (void)) { return LCID_EN_US; }
 API(kernel32, DWORD, GetSystemDefaultLCID, (void)) { return LCID_EN_US; }
 
@@ -461,6 +463,41 @@ API(kernel32, int, GetDateFormatW, (DWORD lcid, DWORD flags, const SYSTEMTIME *s
     if (n >= sizeof buf)
         return fail(ERR_INSUFFICIENT_BUFFER), 0;
     return emit(strdup(buf), out, cch);
+}
+
+/* The ANSI layer of this runtime is UTF-8 (see ___lc_codepage_func and the A/W conversions), so the A
+ * string is the UTF-8 form of GetDateFormatW's result. cch counts bytes of that string including the
+ * terminator; cch 0 (or no buffer) returns the size needed, and a short buffer fails with
+ * ERROR_INSUFFICIENT_BUFFER without writing. */
+API(kernel32, int, GetDateFormatA, (DWORD lcid, DWORD flags, const SYSTEMTIME *st, const char *fmt, char *out, int cch))
+{
+    WCHAR *wf = fmt ? aw_u2w(fmt, -1) : NULL;
+    int wn = __aw_kernel32_GetDateFormatW(lcid, flags, st, wf, NULL, 0);
+    if (wn <= 0) {
+        free(wf);
+        return 0;
+    }
+    WCHAR *wb = malloc((size_t)wn * sizeof(WCHAR));
+    wn = __aw_kernel32_GetDateFormatW(lcid, flags, st, wf, wb, wn);
+    free(wf);
+    if (wn <= 0) {
+        free(wb);
+        return 0;
+    }
+    char *u = aw_w2u(wb, -1);
+    free(wb);
+    int need = (int)strlen(u) + 1;
+    if (!out || cch == 0) {
+        free(u);
+        return need;
+    }
+    if (cch < need) {
+        free(u);
+        return fail(ERR_INSUFFICIENT_BUFFER), 0;
+    }
+    memcpy(out, u, (size_t)need);
+    free(u);
+    return need;
 }
 
 API(kernel32, int, GetTimeFormatW, (DWORD lcid, DWORD flags, const SYSTEMTIME *st, const WCHAR *fmt, WCHAR *out,

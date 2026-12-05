@@ -95,6 +95,57 @@ API(kernel32, BOOL, K32GetModuleInformation, (HANDLE process, HMODULE h, void *i
     return ok;
 }
 
+char *aw_process_image_win(HANDLE h, DWORD *err); /* k32_proc.c */
+
+/* PROCESS_NAME_NATIVE (1) gives the \Device\HarddiskVolumeN form of the path, as GetFinalPathNameByHandle
+ * does for VOLUME_NAME_NT; flags 0 gives the Win32 path. *size is in characters, without the terminator
+ * on success; a buffer that is too small fails with ERROR_INSUFFICIENT_BUFFER. */
+API(kernel32, BOOL, QueryFullProcessImageNameW, (HANDLE process, DWORD flags, WCHAR *buf, DWORD *size))
+{
+    if (!buf || !size || !*size || (flags & ~1u)) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    DWORD err = ERR_INVALID_HANDLE;
+    char *win = aw_process_image_win(process, &err);
+    if (!win) {
+        aw_set_last_error(err);
+        return FALSE;
+    }
+    char *name = win;
+    if (flags & 1) {
+        char nt[4400];
+        if (win[0] && win[1] == ':')
+            snprintf(nt, sizeof nt, "\\Device\\HarddiskVolume%d%s", (win[0] | 32) - 'a' + 1, win + 2);
+        else
+            snprintf(nt, sizeof nt, "%s", win);
+        name = strdup(nt);
+        free(win);
+        if (!name) {
+            aw_set_last_error(8);
+            return FALSE;
+        }
+    }
+    WCHAR *w = aw_u2w(name, -1);
+    free(name);
+    if (!w) {
+        aw_set_last_error(8);
+        return FALSE;
+    }
+    size_t n = (size_t)aw_wcslen(w);
+    BOOL ok = FALSE;
+    if (n + 1 > *size)
+        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
+    else {
+        memcpy(buf, w, (n + 1) * sizeof(WCHAR));
+        *size = (DWORD)n;
+        aw_set_last_error(0);
+        ok = TRUE;
+    }
+    free(w);
+    return ok;
+}
+
 API(kernel32, DWORD, K32GetModuleFileNameExA, (HANDLE process, HMODULE h, char *buf, DWORD n))
 {
     return own_process(process) ? __aw_kernel32_GetModuleFileNameA(h, buf, n) : 0;

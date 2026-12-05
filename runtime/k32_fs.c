@@ -372,6 +372,17 @@ API(kernel32, BOOL, CopyFileExW, (const WCHAR *src, const WCHAR *dst, COPY_PROGR
     return TRUE;
 }
 
+API(kernel32, BOOL, CopyFileExA, (const char *src, const char *dst, COPY_PROGRESS progress, void *data,
+                                  const BOOL *cancel, DWORD flags))
+{
+    WCHAR *s = src ? aw_u2w(src, -1) : NULL;
+    WCHAR *d = dst ? aw_u2w(dst, -1) : NULL;
+    BOOL ok = __aw_kernel32_CopyFileExW(s, d, progress, data, cancel, flags); /* NULL names: ERROR_INVALID_PARAMETER */
+    free(s);
+    free(d);
+    return ok;
+}
+
 /* ---- ANSI forms: the runtime's ANSI strings are UTF-8, so these convert and call the wide form ---- */
 API(kernel32, BOOL, GetFileAttributesExA, (const char *name, DWORD level, void *out))
 {
@@ -1053,5 +1064,13 @@ API(kernel32, HANDLE, OpenFileMappingW, (DWORD access, BOOL inherit, const WCHAR
     HANDLE h = mapping_handle(fd, (uint64_t)st.st_size);
     if (!h)
         return (HANDLE)(uintptr_t)fail(ERR_NOT_ENOUGH_MEMORY);
+    return h;
+}
+
+API(kernel32, HANDLE, OpenFileMappingA, (DWORD access, BOOL inherit, const char *name))
+{
+    WCHAR *w = name ? aw_u2w(name, -1) : NULL;
+    HANDLE h = __aw_kernel32_OpenFileMappingW(access, inherit, w); /* NULL name: ERROR_INVALID_PARAMETER */
+    free(w);
     return h;
 }

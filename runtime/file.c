@@ -355,6 +355,173 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
     return TRUE;
 }
 
+/* ---- ReadFileEx / WriteFileEx --------------------------------------------------------------
+ * The request runs at OVERLAPPED.Offset/OffsetHigh and its completion routine
+ * (error, bytes, OVERLAPPED*) is queued as a user APC for the calling thread, so it runs only when
+ * that thread enters an alertable wait (SleepEx, WaitFor*Ex, MsgWaitForMultipleObjectsEx), which
+ * then returns WAIT_IO_COMPLETION. A file (seekable descriptor) is transferred before the call
+ * returns, as its transfer never blocks; a pipe, socket or character device is transferred by a
+ * detached worker thread, so a read with nothing to read is pending (Internal == STATUS_PENDING)
+ * until data arrives and does not block the caller. */
+#define ERR_HANDLE_EOF 38
+#define ERR_BROKEN_PIPE 109
+#define STATUS_PENDING_L 0x103u
+#define STATUS_END_OF_FILE_L 0xC0000011u
+#define STATUS_UNSUCCESSFUL_L 0xC0000001u
+
+int aw_apc_queue(DWORD tid, void(WINAPI *fn)(ULONG_PTR), ULONG_PTR arg); /* sync.c */
+
+typedef void(WINAPI *FILE_IO_COMPLETION)(DWORD err, DWORD bytes, void *ov);
+
+struct fio {
+    int fd, write, seekable;
+    void *buf;
+    DWORD n, err, bytes;
+    int64_t at; /* -1: the current position (append for a write at offset -1) */
+    int append;
+    void *ov;
+    FILE_IO_COMPLETION cr;
+    DWORD tid;
+};
+
+/* does the transfer; fills err and bytes (err 0 on success) */
+static void fio_transfer(struct fio *f)
+{
+    DWORD done = 0;
+    f->err = 0;
+    if (f->append)
+        lseek(f->fd, 0, SEEK_END);
+    while (done < f->n) {
+        ssize_t r;
+        if (f->write)
+            r = f->at >= 0 ? pwrite(f->fd, (const char *)f->buf + done, f->n - done, (off_t)(f->at + done))
+                           : write(f->fd, (const char *)f->buf + done, f->n - done);
+        else
+            r = f->at >= 0 ? pread(f->fd, (char *)f->buf + done, f->n - done, (off_t)(f->at + done))
+                           : read(f->fd, (char *)f->buf + done, f->n - done);
+        if (r < 0) {
+            if (errno == EINTR)
+                continue;
+            f->err = aw_errno_to_win(errno);
+            break;
+        }
+        if (r == 0) { /* end of file (a read) */
+            if (!f->write)
+                f->err = f->seekable ? ERR_HANDLE_EOF : ERR_BROKEN_PIPE;
+            break;
+        }
+        done += (DWORD)r;
+        if (!f->write)
+            break; /* a read returns what is there, as the Windows read does */
+    }
+    f->bytes = done;
+    if (f->err == ERR_HANDLE_EOF && done)
+        f->err = 0;
+}
+
+static uint32_t fio_status(DWORD err)
+{
+    switch (err) {
+    case 0: return 0;
+    case ERR_HANDLE_EOF: return STATUS_END_OF_FILE_L;
+    case ERR_ACCESS_DENIED: return 0xC0000022u;
+    default: return STATUS_UNSUCCESSFUL_L;
+    }
+}
+
+static void fio_publish(struct fio *f)
+{
+    AW_OV_BYTES(f->ov) = f->bytes;
+    __atomic_store_n(&AW_OV_STATUS(f->ov), (ULONG_PTR)fio_status(f->err), __ATOMIC_RELEASE);
+}
+
+/* the user APC: runs the completion routine on the thread that started the request */
+static void WINAPI fio_apc(ULONG_PTR arg)
+{
+    struct fio *f = (struct fio *)arg;
+    FILE_IO_COMPLETION cr = f->cr;
+    DWORD err = f->err, bytes = f->bytes;
+    void *ov = f->ov;
+    free(f);
+    cr(err, bytes, ov);
+}
+
+static void *fio_worker(void *p)
+{
+    struct fio *f = p;
+    fio_transfer(f);
+    fio_publish(f);
+    if (!aw_apc_queue(f->tid, fio_apc, (ULONG_PTR)f))
+        free(f);
+    return NULL;
+}
+
+static BOOL file_io_ex(HANDLE h, void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr, int write)
+{
+    int fd = aw_handle_fd(h);
+    if (fd < 0)
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (!ov || !cr || (!buf && n))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct fio *f = calloc(1, sizeof *f);
+    if (!f)
+        return fail(8 /* ERROR_NOT_ENOUGH_MEMORY */), FALSE;
+    f->fd = fd;
+    f->write = write;
+    f->buf = buf;
+    f->n = n;
+    f->ov = ov;
+    f->cr = cr;
+    f->tid = aw_current_tid();
+    f->seekable = lseek(fd, 0, SEEK_CUR) >= 0;
+    f->at = -1;
+    if (f->seekable) {
+        if (write && AW_OV_OFFSET(ov) == 0xFFFFFFFFu && AW_OV_OFFSETHIGH(ov) == 0xFFFFFFFFu)
+            f->append = 1;
+        else
+            f->at = (int64_t)(AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32));
+    }
+    __atomic_store_n(&AW_OV_STATUS(ov), (ULONG_PTR)STATUS_PENDING_L, __ATOMIC_RELEASE);
+    AW_OV_BYTES(ov) = 0;
+    if (f->seekable) {
+        fio_transfer(f);
+        if (!write && f->err == ERR_HANDLE_EOF && !f->bytes) {
+            /* a read that starts at the end of a file fails at once, no routine is queued */
+            fio_publish(f);
+            free(f);
+            return fail(ERR_HANDLE_EOF), FALSE;
+        }
+        fio_publish(f);
+        if (!aw_apc_queue(f->tid, fio_apc, (ULONG_PTR)f)) {
+            free(f);
+            return fail(8), FALSE;
+        }
+        return TRUE;
+    }
+    pthread_t t;
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&a, 256 * 1024);
+    int rc = pthread_create(&t, &a, fio_worker, f);
+    pthread_attr_destroy(&a);
+    if (rc != 0) {
+        free(f);
+        return fail(8), FALSE;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, ReadFileEx, (HANDLE h, void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr))
+{
+    return file_io_ex(h, buf, n, ov, cr, 0);
+}
+
+API(kernel32, BOOL, WriteFileEx, (HANDLE h, const void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr))
+{
+    return file_io_ex(h, (void *)buf, n, ov, cr, 1);
+}
+
 /* ---- find -------------------------------------------------------------------- */
 struct find_state {
     char **names;  /* listing in Windows order (aw_dir_list: ".", "..", then sorted) */

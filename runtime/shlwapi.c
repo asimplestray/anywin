@@ -198,3 +198,67 @@ API(shlwapi, LONG, SHDeleteKeyW, (HKEY root, const WCHAR *sub))
         aw_set_last_error(rc);
     return rc;
 }
+
+/* ---- StrStr / PathIsURL ------------------------------------------------------------------
+ * StrStrW is case-sensitive; StrStrIA folds ASCII letters only (the ANSI layer is UTF-8, so the
+ * bytes of a non-ASCII character are compared as they are). A NULL argument gives NULL, and an empty
+ * needle gives the start of the string, as strstr does. */
+
+API(shlwapi, WCHAR *, StrStrW, (const WCHAR *first, const WCHAR *srch))
+{
+    if (!first || !srch)
+        return NULL;
+    size_t n = 0;
+    while (srch[n])
+        n++;
+    if (!n)
+        return (WCHAR *)first;
+    for (const WCHAR *p = first; *p; p++) {
+        size_t i = 0;
+        while (i < n && p[i] && p[i] == srch[i])
+            i++;
+        if (i == n)
+            return (WCHAR *)p;
+    }
+    return NULL;
+}
+
+static unsigned char ascii_lower(unsigned char c) { return c >= 'A' && c <= 'Z' ? (unsigned char)(c + 32) : c; }
+
+API(shlwapi, char *, StrStrIA, (const char *first, const char *srch))
+{
+    if (!first || !srch)
+        return NULL;
+    size_t n = strlen(srch);
+    if (!n)
+        return (char *)first;
+    for (const char *p = first; *p; p++) {
+        size_t i = 0;
+        while (i < n && p[i] && ascii_lower((unsigned char)p[i]) == ascii_lower((unsigned char)srch[i]))
+            i++;
+        if (i == n)
+            return (char *)p;
+    }
+    return NULL;
+}
+
+/* PathIsURLA: "scheme:" where the scheme starts with a letter, has at least two characters of letters,
+ * digits, '+', '-' or '.', and is followed by ':'. A drive ("C:\") has one letter and is not a URL. */
+API(shlwapi, BOOL, PathIsURLA, (const char *path))
+{
+    if (!path)
+        return FALSE;
+    const char *p = path;
+    unsigned char c = (unsigned char)*p;
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')))
+        return FALSE;
+    for (;;) {
+        c = (unsigned char)*p;
+        int letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        int scheme_char = letter || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
+        if (!scheme_char)
+            break;
+        p++;
+    }
+    return p - path >= 2 && *p == ':';
+}

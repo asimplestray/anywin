@@ -1,5 +1,7 @@
 /* user32 core - system metrics, system colours, DPI (fixed at 96) (S5). */
 #include "user32_int.h"
+#include <pthread.h>
+#include <unistd.h>
 
 #define AW_RGBC(r, g, b) AW_RGB(r, g, b)
 
@@ -373,4 +375,71 @@ API(user32, BOOL, UnregisterPowerSettingNotification, (HANDLE handle))
     p->magic = 0;
     free(p);
     return TRUE;
+}
+
+/* ---- GetGuiResources ----------------------------------------------------------------------
+ * GDI objects are counted by gdi.c's handle table (every object it allocates, stock ones included).
+ * USER objects are the windows and menus alive: aw_user_obj_count is called when one is created and
+ * when it is freed, so the peak is the high-water mark of that count. Only the calling process's
+ * counts can be read; another process gets 0 and ERROR_ACCESS_DENIED. */
+#define GR_GDIOBJECTS 0
+#define GR_USEROBJECTS 1
+#define GR_GDIOBJECTS_PEAK 2
+#define GR_USEROBJECTS_PEAK 4
+#define ERR_ACCESS_DENIED 5
+#define ERR_INVALID_HANDLE 6
+#define ERR_INVALID_PARAMETER 87
+
+void gdi_object_counts(uint32_t *live, uint32_t *peak); /* gdi.c */
+int aw_process_pid(HANDLE h);                           /* k32_proc.c */
+
+static pthread_mutex_t user_obj_lock = PTHREAD_MUTEX_INITIALIZER;
+static int user_obj_live, user_obj_peak;
+
+void aw_user_obj_count(int delta)
+{
+    pthread_mutex_lock(&user_obj_lock);
+    user_obj_live += delta;
+    if (user_obj_live > user_obj_peak)
+        user_obj_peak = user_obj_live;
+    pthread_mutex_unlock(&user_obj_lock);
+}
+
+API(user32, DWORD, GetGuiResources, (HANDLE process, DWORD flags))
+{
+    switch (flags) {
+    case GR_GDIOBJECTS:
+    case GR_USEROBJECTS:
+    case GR_GDIOBJECTS_PEAK:
+    case GR_USEROBJECTS_PEAK:
+        break;
+    default:
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return 0;
+    }
+    if (process != (HANDLE)(intptr_t)-1) {
+        int pid = aw_process_pid(process); /* 0: not a process handle */
+        if (pid != (int)getpid()) {
+            aw_set_last_error(pid ? ERR_ACCESS_DENIED : ERR_INVALID_HANDLE);
+            return 0;
+        }
+    }
+    if (flags == GR_GDIOBJECTS || flags == GR_GDIOBJECTS_PEAK) {
+        uint32_t live, peak;
+        gdi_object_counts(&live, &peak);
+        return flags == GR_GDIOBJECTS ? live : peak;
+    }
+    pthread_mutex_lock(&user_obj_lock);
+    int n = flags == GR_USEROBJECTS ? user_obj_live : user_obj_peak;
+    pthread_mutex_unlock(&user_obj_lock);
+    return (DWORD)n;
+}
+
+/* LockWorkStation: a relinked program has no session manager to ask for a lock (no host dependency
+ * is added for it), and the runtime has no other session functions (ExitWindowsEx is absent too).
+ * It fails with ERROR_NOT_SUPPORTED instead of pretending the workstation was locked. */
+API(user32, BOOL, LockWorkStation, (void))
+{
+    aw_set_last_error(50);
+    return FALSE;
 }

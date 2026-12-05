@@ -192,3 +192,13 @@ runtime/dsound.c
 runtime/ddraw.c
 runtime/dpnhpast.c
 runtime/ntdll_time.c
+# MSVC 2012+ C runtime internals (MSVCR110-era __crt*/_*_crt helpers)
+runtime/msvcrt_crtint.c
+# MSVC 2012+ std::exception family, type_info members, CRT unhandled-exception helpers
+runtime/msvcrt_cxx110.c
+# Concurrency Runtime (ConcRT) primitives exported by msvcr110+: locks, events, task collections
+runtime/msvcrt_concrt.c
+# comctl32 window subclassing (SetWindowSubclass family)
+runtime/comctl32_subclass.c
+# ncrypt key storage provider over the runtime's certificates and keys
+runtime/ncrypt.c

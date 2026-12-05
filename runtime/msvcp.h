@@ -87,8 +87,14 @@ enum {
 enum {
     MX_EXCEPTION, MX_BAD_ALLOC, MX_LOGIC_ERROR, MX_LENGTH_ERROR, MX_OUT_OF_RANGE, MX_BAD_FUNCTION_CALL,
     MX_RUNTIME_ERROR, MX_SYSTEM_ERROR, MX_IOS_FAILURE, MX_INVALID_ARGUMENT, MX_BAD_CAST, MX_BAD_TYPEID,
+    /* Concurrency Runtime exceptions (msvcrt_concrt.c): each derives directly from std::exception */
+    MX_CR_IMPROPER_LOCK, MX_CR_INVALID_OPERATION, MX_CR_OPERATION_TIMED_OUT, MX_CR_INVALID_LINK_TARGET,
+    MX_CR_MESSAGE_NOT_FOUND, MX_CR_BAD_TARGET, MX_CR_TASK_CANCELED, MX_CR_INVALID_MULTIPLE_SCHEDULING,
     MX_COUNT
 };
+/* The vftable (scalar deleting destructor, what; complete object locator in front) of class `cls`:
+ * for constructors exported by the runtime, so objects they build have real RTTI. */
+void *const *msvcp_exc_vtable(int cls);
 
 /* Queues a C++ exception of class `cls` (message `msg`, error value `code` for system_error) on this
  * thread. It is raised when the exported entry point that is running returns to its stub (see
@@ -225,4 +231,12 @@ BYTE AWCDECL msvcp_uncaught_exception(void);
 
 /* ---- shared stream helpers (msvcp_ios.c) ------------------------------------------------------- */
 void msvcp_ios_setstate(msvcp_basic_ios *ios, int state);
+
+/* ---- std::exception base of the C++ runtime (msvcrt_cxx.c) ---------------------------------------
+ * The msvcr110 / msvcrt.dll std::exception is { vptr, what, do_free (a byte) }: 24 bytes on x64, 12 on
+ * x86. aw_std_exception_init builds the base subobject of a derived class (the base vptr is set; the
+ * derived constructor then replaces it with its own): `what` is copied (do_free set) when `copy` is
+ * non-zero, kept as is otherwise. aw_std_exception_destroy releases a copy (the ~exception body). */
+void aw_std_exception_init(void *e, const char *what, int copy);
+void aw_std_exception_destroy(void *e);
 #endif

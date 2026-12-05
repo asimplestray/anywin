@@ -420,6 +420,13 @@ API(user32, HANDLE, RegisterDeviceNotificationW, (HANDLE recipient, void *filter
     return n;
 }
 
+/* The filter's name (dbcc_name) is not read by the wide form either, so the ANSI form needs no
+ * conversion: it is the same registration. */
+API(user32, HANDLE, RegisterDeviceNotificationA, (HANDLE recipient, void *filter, DWORD flags))
+{
+    return __aw_user32_RegisterDeviceNotificationW(recipient, filter, flags);
+}
+
 API(user32, BOOL, UnregisterDeviceNotification, (HANDLE h))
 {
     aw_devnotify *n = h;

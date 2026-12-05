@@ -262,6 +262,57 @@ API(msvcrt, int, __stdio_common_vsprintf_s, (uint64_t options, char *buf, size_t
     return r;
 }
 
+/* msvcr110 vswprintf_s(buffer, count, format, arglist): the secure swprintf with msvcrt's legacy wide
+ * specifiers (%s wide, %S narrow) and exponents; overflow and bad arguments as in
+ * __stdio_common_vswprintf_s. */
+API(msvcrt, int, vswprintf_s, (WCHAR *buf, size_t count, const WCHAR *fmt, char *ap))
+{
+    return __aw_msvcrt___stdio_common_vswprintf_s(LEGACY_WIDE | 8, buf, count, fmt, NULL, ap);
+}
+
+/* Renders a wide format with the given options into a malloc'd UTF-16 block (*wn = units, without
+ * the nul). NULL on failure. */
+static WCHAR *render_wide(const WCHAR *fmt, char *ap, uint64_t options, int *wn)
+{
+    size_t un;
+    char *s = wformat(fmt, ap, options, &un);
+    if (!s)
+        return NULL;
+    WCHAR *t = to_wide(s, un, wn);
+    free(s);
+    return t;
+}
+
+/* msvcr110 _vswprintf_c_l(buffer, count, format, locale, arglist): count includes the terminator.
+ * count 0 only measures (the buffer may then be NULL). Otherwise at most count - 1 units are written
+ * and the result is always terminated; a result that does not fit returns -1 with ERANGE (the
+ * invalid-parameter handler is not called for that, only for NULL arguments). */
+API(msvcrt, int, _vswprintf_c_l, (WCHAR *buf, size_t count, const WCHAR *fmt, void *locale, char *ap))
+{
+    (void)locale;
+    if (!fmt || (!buf && count)) {
+        errno = EINVAL;
+        aw_invalid_parameter_soft();
+        return -1;
+    }
+    int w;
+    WCHAR *t = render_wide(fmt, ap, LEGACY_WIDE | 8, &w);
+    if (!t)
+        return -1;
+    int r = w;
+    if (count) {
+        size_t k = (size_t)w < count - 1 ? (size_t)w : count - 1;
+        memcpy(buf, t, k * sizeof(WCHAR));
+        buf[k] = 0;
+        if ((size_t)w >= count) {
+            errno = ERANGE;
+            r = -1;
+        }
+    }
+    free(t);
+    return r;
+}
+
 /* ---- wide stream output --------------------------------------------------- */
 
 /* The stream is a byte stream (UTF-8 text): the rendered text is written as it is. Returns the

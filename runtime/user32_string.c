@@ -80,3 +80,18 @@ API(user32, int, LoadStringA, (HINSTANCE mod, UINT id, char *buf, int cch))
     }
     return aw_w2u_term(s, (int)n, buf, cch);
 }
+
+/* CharLowerBuffW: lower-cases cchLength characters in place, with the same en-US mapping as
+ * LCMapStringW (LCMAP_LOWERCASE; in-place is allowed there). Returns the number of characters
+ * processed, and 0 for a NULL buffer or a zero length, which Windows also reports without an error. */
+#define LCID_EN_US_ 0x0409u
+#define LCMAP_LOWERCASE_ 0x00000100u
+extern int WINAPI __aw_kernel32_LCMapStringW(DWORD lcid, DWORD flags, const WCHAR *src, int srclen, WCHAR *dst,
+                                             int dstlen);
+API(user32, DWORD, CharLowerBuffW, (WCHAR *s, DWORD len))
+{
+    if (!s || !len || len > 0x7fffffffu)
+        return 0;
+    __aw_kernel32_LCMapStringW(LCID_EN_US_, LCMAP_LOWERCASE_, s, (int)len, s, (int)len);
+    return len;
+}
