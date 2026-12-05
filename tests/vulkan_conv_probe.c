@@ -14,7 +14,9 @@
  *   - a compute dispatch that writes a storage image and reads a storage buffer, with the descriptors set by
  *     vkUpdateDescriptorSets (VkDescriptorImageInfo, VkDescriptorBufferInfo; unused pointers in
  *     VkWriteDescriptorSet left invalid) and by a descriptor update template over program-layout data;
- *     the image is copied to a buffer and its pixels checked;
+ *     the image is copied to a buffer and its pixels checked; the pipeline is created with a
+ *     VkPipelineCreationFeedbackCreateInfo (Vulkan 1.3): the host writes the feedback (a VkDeviceSize-sized
+ *     duration) through pointers inside a read-only argument, which must reach the program's memory;
  *   - x86 only (the callbacks are hidden on x86-64): VK_EXT_debug_utils and VK_EXT_debug_report callbacks, a
  *     messenger in the pNext chain of vkCreateInstance, vkSubmitDebugUtilsMessageEXT with a VkDebugUtils
  *     ObjectNameInfoEXT holding a 64-bit handle that arrives in the callback unchanged.
@@ -145,6 +147,11 @@ typedef struct { uint32_t dstBinding, dstArrayElement, descriptorCount; int32_t 
 typedef struct { int32_t sType; const void *pNext; VkFlags flags; uint32_t descriptorUpdateEntryCount;
                  const VkDescriptorUpdateTemplateEntry *pDescriptorUpdateEntries; int32_t templateType;
                  VkDescriptorSetLayout descriptorSetLayout; int32_t pipelineBindPoint; VkPipelineLayout pipelineLayout; uint32_t set; } VkDescriptorUpdateTemplateCreateInfo;
+
+/* pipeline creation feedback (Vulkan 1.3) */
+typedef struct { VkFlags flags; uint64_t duration; } VkPipelineCreationFeedback;
+typedef struct { int32_t sType; const void *pNext; VkPipelineCreationFeedback *pPipelineCreationFeedback;
+                 uint32_t pipelineStageCreationFeedbackCount; VkPipelineCreationFeedback *pPipelineStageCreationFeedbacks; } VkPipelineCreationFeedbackCreateInfo;
 
 /* debug utils / report */
 typedef struct { int32_t sType; const void *pNext; int32_t objectType; uint64_t objectHandle; const char *pObjectName; } VkDebugUtilsObjectNameInfoEXT;
@@ -463,10 +470,10 @@ int main(void)
     if (have_report)
         iexts[niext++] = "VK_EXT_debug_report";
     VkDebugUtilsMessengerCreateInfoEXT chain_messenger = {1000128004, NULL, 0, 0x1111, 7, util_cb, CB_USER};
-    VkApplicationInfo app = {0, NULL, "vulkan_conv_probe", 1, "anywin", 1, (1u << 22) | (2u << 12)};
+    VkApplicationInfo app = {0, NULL, "vulkan_conv_probe", 1, "anywin", 1, (1u << 22) | (3u << 12)};
     VkInstanceCreateInfo ici = {1, have_utils ? &chain_messenger : NULL, 0, &app, 0, NULL, niext, iexts};
     VkResult r = vkCreateInstance(&ici, &ALLOC, &inst);
-    CHECK(r == 0, "vkCreateInstance (API 1.2, allocation callbacks%s) -> %d", have_utils ? ", messenger in pNext" : "", r);
+    CHECK(r == 0, "vkCreateInstance (API 1.3, allocation callbacks%s) -> %d", have_utils ? ", messenger in pNext" : "", r);
     if (r) {
         printf("vulkan_conv_probe: %d checks, %d failures\n", checks, failures);
         return 1;
@@ -700,10 +707,23 @@ int main(void)
     VkPipelineLayoutCreateInfo pli = {30, NULL, 0, 1, &dsl, 0, NULL};
     VkPipelineLayout pl;
     r |= vkCreatePipelineLayout(dev, &pli, &ALLOC, &pl);
-    VkComputePipelineCreateInfo cpci = {29, NULL, 0, {18, NULL, 0, 0x20, sm, "main", NULL}, pl, 0, -1};
+    VkPipelineCreationFeedback fb_pipe, fb_stage;
+    memset(&fb_pipe, 0xaa, sizeof fb_pipe);
+    memset(&fb_stage, 0xaa, sizeof fb_stage);
+    VkPipelineCreationFeedbackCreateInfo fbci = {1000192000, NULL, &fb_pipe, 1, &fb_stage};
+    int feedback = api >= ((1u << 22) | (3u << 12));
+    VkComputePipelineCreateInfo cpci = {29, feedback ? &fbci : NULL, 0, {18, NULL, 0, 0x20, sm, "main", NULL}, pl, 0, -1};
     VkPipeline pipe;
     r |= vkCreateComputePipelines(dev, 0, 1, &cpci, &ALLOC, &pipe);
     CHECK(r == 0 && pipe, "shader module, layouts and compute pipeline (VkComputePipelineCreateInfo embeds a stage)");
+    if (feedback)
+        CHECK(fb_pipe.flags != 0xaaaaaaaau && fb_pipe.duration != 0xaaaaaaaaaaaaaaaaull && fb_stage.flags != 0xaaaaaaaau &&
+                  fb_stage.duration != 0xaaaaaaaaaaaaaaaaull,
+              "pipeline creation feedback written back through the read-only create info: flags 0x%x duration %llu ns, stage "
+              "flags 0x%x",
+              fb_pipe.flags, (unsigned long long)fb_pipe.duration, fb_stage.flags);
+    else
+        printf("skip pipeline creation feedback (the driver is below Vulkan 1.3)\n");
     VkDescriptorPoolSize ps[2] = {{3, 2}, {7, 2}};
     VkDescriptorPoolCreateInfo dpi = {33, NULL, 0, 2, 2, ps};
     VkDescriptorPool dp;

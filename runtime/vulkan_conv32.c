@@ -13,10 +13,26 @@ void vkc_init(struct vkc_arena *a)
     a->cur = (char *)a->buf;
     a->end = (char *)(a->buf + 512);
     a->blocks = NULL;
+    a->writeback = NULL;
+    a->collect = 0;
 }
+
+/* a converted array behind a writable pointer of a read-only argument */
+struct wb {
+    struct wb *next;
+    unsigned di;
+    const char *host;
+    char *win;
+    size_t n;
+};
+
+static void back_arr(const struct vkc_desc *d, const char *h, char *w, size_t n);
 
 void vkc_done(struct vkc_arena *a)
 {
+    for (struct wb *r = a->writeback; r; r = r->next)
+        back_arr(&vkc_descs[r->di], r->host, r->win, r->n);
+    a->writeback = NULL;
     while (a->blocks) {
         void *next = *(void **)a->blocks;
         free(a->blocks);
@@ -191,10 +207,21 @@ static void conv_one(struct vkc_arena *a, const struct vkc_desc *d, const char *
             break;
         }
         case VKC_PTR: {
-            const char *p = *(const char *const *)(s + so);
-            if (p && cond_ok(f, s, dir))
-                p = conv_arr(a, &vkc_descs[f->sub], p, ptr_count(f, s, dir), dir);
-            *(const char **)(t + to) = p;
+            const char *p = *(const char *const *)(s + so), *q = p;
+            if (p && cond_ok(f, s, dir)) {
+                size_t n = ptr_count(f, s, dir);
+                q = conv_arr(a, &vkc_descs[f->sub], p, n, dir);
+                if (q != p && a->collect && !dir && !(f->flags & VKC_F_CONST)) {
+                    struct wb *r = ar_alloc(a, sizeof *r);
+                    r->di = f->sub;
+                    r->host = q;
+                    r->win = (char *)p;
+                    r->n = n;
+                    r->next = a->writeback;
+                    a->writeback = r;
+                }
+            }
+            *(const char **)(t + to) = q;
             break;
         }
         case VKC_CHAIN:
@@ -208,7 +235,10 @@ static void conv_one(struct vkc_arena *a, const struct vkc_desc *d, const char *
 
 const void *vkc_in(struct vkc_arena *a, unsigned di, const void *win, size_t n)
 {
-    return conv_arr(a, &vkc_descs[di], win, n, 0);
+    a->collect = 1;
+    const void *r = conv_arr(a, &vkc_descs[di], win, n, 0);
+    a->collect = 0;
+    return r;
 }
 
 const void *vkc_to_win(struct vkc_arena *a, unsigned di, const void *host, size_t n)

@@ -50,14 +50,18 @@ extern const struct vkc_cond vkc_conds[];
 extern const uint32_t vkc_stypes[]; /* sorted; vkc_descs[i] describes vkc_stypes[i] */
 extern const int vkc_nstypes;
 
-/* per-call scratch memory: a small inline block, then malloc'd blocks, all freed by vkc_done */
+/* per-call scratch memory: a small inline block, then malloc'd blocks, all freed by vkc_done.  Data the host
+ * writes through a writable pointer inside a read-only argument (VkPipelineCreationFeedback behind
+ * VkPipelineCreationFeedbackCreateInfo) is copied back by vkc_done. */
 struct vkc_arena {
     char *cur, *end;
     void *blocks;
+    void *writeback; /* list of struct wb */
+    int collect;
     uint64_t buf[512];
 };
 void vkc_init(struct vkc_arena *a);
-void vkc_done(struct vkc_arena *a);
+void vkc_done(struct vkc_arena *a); /* after the host call: copies back what was recorded, frees */
 
 /* input: n structures (descriptor index di) of the program -> host layout; the program's pointer when
  * nothing needs to change */
