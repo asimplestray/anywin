@@ -1539,13 +1539,32 @@ API(kernel32, void, LeaveCriticalSection, (CRITICAL_SECTION * cs))
     }
 }
 
-/* SRW locks: one pointer-sized word = {word, seq}.
+/* SRW locks: one pointer-sized word.  x86-64 (8 bytes) = {word, seq}.
  * word: bit 0 exclusive owner, bits 1..30 reader count * 2, bit 31 "a thread may be sleeping".
  * Sleepers wait on seq; a release only bumps seq and makes the futex call when bit 31 is set,
- * so uncontended acquire/release stays in user space. */
+ * so uncontended acquire/release stays in user space.
+ * x86 (4 bytes, and the next word of a structure is another object): the word alone, sleepers wait
+ * on it expecting the value they saw with bit 31 set; every release clears bit 31 and wakes them. */
+#if AW_X86
+typedef struct { volatile int word; } SRW;
+#else
 typedef struct { volatile int word; volatile int seq; } SRW;
+#endif
 #define SRW_WAITERS ((int)0x80000000u)
 
+#if AW_X86
+#define SRW_SEQ(s) 0
+static void srw_sleep(SRW *s, int w, int seq)
+{
+    (void)seq;
+    /* publish that we sleep; if the word moved meanwhile, retry instead */
+    if (!(w & SRW_WAITERS) && !__sync_bool_compare_and_swap(&s->word, w, w | SRW_WAITERS))
+        return;
+    futex_wait(&s->word, w | SRW_WAITERS, NULL);
+}
+static void srw_wake(SRW *s) { futex_wake(&s->word, 0x7fffffff); }
+#else
+#define SRW_SEQ(s) __atomic_load_n(&(s)->seq, __ATOMIC_SEQ_CST)
 static void srw_sleep(SRW *s, int w, int seq)
 {
     /* publish that we sleep; if the word moved meanwhile, retry instead */
@@ -1558,6 +1577,7 @@ static void srw_wake(SRW *s)
     __sync_fetch_and_add(&s->seq, 1);
     futex_wake(&s->seq, 0x7fffffff);
 }
+#endif
 
 API(kernel32, void, InitializeSRWLock, (void **l)) { *l = NULL; }
 API(kernel32, void, AcquireSRWLockExclusive, (void **l))
@@ -1566,7 +1586,7 @@ API(kernel32, void, AcquireSRWLockExclusive, (void **l))
     if (__sync_bool_compare_and_swap(&s->word, 0, 1))
         return;
     for (;;) {
-        int seq = __atomic_load_n(&s->seq, __ATOMIC_SEQ_CST); /* before the word (see srw_sleep) */
+        int seq = SRW_SEQ(s); /* before the word (see srw_sleep) */
         int w = __atomic_load_n(&s->word, __ATOMIC_SEQ_CST);
         if (!(w & ~SRW_WAITERS)) {
             if (__sync_bool_compare_and_swap(&s->word, w, w | 1))
@@ -1592,7 +1612,7 @@ API(kernel32, void, AcquireSRWLockShared, (void **l))
 {
     SRW *s = (SRW *)l;
     for (;;) {
-        int seq = __atomic_load_n(&s->seq, __ATOMIC_SEQ_CST);
+        int seq = SRW_SEQ(s);
         int w = __atomic_load_n(&s->word, __ATOMIC_SEQ_CST);
         if (!(w & 1)) {
             if (__sync_bool_compare_and_swap(&s->word, w, w + 2))
@@ -1616,29 +1636,46 @@ API(kernel32, void, ReleaseSRWLockShared, (void **l))
         srw_wake(s);
 }
 
-/* condition variables: pointer-sized word = {seq, sleepers}; a wake makes the futex call only
- * when a thread sleeps (sleepers is raised before seq is read, both sequentially consistent). */
+/* condition variables: pointer-sized word; a wake makes the futex call only when a thread sleeps
+ * (sleepers is raised before seq is read, both sequentially consistent).
+ * x86-64 (8 bytes) = {seq, sleepers}.  x86 (4 bytes): one word, sleepers in the low 16 bits, seq in the
+ * high 16; a sleeper waits expecting the word it saw (a thread joining the sleepers in between only
+ * makes the call return early: a spurious wake-up, which condition variables allow). */
+#if AW_X86
+typedef struct { volatile unsigned w; } CV;
+#define CV_SEQ(c) (&(c)->w)
+#define CV_SEQ_ADD(c) __atomic_add_fetch(&(c)->w, 0x10000u, __ATOMIC_SEQ_CST)
+#define CV_SLEEPERS(c) (__atomic_load_n(&(c)->w, __ATOMIC_SEQ_CST) & 0xffffu)
+#define CV_SLEEP_ADD(c, d) __atomic_add_fetch(&(c)->w, (unsigned)(d), __ATOMIC_SEQ_CST)
+#define CV_SNAPSHOT(c) ((int)__atomic_load_n(&(c)->w, __ATOMIC_SEQ_CST))
+#else
 typedef struct { volatile int seq; volatile int sleepers; } CV;
+#define CV_SEQ(c) (&(c)->seq)
+#define CV_SEQ_ADD(c) __atomic_add_fetch(&(c)->seq, 1, __ATOMIC_SEQ_CST)
+#define CV_SLEEPERS(c) __atomic_load_n(&(c)->sleepers, __ATOMIC_SEQ_CST)
+#define CV_SLEEP_ADD(c, d) __atomic_add_fetch(&(c)->sleepers, (d), __ATOMIC_SEQ_CST)
+#define CV_SNAPSHOT(c) __atomic_load_n(&(c)->seq, __ATOMIC_SEQ_CST)
+#endif
 API(kernel32, void, InitializeConditionVariable, (void **cv)) { *cv = NULL; }
 API(kernel32, void, WakeConditionVariable, (void **cv))
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->seq, 1, __ATOMIC_SEQ_CST);
-    if (__atomic_load_n(&c->sleepers, __ATOMIC_SEQ_CST))
-        futex_wake(&c->seq, 1);
+    CV_SEQ_ADD(c);
+    if (CV_SLEEPERS(c))
+        futex_wake((volatile int *)CV_SEQ(c), 1);
 }
 API(kernel32, void, WakeAllConditionVariable, (void **cv))
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->seq, 1, __ATOMIC_SEQ_CST);
-    if (__atomic_load_n(&c->sleepers, __ATOMIC_SEQ_CST))
-        futex_wake(&c->seq, 0x7fffffff);
+    CV_SEQ_ADD(c);
+    if (CV_SLEEPERS(c))
+        futex_wake((volatile int *)CV_SEQ(c), 0x7fffffff);
 }
 static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(void *), void *arg)
 {
     CV *c = (CV *)cv;
-    __atomic_add_fetch(&c->sleepers, 1, __ATOMIC_SEQ_CST);
-    int seq = __atomic_load_n(&c->seq, __ATOMIC_SEQ_CST);
+    CV_SLEEP_ADD(c, 1);
+    int seq = CV_SNAPSHOT(c);
     unlock(arg);
     struct timespec ts, *pts = NULL;
     if (ms != 0xffffffff) {
@@ -1646,9 +1683,9 @@ static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(vo
         ts.tv_nsec = (long)(ms % 1000) * 1000000;
         pts = &ts;
     }
-    long r = syscall(SYS_futex, &c->seq, FUTEX_WAIT_PRIVATE, seq, pts, NULL, 0);
+    long r = syscall(SYS_futex, CV_SEQ(c), FUTEX_WAIT_PRIVATE, seq, pts, NULL, 0);
     int timedout = r == -1 && errno == ETIMEDOUT;
-    __atomic_sub_fetch(&c->sleepers, 1, __ATOMIC_SEQ_CST);
+    CV_SLEEP_ADD(c, -1);
     lock(arg);
     if (timedout) {
         aw_set_last_error(1460); /* ERROR_TIMEOUT */
