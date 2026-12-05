@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T22:26:22Z",
+ "generated": "2026-12-05T01:32:50Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 1962,
+  "implemented": 1999,
   "total": 18319,
-  "pct": 10.71
+  "pct": 10.91
  },
  "started_modules": {
-  "implemented": 1962,
+  "implemented": 1999,
   "total": 8977,
-  "pct": 21.86
+  "pct": 22.27
  },
  "runtime": {
-  "exports": 3436,
+  "exports": 3534,
   "modules": 46,
-  "matched": 1962,
-  "outside_inventory": 1474
+  "matched": 1999,
+  "outside_inventory": 1535
  },
  "sample_imports": {
-  "covered": 1936,
-  "total": 1936,
+  "covered": 1976,
+  "total": 1976,
   "pct": 100.0
  },
- "sample_programs": 85,
+ "sample_programs": 93,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 529,
-   "pct": 33.38,
+   "implemented": 531,
+   "pct": 33.5,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 370,
-   "pct": 47.44,
+   "implemented": 395,
+   "pct": 50.64,
    "started": true
   },
   {
@@ -84,8 +84,8 @@
   {
    "module": "winmm",
    "apis": 176,
-   "implemented": 64,
-   "pct": 36.36,
+   "implemented": 68,
+   "pct": 38.64,
    "started": true
   },
   {
@@ -126,8 +126,8 @@
   {
    "module": "shell32",
    "apis": 257,
-   "implemented": 18,
-   "pct": 7.0,
+   "implemented": 20,
+   "pct": 7.78,
    "started": true
   },
   {
@@ -166,6 +166,13 @@
    "started": true
   },
   {
+   "module": "version",
+   "apis": 14,
+   "implemented": 10,
+   "pct": 71.43,
+   "started": true
+  },
+  {
    "module": "psapi",
    "apis": 27,
    "implemented": 9,
@@ -198,13 +205,6 @@
    "apis": 21,
    "implemented": 7,
    "pct": 33.33,
-   "started": true
-  },
-  {
-   "module": "version",
-   "apis": 14,
-   "implemented": 6,
-   "pct": 42.86,
    "started": true
   },
   {
@@ -2289,6 +2289,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/controls_items/controls_items.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
    "program": "build/core_clip_probe.exe",
    "imports": 78,
    "covered": 78,
@@ -2637,6 +2643,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/shell32_fileop/shell32_fileop.exe",
+   "imports": 59,
+   "covered": 59,
+   "pct": 100.0
+  },
+  {
    "program": "build/steam_api/game/probe.exe",
    "imports": 60,
    "covered": 60,
@@ -2679,6 +2691,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/user32_cbt/user32_cbt.exe",
+   "imports": 72,
+   "covered": 72,
+   "pct": 100.0
+  },
+  {
    "program": "build/user32_fullscreen_probe.exe",
    "imports": 75,
    "covered": 75,
@@ -2691,9 +2709,33 @@
    "pct": 100.0
   },
   {
+   "program": "build/user32_menuinfo/user32_menuinfo.exe",
+   "imports": 91,
+   "covered": 91,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_minmax/user32_minmax.exe",
+   "imports": 61,
+   "covered": 61,
+   "pct": 100.0
+  },
+  {
    "program": "build/user32_rawinput_probe.exe",
    "imports": 67,
    "covered": 67,
+   "pct": 100.0
+  },
+  {
+   "program": "build/user32_wndenum/user32_wndenum.exe",
+   "imports": 75,
+   "covered": 75,
+   "pct": 100.0
+  },
+  {
+   "program": "build/version_info/version_info.exe",
+   "imports": 62,
+   "covered": 62,
    "pct": 100.0
   },
   {
@@ -2730,6 +2772,12 @@
    "program": "build/win32_remaining_probe.exe",
    "imports": 123,
    "covered": 123,
+   "pct": 100.0
+  },
+  {
+   "program": "build/winmm_playsound/winmm_playsound.exe",
+   "imports": 55,
+   "covered": 55,
    "pct": 100.0
   },
   {
@@ -3247,10 +3295,12 @@
    "_create_locale",
    "_crt_at_quick_exit",
    "_crt_atexit",
+   "_ctime32",
    "_ctime64",
    "_cwait",
    "_daylight",
    "_dclass",
+   "_difftime32",
    "_difftime64",
    "_dpcomp",
    "_dsign",
@@ -3261,6 +3311,7 @@
    "_endthread",
    "_endthreadex",
    "_errno",
+   "_except_handler2",
    "_execute_onexit_table",
    "_exit",
    "_fdclass",
@@ -3272,6 +3323,18 @@
    "_filelengthi64",
    "_fileno",
    "_findclose",
+   "_findfirst",
+   "_findfirst32",
+   "_findfirst32i64",
+   "_findfirst64",
+   "_findfirst64i32",
+   "_findfirsti64",
+   "_findnext",
+   "_findnext32",
+   "_findnext32i64",
+   "_findnext64",
+   "_findnext64i32",
+   "_findnexti64",
    "_finite",
    "_flsbuf",
    "_fmode",
@@ -3281,9 +3344,15 @@
    "_free_locale",
    "_fseeki64",
    "_fsopen",
+   "_fstat",
+   "_fstat32",
+   "_fstat32i64",
    "_fstat64",
    "_fstat64i32",
+   "_fstati64",
    "_ftelli64",
+   "_ftime",
+   "_ftime32",
    "_ftime64",
    "_get_daylight",
    "_get_dstbias",
@@ -3301,6 +3370,8 @@
    "_getpid",
    "_getwch",
    "_getwche",
+   "_gmtime32",
+   "_gmtime32_s",
    "_gmtime64",
    "_gmtime64_s",
    "_heapmin",
@@ -3326,6 +3397,8 @@
    "_ldclass",
    "_ldpcomp",
    "_ldsign",
+   "_localtime32",
+   "_localtime32_s",
    "_localtime64",
    "_localtime64_s",
    "_lock",
@@ -3347,7 +3420,10 @@
    "_mbstrlen",
    "_memicmp",
    "_mkdir",
+   "_mkgmtime",
+   "_mkgmtime32",
    "_mkgmtime64",
+   "_mktime32",
    "_mktime64",
    "_msize",
    "_nextafter",
@@ -3370,6 +3446,8 @@
    "_scalb",
    "_seh_filter_dll",
    "_seh_filter_exe",
+   "_seh_longjmp_unwind",
+   "_seh_longjmp_unwind4",
    "_set_abort_behavior",
    "_set_app_type",
    "_set_errno",
@@ -3380,6 +3458,7 @@
    "_set_purecall_handler",
    "_set_thread_local_invalid_parameter_handler",
    "_setjmp",
+   "_setjmp3",
    "_setmode",
    "_snprintf",
    "_snwprintf",
@@ -3388,8 +3467,12 @@
    "_sopen_s",
    "_splitpath",
    "_splitpath_s",
+   "_stat",
+   "_stat32",
+   "_stat32i64",
    "_stat64",
    "_stat64i32",
+   "_stati64",
    "_statusfp",
    "_strdup",
    "_stricmp",
@@ -3406,6 +3489,7 @@
    "_sys_nerr",
    "_tell",
    "_telli64",
+   "_time32",
    "_time64",
    "_timezone",
    "_tolower",
@@ -3438,12 +3522,23 @@
    "_wcstoui64",
    "_wcsupr",
    "_wctime",
+   "_wctime32",
    "_wctime64",
    "_wenviron",
    "_wexecv",
    "_wexecve",
+   "_wfindfirst",
+   "_wfindfirst32",
+   "_wfindfirst32i64",
    "_wfindfirst64",
+   "_wfindfirst64i32",
+   "_wfindfirsti64",
+   "_wfindnext",
+   "_wfindnext32",
+   "_wfindnext32i64",
    "_wfindnext64",
+   "_wfindnext64i32",
+   "_wfindnexti64",
    "_wfopen",
    "_wfopen_s",
    "_wfreopen",
@@ -3468,9 +3563,12 @@
    "_wspawnve",
    "_wsplitpath",
    "_wsplitpath_s",
+   "_wstat",
+   "_wstat32",
    "_wstat32i64",
    "_wstat64",
    "_wstat64i32",
+   "_wstati64",
    "_wsystem",
    "_wtof",
    "_wtoi",
@@ -3628,6 +3726,7 @@
    "fgetpos",
    "fgets",
    "fgetwc",
+   "first",
    "floor",
    "floorf",
    "floorl",
@@ -3664,6 +3763,7 @@
    "getenv",
    "getenv_s",
    "getwc",
+   "gmtime",
    "hypot",
    "hypotf",
    "hypotl",
@@ -3713,6 +3813,7 @@
    "llroundf",
    "llroundl",
    "localeconv",
+   "localtime",
    "log",
    "log10",
    "log10f",
@@ -3755,6 +3856,7 @@
    "memmove_s",
    "memset",
    "memset.cold",
+   "mktime",
    "modf",
    "modff",
    "modfl",
@@ -3765,6 +3867,7 @@
    "nearbyint",
    "nearbyintf",
    "nearbyintl",
+   "next",
    "nextafter",
    "nextafterf",
    "nextafterl",
@@ -3930,6 +4033,7 @@
   "ntdll": [
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
+   "NtContinue",
    "NtWriteFile",
    "RtlAddVectoredContinueHandler",
    "RtlAddVectoredExceptionHandler",
@@ -3938,6 +4042,7 @@
    "RtlGetVersion",
    "RtlLookupFunctionEntry",
    "RtlPcToFileHeader",
+   "RtlRaiseException",
    "RtlRemoveVectoredContinueHandler",
    "RtlRemoveVectoredExceptionHandler",
    "RtlRestoreContext",
@@ -3945,7 +4050,9 @@
    "RtlUnwindEx",
    "RtlVerifyVersionInfo",
    "RtlVirtualUnwind",
-   "__chkstk"
+   "__chkstk",
+   "_alloca_probe",
+   "_chkstk"
   ],
   "opengl32": [
    "wglChoosePixelFormat",
@@ -3999,6 +4106,7 @@
   "user32": [
    "EnumChildWindows.part.0",
    "EnumDisplayDevicesA.part.0",
+   "EnumThreadWindows.part.0",
    "TranslateMessage.part.0"
   ],
   "userenv": [
@@ -4265,6 +4373,7 @@
    "vkWaitSemaphores"
   ],
   "winmm": [
+   "PlaySound",
    "name"
   ],
   "ws2_32": [
