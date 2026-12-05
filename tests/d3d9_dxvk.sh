@@ -74,7 +74,8 @@ total_run=0
 run_arch() {
     local arch=$1 sub=$2 cc=$3 rt=$4
     local tag="d3d9_dxvk[$arch]"
-    local dir=$build/d3d9_dxvk_$arch
+    local dir=$build/d3d9_dxvk
+    [ "$arch" = x86 ] && dir=$build/d3d9_dxvk_x86
     local exe=$dir/d3d9_dxvk.exe out=$dir/d3d9_dxvk
     if [ ! -f "$rt" ]; then echo "$tag: SKIP (no $(basename "$rt"))"; return; fi
     command -v "$cc" >/dev/null 2>&1 || { echo "$tag: SKIP (no $cc)"; return; }

@@ -78,7 +78,8 @@ total_run=0
 run_arch() {
     local arch=$1 sub=$2 cc=$3 rt=$4
     local tag="d3d11_dxvk[$arch]"
-    local dir=$build/d3d11_dxvk_$arch
+    local dir=$build/d3d11_dxvk # x86-64: where it always was (tests/bench_d3d11.py reads it); x86: next to it
+    [ "$arch" = x86 ] && dir=$build/d3d11_dxvk_x86
     local exe=$dir/d3d11_dxvk.exe out=$dir/d3d11_dxvk
     if [ ! -f "$rt" ]; then echo "$tag: SKIP (no $(basename "$rt"))"; return; fi
     command -v "$cc" >/dev/null 2>&1 || { echo "$tag: SKIP (no $cc)"; return; }

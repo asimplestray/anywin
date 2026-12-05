@@ -30,7 +30,7 @@ unimplemented function.
 Stay on Wine or Proton when:
 
 - the program's imports are not covered yet;
-- it is a 32-bit program that needs Vulkan/DXVK or the MSVC C++ standard library (see below);
+- it is a 32-bit program that needs the MSVC C++ standard library (see below);
 - it needs something that is not there yet: game controllers, XAudio2, IME, anti-cheat, Direct3D 9
   or 10 without DXVK, installers or a full Windows desktop;
 - you want a drop-in launcher with no per-program step: anywin is one relink per program, and you
@@ -100,8 +100,15 @@ needed to run it, not even 32-bit libraries on the host (the kernel must run 32-
 `CONFIG_IA32_EMULATION`, on by default in the common distributions). To build the x86 runtime, install the
 32-bit static C library (see the README's requirements); `make` builds it when it finds it.
 
-Not ported to 32-bit yet: Vulkan and Direct3D through DXVK, the MSVC C++ standard library
-(`msvcp140`) and MSVC C++ exception handling (`__CxxFrameHandler3`). Structured exception handling
+Vulkan and Direct3D through DXVK work for 32-bit programs too (DXVK's unmodified `x32` DLLs): a 32-bit
+program lays out 64-bit structure members differently from the host's 32-bit libvulkan, so the runtime
+converts the structures it passes (and wraps the callbacks), which is why those programs are linked
+dynamically like the 64-bit ones, with the host's 32-bit `libvulkan.so.1`, `libxcb.so.1` and glibc. Not offered
+to a 32-bit program: the ray tracing extensions, `VK_EXT_descriptor_buffer` and a few others whose
+structures the converter does not handle (DXVK falls back to descriptor sets).
+
+Not ported to 32-bit yet: the MSVC C++ standard library (`msvcp140`) and MSVC C++ exception handling
+(`__CxxFrameHandler3`). Structured exception handling
 (`__try`/`__except`), MinGW C++ exceptions, DLLs, threads, TLS, GUI, sound and Winsock work. A
 mixed process (a 32-bit exe loading a 64-bit DLL) is refused at relink time, as on Windows.
 

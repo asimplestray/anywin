@@ -47,7 +47,8 @@ total_run=0
 # run_arch ARCH MINGW RUNTIME
 run_arch() {
     local arch=$1 cc=$2 rt=$3
-    local dir=$build/vulkan_1_$arch
+    local dir=$build/vulkan_1 # x86-64: where it always was (the coverage corpus reads it); x86: next to it
+    [ "$arch" = x86 ] && dir=$build/vulkan_1_x86
     local tag="vulkan_1[$arch]"
     if [ ! -f "$rt" ]; then echo "$tag: SKIP (no $(basename "$rt"))"; return; fi
     if ! command -v "$cc" >/dev/null 2>&1; then echo "$tag: SKIP (no $cc)"; return; fi
