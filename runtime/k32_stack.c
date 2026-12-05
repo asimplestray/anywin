@@ -24,8 +24,9 @@
  * The runtime's own code is compiled for Linux and does not probe its frames page by page, and the
  * host libraries of the dynamic exceptions (GPU drivers) can need more stack than a Windows program
  * reserves. For that code a touch anywhere below StackLimit commits down to the page touched, and a
- * host headroom below the reservation (its own reserved allocation, address space only) takes what
- * no longer fits: a deep host call near the reservation's end does not overflow, and the x86
+ * host headroom below the reservation takes what
+ * no longer fits (address space only, not a VirtualAlloc allocation, so the program cannot commit
+ * into it): a deep host call near the reservation's end does not overflow, and the x86
  * dispatcher, which runs on the faulting stack, has room to raise STATUS_STACK_OVERFLOW.
  */
 #include "aw.h"
@@ -56,7 +57,7 @@ struct aw_stack {
     uintptr_t base;
     size_t commit;
     uint16_t *pg;  /* page states of the reservation (k32_mem.c), written without its lock */
-    uint16_t *pgh; /* page states of the headroom */
+    uint16_t *pgh; /* page states of the headroom (kept here only: VirtualAlloc cannot commit there) */
     void *alt;     /* signal stack this thread got from aw_stack_enter, or NULL */
     int overflowed; /* STATUS_STACK_OVERFLOW raised, no guard since */
 };
@@ -126,8 +127,8 @@ static uintptr_t guard_size(void)
 static void stack_free(struct aw_stack *s)
 {
     aw_vmem_unregister(s->dealloc);
-    aw_vmem_unregister(s->lo);
     munmap((void *)s->lo, s->base - s->lo);
+    free(s->pgh);
     free(s);
 }
 
@@ -166,13 +167,12 @@ struct aw_stack *aw_stack_create(size_t size, DWORD flags)
     if ((uintptr_t)m + total + GRAN > s->base)
         munmap((void *)s->base, (uintptr_t)m + total + GRAN - s->base);
     s->pg = aw_vmem_register(s->dealloc, reserve / PG, PAGE_READWRITE);
-    s->pgh = aw_vmem_register(s->lo, HOST_EXTRA / PG, PAGE_READWRITE);
+    s->pgh = calloc(HOST_EXTRA / PG, sizeof *s->pgh); /* not an allocation the program can commit into */
     if (!s->pg || !s->pgh || !commit_range(s, s->base - commit, s->base)) {
         if (s->pg)
             aw_vmem_unregister(s->dealloc);
-        if (s->pgh)
-            aw_vmem_unregister(s->lo);
         munmap((void *)s->lo, total);
+        free(s->pgh);
         free(s);
         return NULL;
     }
