@@ -234,3 +234,22 @@ XP_API("?uncaught_exceptions@std@@YAHXZ", "?uncaught_exceptions@std@@YAHXZ", int
     extern int AWCDECL __aw_msvcrt___uncaught_exceptions(void);
     return __aw_msvcrt___uncaught_exceptions();
 }
+
+/* msvcr110 (namespace msvcrt) exports the same functions: a second name for each (the aliases must be
+ * made where the functions are defined; the rethrow stub is the one that raises from the caller's frame) */
+#define AW_XP_CRT(n64, n86, cname, id)                                                                   \
+    __asm__(".globl \"__aw_msvcrt_" XPN(n64, n86) "\"\n\t.set \"__aw_msvcrt_" XPN(n64, n86) "\", " #cname "\n"); \
+    static const struct aw_export __aw_exp_crt_##id                                                      \
+        __attribute__((used, section("aw_exports"), aligned(sizeof(void *)))) = {"msvcrt", XPN(n64, n86), (void *)&cname}
+AW_XP_CRT("?__ExceptionPtrCreate@@YAXPEAX@Z", "?__ExceptionPtrCreate@@YAXPAX@Z", aw_xp_create, create);
+AW_XP_CRT("?__ExceptionPtrDestroy@@YAXPEAX@Z", "?__ExceptionPtrDestroy@@YAXPAX@Z", aw_xp_destroy, destroy);
+AW_XP_CRT("?__ExceptionPtrCopy@@YAXPEAXPEBX@Z", "?__ExceptionPtrCopy@@YAXPAXPBX@Z", aw_xp_copy, copy);
+AW_XP_CRT("?__ExceptionPtrAssign@@YAXPEAXPEBX@Z", "?__ExceptionPtrAssign@@YAXPAXPBX@Z", aw_xp_assign, assign);
+AW_XP_CRT("?__ExceptionPtrSwap@@YAXPEAX0@Z", "?__ExceptionPtrSwap@@YAXPAX0@Z", aw_xp_swap, swap);
+AW_XP_CRT("?__ExceptionPtrCompare@@YA_NPEBX0@Z", "?__ExceptionPtrCompare@@YA_NPBX0@Z", aw_xp_compare, compare);
+AW_XP_CRT("?__ExceptionPtrToBool@@YA_NPEBX@Z", "?__ExceptionPtrToBool@@YA_NPBX@Z", aw_xp_to_bool, to_bool);
+AW_XP_CRT("?__ExceptionPtrCurrentException@@YAXPEAX@Z", "?__ExceptionPtrCurrentException@@YAXPAX@Z", aw_xp_current,
+          current);
+AW_XP_CRT("?__ExceptionPtrCopyException@@YAXPEAXPEBX1@Z", "?__ExceptionPtrCopyException@@YAXPAXPBX1@Z",
+          aw_xp_copy_exception, copy_exception);
+AW_XP_CRT("?__ExceptionPtrRethrow@@YAXPEBX@Z", "?__ExceptionPtrRethrow@@YAXPBX@Z", aw_xp_rethrow, rethrow);

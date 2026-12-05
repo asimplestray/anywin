@@ -4,3 +4,5 @@ runtime/cxx_frame_x86.c
 # Win32 x86 <-> i386 Vulkan structure conversion (the engine behind vulkan_thunks.c)
 runtime/vulkan_conv32.c
 runtime/vulkan_x86.c
+# kernel32 Interlocked functions (the x86 stdcall exports; x86-64 has the compiler intrinsics)
+runtime/k32_interlocked_x86.c

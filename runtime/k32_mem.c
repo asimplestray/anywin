@@ -48,6 +48,18 @@ struct valloc {
 static struct valloc *vtab;
 static size_t vn, vcap;
 static pthread_mutex_t vlock = PTHREAD_MUTEX_INITIALIZER;
+/* the thread holds vlock: a fault handler on this thread must not wait for it (aw_vmem_guard_fault) */
+static __thread int vlock_held;
+static void vl_lock(void)
+{
+    pthread_mutex_lock(&vlock);
+    vlock_held = 1;
+}
+static void vl_unlock(void)
+{
+    vlock_held = 0;
+    pthread_mutex_unlock(&vlock);
+}
 
 typedef struct {
     void *BaseAddress, *AllocationBase;
@@ -75,6 +87,17 @@ static int unix_prot(DWORD p)
     case 0x80: return PROT_READ | PROT_WRITE | PROT_EXEC;
     default: return -1;
     }
+}
+
+/* PAGE_GUARD (0x100) pages are PROT_NONE until their first access raises
+ * STATUS_GUARD_PAGE_VIOLATION and clears the flag (aw_vmem_guard_fault). Windows refuses
+ * PAGE_GUARD together with PAGE_NOACCESS. */
+static int unix_prot_g(DWORD p)
+{
+    int u = unix_prot(p);
+    if (u < 0 || !(p & 0x100))
+        return u;
+    return (p & 0xffu) == 0x01 ? -1 : PROT_NONE;
 }
 
 static DWORD fail(DWORD e)
@@ -223,7 +246,7 @@ static void *reserve_range(uintptr_t hint, size_t len)
 API(kernel32, void *, VirtualAlloc, (void *addr, SIZE_T size, DWORD type, DWORD prot))
 {
     uintptr_t a = (uintptr_t)addr;
-    int up = unix_prot(prot);
+    int up = unix_prot_g(prot);
     if (!size || up < 0 || !(type & (MEM_COMMIT | MEM_RESERVE | MEM_RESET)) ||
         (type & MEM_RESET && type & ~(MEM_RESET | MEM_RESET_UNDO)) ||
         (type & ~(MEM_COMMIT | MEM_RESERVE | MEM_RESET | MEM_TOP_DOWN | MEM_WRITE_WATCH | MEM_PHYSICAL |
@@ -235,7 +258,7 @@ API(kernel32, void *, VirtualAlloc, (void *addr, SIZE_T size, DWORD type, DWORD 
     if (type & MEM_PHYSICAL)
         return failp(ERR_INVALID_PARAMETER);
 
-    pthread_mutex_lock(&vlock);
+    vl_lock();
     void *ret = NULL;
     if (type & MEM_RESET) {
         uintptr_t lo = a & ~(PG - 1), hi = (a + size + PG - 1) & ~(PG - 1);
@@ -249,7 +272,7 @@ API(kernel32, void *, VirtualAlloc, (void *addr, SIZE_T size, DWORD type, DWORD 
             madvise((void *)lo, hi - lo, MADV_DONTNEED);
             ret = (void *)lo;
         }
-        pthread_mutex_unlock(&vlock);
+        vl_unlock();
         return ret;
     }
     if (!(type & MEM_RESERVE) && a) { /* commit inside an existing reservation */
@@ -264,7 +287,7 @@ API(kernel32, void *, VirtualAlloc, (void *addr, SIZE_T size, DWORD type, DWORD 
                 v->pg[(p - v->base) / PG] = (uint16_t)(prot & 0x7ff);
             ret = (void *)lo;
         }
-        pthread_mutex_unlock(&vlock);
+        vl_unlock();
         return ret;
     }
     /* reserve (optionally commit) a new region */
@@ -295,7 +318,7 @@ API(kernel32, void *, VirtualAlloc, (void *addr, SIZE_T size, DWORD type, DWORD 
             }
         }
     }
-    pthread_mutex_unlock(&vlock);
+    vl_unlock();
     return ret;
 }
 
@@ -307,7 +330,7 @@ API(kernel32, BOOL, VirtualFree, (void *addr, SIZE_T size, DWORD type))
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return FALSE;
     }
-    pthread_mutex_lock(&vlock);
+    vl_lock();
     struct valloc *v = find_alloc(a);
     if (!v) {
         aw_set_last_error(ERR_INVALID_ADDRESS);
@@ -338,7 +361,7 @@ API(kernel32, BOOL, VirtualFree, (void *addr, SIZE_T size, DWORD type))
             ok = TRUE;
         }
     }
-    pthread_mutex_unlock(&vlock);
+    vl_unlock();
     return ok;
 }
 
@@ -349,13 +372,13 @@ API(kernel32, BOOL, VirtualLock, (void *addr, SIZE_T size))
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return FALSE;
     }
-    pthread_mutex_lock(&vlock);
+    vl_lock();
     struct valloc *v = find_range(lo, hi);
     int ok = 1;
     if (v)
         for (uintptr_t p = lo; ok && p < hi; p += PG)
             ok = v->pg[(p - v->base) / PG] != 0;
-    pthread_mutex_unlock(&vlock);
+    vl_unlock();
     if (!ok) {
         aw_set_last_error(ERR_INVALID_ADDRESS);
         return FALSE;
@@ -387,16 +410,16 @@ API(kernel32, BOOL, VirtualUnlock, (void *addr, SIZE_T size))
 int aw_vmem_query(uintptr_t addr, void *out)
 {
     MBI *m = out;
-    pthread_mutex_lock(&vlock);
+    vl_lock();
     struct valloc *v = find_alloc(addr);
     if (!v) {
-        pthread_mutex_unlock(&vlock);
+        vl_unlock();
         return 0;
     }
+    /* as on Windows, the region starts at the page holding addr and runs forward over pages
+     * with the same state (stack scanners take BaseAddress + RegionSize as the region's end) */
     size_t i = (addr - v->base) / PG, lo = i, hi = i;
     uint16_t st = v->pg[i];
-    while (lo > 0 && v->pg[lo - 1] == st)
-        lo--;
     while (hi + 1 < v->npages && v->pg[hi + 1] == st)
         hi++;
     memset(m, 0, sizeof *m);
@@ -407,20 +430,20 @@ int aw_vmem_query(uintptr_t addr, void *out)
     m->State = st ? MEM_COMMIT : MEM_RESERVE;
     m->Protect = st;
     m->Type = MEM_PRIVATE;
-    pthread_mutex_unlock(&vlock);
+    vl_unlock();
     return 1;
 }
 
 /* -1: not a VirtualAlloc address (caller handles it); 0: failed (last error set); 1: done */
 int aw_vmem_protect(uintptr_t addr, size_t size, DWORD prot, DWORD *old)
 {
-    pthread_mutex_lock(&vlock);
+    vl_lock();
     struct valloc *v = find_alloc(addr);
     if (!v) {
-        pthread_mutex_unlock(&vlock);
+        vl_unlock();
         return -1;
     }
-    int up = unix_prot(prot), res = 0;
+    int up = unix_prot_g(prot), res = 0;
     uintptr_t lo = addr & ~(PG - 1), hi = (addr + size + PG - 1) & ~(PG - 1);
     if (up < 0 || !size || addr + size < addr) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
@@ -442,8 +465,142 @@ int aw_vmem_protect(uintptr_t addr, size_t size, DWORD prot, DWORD *old)
             res = 1;
         }
     }
-    pthread_mutex_unlock(&vlock);
+    vl_unlock();
     return res;
+}
+
+/* ---- thread stacks (k32_stack.c) and guard pages ------------------------------------------- */
+/* A thread stack is an allocation like any other, so VirtualQuery and VirtualProtect see its
+ * reserved, guard and committed pages. Returns the page-state array, which stays where it is while
+ * the allocation lives: the stack fault handler updates it without taking vlock. */
+uint16_t *aw_vmem_register(uintptr_t base, size_t npages, DWORD alloc_prot)
+{
+    vl_lock();
+    uint16_t *pg = add_alloc(base, npages, alloc_prot) == 0 ? vtab[vn - 1].pg : NULL;
+    vl_unlock();
+    return pg;
+}
+
+void aw_vmem_unregister(uintptr_t base)
+{
+    vl_lock();
+    for (size_t i = 0; i < vn; i++)
+        if (vtab[i].base == base) {
+            free(vtab[i].pg);
+            vtab[i] = vtab[--vn];
+            break;
+        }
+    vl_unlock();
+}
+
+/* addr is in a VirtualAlloc allocation (generated code); -1 when unknown: this thread holds vlock */
+int aw_vmem_contains(uintptr_t addr)
+{
+    if (vlock_held)
+        return -1;
+    vl_lock();
+    int r = find_alloc(addr) != NULL;
+    vl_unlock();
+    return r;
+}
+
+/* Guard pages outside VirtualAlloc memory (the image, heap, a mapped view), set by VirtualProtect:
+ * the protection each range returns to on its first touch. */
+#define NGUARD 64
+static struct {
+    uintptr_t lo, hi;
+    DWORD prot; /* Windows protection without PAGE_GUARD */
+} gtab[NGUARD];
+static size_t gn;
+
+/* drop [lo, hi) from the guard list (the pages got a new protection); under vlock */
+static void guard_drop(uintptr_t lo, uintptr_t hi)
+{
+    for (size_t i = 0; i < gn;) {
+        if (gtab[i].hi <= lo || gtab[i].lo >= hi) {
+            i++;
+            continue;
+        }
+        if (gtab[i].lo < lo && gtab[i].hi > hi && gn < NGUARD) { /* split around [lo, hi) */
+            gtab[gn] = gtab[i];
+            gtab[gn++].lo = hi;
+            gtab[i].hi = lo;
+            i++;
+        } else if (gtab[i].lo < lo) {
+            gtab[i++].hi = lo;
+        } else if (gtab[i].hi > hi) {
+            gtab[i++].lo = hi;
+        } else {
+            gtab[i] = gtab[--gn];
+        }
+    }
+}
+
+/* VirtualProtect outside VirtualAlloc memory (kernel32.c): note or forget a guard range. 0: the
+ * table is full. */
+int aw_guard_note(uintptr_t lo, uintptr_t hi, DWORD prot)
+{
+    vl_lock();
+    guard_drop(lo, hi);
+    int ok = 1;
+    if (prot & 0x100) {
+        if (gn < NGUARD)
+            gtab[gn++] = (typeof(gtab[0])){lo, hi, prot & ~0x100u};
+        else
+            ok = 0;
+    }
+    vl_unlock();
+    return ok;
+}
+
+/* the protection with PAGE_GUARD if addr lies in a guard range outside VirtualAlloc memory, else 0; *end gets the end of the run
+ * of pages that share the answer (bounded by the caller's region end) */
+DWORD aw_guard_query(uintptr_t addr, uintptr_t *end)
+{
+    DWORD r = 0;
+    vl_lock();
+    for (size_t i = 0; i < gn; i++) {
+        if (addr >= gtab[i].lo && addr < gtab[i].hi) {
+            r = gtab[i].prot | 0x100;
+            if (gtab[i].hi < *end)
+                *end = gtab[i].hi;
+        } else if (gtab[i].lo > addr && gtab[i].lo < *end) {
+            *end = gtab[i].lo;
+        }
+    }
+    vl_unlock();
+    return r;
+}
+
+/* A fault on a guard page: the page loses PAGE_GUARD and gets its protection back, and the caller
+ * raises STATUS_GUARD_PAGE_VIOLATION. Returns 1 when addr was on a guard page. Called from the
+ * fault handler: gives up when the faulting thread holds vlock. */
+int aw_vmem_guard_fault(uintptr_t addr)
+{
+    if (vlock_held)
+        return 0;
+    uintptr_t pg = addr & ~(PG - 1);
+    int r = 0;
+    vl_lock();
+    struct valloc *v = find_alloc(addr);
+    if (v) {
+        uint16_t *st = &v->pg[(pg - v->base) / PG];
+        if (*st & 0x100 && mprotect((void *)pg, PG, unix_prot(*st & ~0x100u)) == 0) {
+            *st &= ~0x100u;
+            r = 1;
+        }
+    } else {
+        for (size_t i = 0; i < gn; i++)
+            if (addr >= gtab[i].lo && addr < gtab[i].hi) {
+                if (mprotect((void *)pg, PG, unix_prot(gtab[i].prot)) == 0) {
+                    guard_drop(pg, pg + PG);
+                    r = 1;
+                }
+                break;
+            }
+    }
+    vl_unlock();
+    return r;
 }
 
 /* ---- HeapQueryInformation ---------------------------------------------------------------- */
@@ -464,4 +621,13 @@ API(kernel32, BOOL, HeapQueryInformation, (HANDLE heap, int cls, void *info, SIZ
     }
     aw_set_last_error(ERR_INVALID_PARAMETER);
     return FALSE;
+}
+
+/* x86 keeps instruction fetch coherent with stores: nothing to flush. */
+API(kernel32, BOOL, FlushInstructionCache, (HANDLE process, const void *addr, SIZE_T size))
+{
+    (void)process;
+    (void)addr;
+    (void)size;
+    return TRUE;
 }

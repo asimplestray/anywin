@@ -1,8 +1,10 @@
 /* anywin: USER32 / IMM32 / SHELL32 pieces needed by SDL2's Windows video, events and input layers
  * (SuperTuxKart bring-up, worker wC).
  *
- *  - display enumeration: one adapter "\\.\DISPLAY1", one monitor, one mode (the X screen size,
- *    32 bpp, 60 Hz); ChangeDisplaySettingsEx accepts only that mode (no mode switching)
+ *  - display enumeration: one adapter "\\.\DISPLAY1", one monitor; the modes are the X screen size
+ *    and the standard resolutions that fit in it, 32 bpp, 60 Hz. ChangeDisplaySettingsEx sets any
+ *    listed mode as a virtual display mode (x11.c): the X screen is not switched, Windows sees a
+ *    screen of the mode's size (metrics, monitor, current settings) and it is shown scaled
  *  - ClipCursor / GetClipCursor: pointer confinement with an X pointer grab (plat_confine_pointer)
  *  - raw input: user32_rawinput.c
  *  - icons: CreateIconIndirect, CreateIconFromResource, CopyImage
@@ -68,6 +70,18 @@ static void screen_size(int *w, int *h)
     *h = aw_system_metric(1);
 }
 
+/* the X screen's own size: the largest mode */
+static void native_size(int *w, int *h)
+{
+    *w = *h = 0;
+    if (aw_display)
+        plat_screen_size_real(w, h);
+    if (*w <= 0 || *h <= 0)
+        screen_size(w, h);
+}
+
+void aw_display_mode_changed(int w, int h); /* user32_geom.c */
+
 /* `dev` NULL or empty = the primary display; otherwise it must name the adapter (or its monitor) */
 static int is_our_device(const WCHAR *dev)
 {
@@ -121,19 +135,63 @@ API(user32, BOOL, EnumDisplayDevicesW, (LPCWSTR dev, DWORD num, DISPLAY_DEVICEW 
     return TRUE;
 }
 
+/* The display modes: the standard resolutions no larger than the screen, then the screen's own size,
+ * ordered by width then height as Windows lists them. Entry 0 is the smallest. */
+static const struct { short w, h; } std_modes[] = {
+    {640, 480},   {720, 480},   {720, 576},   {800, 600},   {1024, 768},  {1152, 864},  {1176, 664},
+    {1280, 720},  {1280, 768},  {1280, 800},  {1280, 960},  {1280, 1024}, {1360, 768},  {1366, 768},
+    {1440, 900},  {1440, 1080}, {1600, 900},  {1600, 1024}, {1600, 1200}, {1680, 1050}, {1920, 1080},
+    {1920, 1200}, {2048, 1152}, {2560, 1080}, {2560, 1440}, {2560, 1600}, {3440, 1440}, {3840, 2160},
+};
+
+static int mode_list(int (*out)[2], int cap)
+{
+    int sw, sh, n = 0, native = 0;
+    native_size(&sw, &sh);
+    for (size_t i = 0; i < sizeof std_modes / sizeof *std_modes && n < cap; i++) {
+        int w = std_modes[i].w, h = std_modes[i].h;
+        if (w > sw || h > sh)
+            continue;
+        if (!native && w == sw && h >= sh) { /* the screen's size goes in its sorted place */
+            out[n][0] = sw, out[n][1] = sh, n++, native = 1;
+            if ((w == sw && h == sh) || n >= cap)
+                continue;
+        }
+        out[n][0] = w, out[n][1] = h, n++;
+    }
+    if (!native && n < cap)
+        out[n][0] = sw, out[n][1] = sh, n++;
+    return n;
+}
+
+static int mode_listed(int w, int h)
+{
+    int m[64][2], n = mode_list(m, 64);
+    for (int i = 0; i < n; i++)
+        if (m[i][0] == w && m[i][1] == h)
+            return 1;
+    return 0;
+}
+
 API(user32, BOOL, EnumDisplaySettingsW, (LPCWSTR dev, DWORD mode, DEVMODEW *dm))
 {
     { char *d = dev ? aw_w2u(dev, -1) : NULL; TRACE("EnumDisplaySettingsW(%s, %d, size=%u)\n", d ? d : "NULL", (int)mode, dm ? dm->dmSize : 0); free(d); }
+    aw_user_init(); /* the display, for programs that ask before they create a window */
     if (!dm || !is_our_device(dev) || (wmatch(dev ? dev : u"", ADAPTER_NAME "\\Monitor0"))) {
         aw_set_last_error(E_INVALID_PARAMETER);
         return FALSE;
     }
-    if (mode != 0 && mode != ENUM_CURRENT_SETTINGS && mode != ENUM_REGISTRY_SETTINGS)
-        return FALSE; /* only one mode */
     int w, h;
-    screen_size(&w, &h);
-    WORD size = dm->dmSize;
-    (void)size;
+    if (mode == ENUM_CURRENT_SETTINGS)
+        screen_size(&w, &h); /* the virtual mode, when one is set */
+    else
+        native_size(&w, &h);
+    if (mode != ENUM_CURRENT_SETTINGS && mode != ENUM_REGISTRY_SETTINGS) {
+        int m[64][2], n = mode_list(m, 64);
+        if (mode >= (DWORD)n)
+            return FALSE; /* past the last mode: the end of the enumeration */
+        w = m[mode][0], h = m[mode][1];
+    }
     memset(dm, 0, sizeof *dm);
     wset(dm->dmDeviceName, 32, ADAPTER_NAME);
     dm->dmSpecVersion = 0x0401;
@@ -150,6 +208,17 @@ API(user32, BOOL, EnumDisplaySettingsW, (LPCWSTR dev, DWORD mode, DEVMODEW *dm))
     return TRUE;
 }
 
+static void set_mode(int w, int h)
+{
+    int cw, ch;
+    screen_size(&cw, &ch);
+    if (cw == w && ch == h)
+        return;
+    TRACE("display mode %dx%d -> %dx%d\n", cw, ch, w, h);
+    plat_set_virtual_mode(w, h);
+    aw_display_mode_changed(w, h);
+}
+
 API(user32, LONG, ChangeDisplaySettingsExW, (LPCWSTR dev, DEVMODEW *dm, HWND hwnd, DWORD flags, LPVOID param))
 {
     (void)hwnd;
@@ -159,21 +228,69 @@ API(user32, LONG, ChangeDisplaySettingsExW, (LPCWSTR dev, DEVMODEW *dm, HWND hwn
         return DISP_CHANGE_BADFLAGS;
     if (!is_our_device(dev))
         return DISP_CHANGE_BADPARAM;
-    if (!dm)
-        return DISP_CHANGE_SUCCESSFUL; /* back to the registry (= the current, only) mode */
+    aw_user_init();
+    int sw, sh;
+    native_size(&sw, &sh);
+    if (!dm) { /* back to the registry mode, the screen's own */
+        if (!(flags & CDS_TEST) && aw_display)
+            set_mode(sw, sh);
+        return DISP_CHANGE_SUCCESSFUL;
+    }
     if (dm->dmSize < 188) /* up to dmDisplayFrequency */
         return DISP_CHANGE_BADPARAM;
-    int w, h;
-    screen_size(&w, &h);
-    if ((dm->dmFields & DM_PELSWIDTH) && dm->dmPelsWidth != (DWORD)w)
+    int cw, ch;
+    screen_size(&cw, &ch);
+    int w = (dm->dmFields & DM_PELSWIDTH) ? (int)dm->dmPelsWidth : cw;
+    int h = (dm->dmFields & DM_PELSHEIGHT) ? (int)dm->dmPelsHeight : ch;
+    if (!mode_listed(w, h))
         return DISP_CHANGE_BADMODE;
-    if ((dm->dmFields & DM_PELSHEIGHT) && dm->dmPelsHeight != (DWORD)h)
-        return DISP_CHANGE_BADMODE;
-    if ((dm->dmFields & DM_BITSPERPEL) && dm->dmBitsPerPel != 32)
+    if ((dm->dmFields & DM_BITSPERPEL) && dm->dmBitsPerPel != 32 && dm->dmBitsPerPel != 0)
         return DISP_CHANGE_BADMODE;
     if ((dm->dmFields & DM_DISPLAYFREQUENCY) && dm->dmDisplayFrequency != 60 && dm->dmDisplayFrequency > 1)
         return DISP_CHANGE_BADMODE;
+    if (!(flags & CDS_TEST) && aw_display)
+        set_mode(w, h);
     return DISP_CHANGE_SUCCESSFUL;
+}
+
+API(user32, LONG, ChangeDisplaySettingsW, (DEVMODEW *dm, DWORD flags))
+{
+    return __aw_user32_ChangeDisplaySettingsExW(NULL, dm, NULL, flags, NULL);
+}
+
+/* the ANSI forms: DEVMODEA is DEVMODEW with 32-character byte strings for the device and form names; only
+ * the fields up to dmDisplayFrequency matter here, and none of them are strings */
+API(user32, LONG, ChangeDisplaySettingsExA, (LPCSTR dev, DEVMODEA *dm, HWND hwnd, DWORD flags, LPVOID param))
+{
+    WCHAR wdev[64];
+    const WCHAR *wd = NULL;
+    if (dev && *dev) {
+        int n = aw_u2w_buf(dev, -1, wdev, 63);
+        wdev[n] = 0;
+        wd = wdev;
+    }
+    if (!dm)
+        return __aw_user32_ChangeDisplaySettingsExW(wd, NULL, hwnd, flags, param);
+    if (dm->dmSize < 124) /* up to dmDisplayFrequency */
+        return DISP_CHANGE_BADPARAM;
+    DEVMODEW w;
+    memset(&w, 0, sizeof w);
+    w.dmSize = sizeof w;
+    w.dmFields = dm->dmFields;
+    w.dmBitsPerPel = dm->dmBitsPerPel;
+    w.dmPelsWidth = dm->dmPelsWidth;
+    w.dmPelsHeight = dm->dmPelsHeight;
+    w.dmDisplayFlags = dm->dmDisplayFlags;
+    w.dmDisplayFrequency = dm->dmDisplayFrequency;
+    w.dmPositionX = dm->dmPositionX;
+    w.dmPositionY = dm->dmPositionY;
+    w.dmDisplayOrientation = dm->dmDisplayOrientation;
+    return __aw_user32_ChangeDisplaySettingsExW(wd, &w, hwnd, flags, param);
+}
+
+API(user32, LONG, ChangeDisplaySettingsA, (DEVMODEA *dm, DWORD flags))
+{
+    return __aw_user32_ChangeDisplaySettingsExA(NULL, dm, NULL, flags, NULL);
 }
 
 typedef BOOL(AWCALL *MONITORENUMPROC)(HMONITOR, HDC, RECT *, LPARAM);
@@ -252,6 +369,8 @@ static aw_win *window_for_clip(const RECT *r)
 API(user32, BOOL, ClipCursor, (const RECT *r))
 {
     aw_user_init();
+    if (r) ITRACE("cursor: ClipCursor %ld,%ld-%ld,%ld", (long)r->left, (long)r->top, (long)r->right, (long)r->bottom);
+    else ITRACE("cursor: ClipCursor NULL");
     if (!r) {
         g_clip_set = 0;
         if (aw_display)
@@ -299,6 +418,13 @@ API(user32, HANDLE, RegisterDeviceNotificationW, (HANDLE recipient, void *filter
         return NULL;
     n->magic = DEVNOTIFY_MAGIC; /* device arrival / removal is never reported */
     return n;
+}
+
+/* The filter's name (dbcc_name) is not read by the wide form either, so the ANSI form needs no
+ * conversion: it is the same registration. */
+API(user32, HANDLE, RegisterDeviceNotificationA, (HANDLE recipient, void *filter, DWORD flags))
+{
+    return __aw_user32_RegisterDeviceNotificationW(recipient, filter, flags);
 }
 
 API(user32, BOOL, UnregisterDeviceNotification, (HANDLE h))

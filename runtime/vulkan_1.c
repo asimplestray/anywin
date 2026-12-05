@@ -220,6 +220,8 @@ static int ext_visible(const char *name)
     return sorted_index(vk_ext_names, vk_next, name) >= 0 && !in_list(hidden_ext, name);
 }
 
+void aw_vk_scale_install(void);
+
 static void init_once(void)
 {
     if (!_DYNAMIC || !dlopen || !dlsym)
@@ -254,6 +256,7 @@ static void init_once(void)
                     V.has_xcb = 1;
         free(p);
     }
+    aw_vk_scale_install(); /* vulkan_scale.c: swap chains of windows shown scaled */
     V.ok = 1;
     TRACE("vulkan: host loader ready%s", V.has_xcb ? ", xcb surfaces" : ", no window system");
 }
@@ -632,6 +635,36 @@ API(vulkan_1, VKA VkResult, vkCreateInstance, (const VkInstanceCreateInfo *ci, c
 #else
     return create_instance(ci, alloc, out);
 #endif
+}
+
+/* ------------------------------------------------------------------ for vulkan_scale.c */
+/* a host command from the last instance (the loader's trampoline) */
+void *aw_vk_host_proc(const char *name)
+{
+    VkInstance inst = __atomic_load_n(&g_instance, __ATOMIC_SEQ_CST);
+    return vk_init() && inst ? (void *)V.gipa(inst, name) : NULL;
+}
+
+/* 1 when the surface's window is shown scaled: *vw x *vh is its client area as the program sees it,
+ * *xw x *xh the size of its X window */
+int aw_vk_surface_scale(VkSurfaceKHR surface, uint32_t *vw, uint32_t *vh, uint32_t *xw, uint32_t *xh)
+{
+    HWND h = NULL;
+    pthread_mutex_lock(&g_mu);
+    for (struct vksurf *s = g_surfs; s; s = s->next)
+        if (s->s == surface) {
+            h = s->hwnd;
+            break;
+        }
+    uint32_t parent;
+    int x, y, w = 0, hh = 0, vis, sx = 0, sy = 0;
+    int ok = h && win_geom(h, &parent, &x, &y, &w, &hh, &vis) && w > 0 && hh > 0 && plat_scaled_size(w, hh, &sx, &sy) &&
+             (sx != w || sy != hh);
+    pthread_mutex_unlock(&g_mu);
+    if (!ok)
+        return 0;
+    *vw = (uint32_t)w, *vh = (uint32_t)hh, *xw = (uint32_t)sx, *xh = (uint32_t)sy;
+    return 1;
 }
 
 /* ------------------------------------------------------------------ surfaces */

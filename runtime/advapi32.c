@@ -847,6 +847,12 @@ API(advapi32, LONG, RegOpenKeyExA, (HKEY hkey, LPCSTR sub, DWORD opts, DWORD sam
     (void)sam;
     if (!out)
         return ERR_INVALID_PARAMETER;
+    /* a NULL or empty name on a predefined key returns that predefined handle itself; on an open key
+     * it is a new handle to the same key, so closing either one leaves the other valid */
+    if ((!sub || !*sub) && predefined_root(hkey) >= 0) {
+        *out = hkey;
+        return ERR_SUCCESS;
+    }
     char base[4096], path[4096];
     reg_begin();
     int root = key_resolve(hkey, base, sizeof base);

@@ -142,6 +142,11 @@ struct xwin {
     int frame_set, decorated, fullscreen; /* last plat_window_set_frame state (frame_set: sent once) */
     uint32_t content_pm;                  /* background pixmap retaining layered content (0 = none) */
     int content_w, content_h;
+    /* virtual display mode (see vm_*): the window's last Windows rect (screen coordinates of the
+     * virtual screen) and the X rect it was given for it; vfs: placed over the whole X screen as the
+     * scaled image of a window that covers the virtual screen; ax/ay: X position (window-relative)
+     * of the window's own virtual origin, so window-relative X = a + s * virtual */
+    int vx, vy, vw, vh, xx, xy, xw, xh, vplaced, vfs, ax, ay;
 };
 static struct xwin *wins;
 static int nwins, capwins;
@@ -248,6 +253,22 @@ static void read_all(int fd, void *p, size_t n) {
 
 /* Read whatever the server sent. flags 0 blocks until data arrives (the caller knows some is there
  * or accepts waiting); MSG_DONTWAIT returns at once when there is nothing to read. */
+/* The thread blocked in plat_poll's wait, if any. Another thread that reads from the socket (a reply
+ * wait, a flush) takes the events behind the reply with it; the waiter's poll does not see them, since
+ * the bytes are no longer on the socket, so it is woken through the wake pipe: input reaches the
+ * program now, not at the waiter's next timeout or unrelated wake-up. */
+static pthread_t poll_waiter;
+static int poll_waiting, poll_woken;
+static void poll_waiter_wake(void) {
+    if (poll_waiting && !poll_woken && !pthread_equal(poll_waiter, pthread_self())) {
+        poll_woken = 1;
+        ITRACE("x: wake the poll waiter (bytes read by another thread)");
+        char c = 1;
+        ssize_t r = write(X.wake_w, &c, 1);
+        (void)r;
+    }
+}
+
 static void ib_fill_flags(int flags) {
     if (ibpos > 0 && ibpos == iblen) {
         ibpos = iblen = 0;
@@ -267,6 +288,8 @@ static void ib_fill_flags(int flags) {
     ssize_t n = recv(X.fd, ib + iblen, ibcap - iblen, flags);
     if (n > 0) {
         iblen += (size_t)n;
+        ITRACE("x: recv %zd bytes (flags %#x, waiter %s)", n, flags, poll_waiting ? (pthread_equal(poll_waiter, pthread_self()) ? "self" : "other") : "none");
+        poll_waiter_wake();
         return;
     }
     if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) return;
@@ -314,9 +337,10 @@ static void x_error_seen(uint16_t seq);
 
 /* Process every complete packet already buffered.  Returns 1 if any was processed. */
 static int drain_packets(void) {
-    int any = 0;
+    int any = 0, npk = 0;
     size_t n;
     while ((n = pkt_ready()) != 0) {
+        npk++;
         uint8_t *p = malloc(n);
         if (!p) x_fatal("out of memory");
         memcpy(p, ib + ibpos, n);
@@ -328,6 +352,7 @@ static int drain_packets(void) {
         free(p);
         any = 1;
     }
+    if (npk) ITRACE("x: drained %d packets (queue %d)", npk, qcount);
     return any;
 }
 
@@ -481,6 +506,114 @@ static struct xwin *win_add(uint32_t id, int kind) {
     w->resizable = 1;
     return w;
 }
+
+/* ======================================================================
+ * Virtual display mode
+ *
+ * ChangeDisplaySettings to a mode smaller than the X screen does not switch the X screen: Windows
+ * coordinates then describe a virtual screen of the mode's size, shown on the X screen scaled by one
+ * factor (the aspect ratio kept) and centred. plat_screen_size reports the virtual size, and every
+ * position that crosses this layer is converted: window placement, pointer events, configure and
+ * expose rectangles, the cursor position. A top-level window that covers the virtual screen is placed
+ * over the whole X screen (a fullscreen window for the window manager), black outside the image; the
+ * GPU child windows inside it are scaled, so a Vulkan swap chain gets the X screen's pixels and the
+ * presenter scales the program's back buffer into it. GDI drawing is not scaled: it lands at the
+ * image's position, at its own size.
+ * ====================================================================== */
+static struct { int on, vw, vh, ox, oy; double s; } VM;
+
+static void vm_compute(void) {
+    if (!VM.on || !X.root_w || !X.root_h) return;
+    double sx = (double)X.root_w / VM.vw, sy = (double)X.root_h / VM.vh;
+    VM.s = sx < sy ? sx : sy;
+    VM.ox = (int)(X.root_w - VM.vw * VM.s + 0.5) / 2;
+    VM.oy = (int)(X.root_h - VM.vh * VM.s + 0.5) / 2;
+}
+static int vm_len(int v) { int r = (int)(v * VM.s + 0.5); return r < 1 && v > 0 ? 1 : r; }
+static int vm_root_x(int vx) { return VM.ox + (int)(vx * VM.s + (vx >= 0 ? 0.5 : -0.5)); }
+static int vm_root_y(int vy) { return VM.oy + (int)(vy * VM.s + (vy >= 0 ? 0.5 : -0.5)); }
+static int vm_unscale(int x) { double v = x / VM.s; return (int)(v + (v >= 0 ? 0.5 : -0.5)); }
+
+/* the X rect for a top-level window's Windows rect (screen coordinates) */
+static void vm_place(struct xwin *r, int x, int y, int w, int h, int *X_, int *Y_, int *W_, int *H_) {
+    if (!VM.on) {
+        *X_ = x, *Y_ = y, *W_ = w, *H_ = h;
+        if (r) r->vplaced = r->vfs = r->ax = r->ay = 0;
+        return;
+    }
+    int fs = r && r->kind != PLAT_WIN_POPUP && x <= 0 && y <= 0 && x + w >= VM.vw && y + h >= VM.vh;
+    if (fs) {
+        *X_ = 0, *Y_ = 0, *W_ = (int)X.root_w, *H_ = (int)X.root_h;
+    } else {
+        *X_ = vm_root_x(x), *Y_ = vm_root_y(y), *W_ = vm_len(w), *H_ = vm_len(h);
+    }
+    TRACE("vm: place win 0x%x %d,%d %dx%d -> X %d,%d %dx%d%s\n", r ? r->id : 0, x, y, w, h, *X_, *Y_, *W_, *H_, fs ? " (fullscreen)" : "");
+    if (!r) return;
+    r->vplaced = 1;
+    r->vx = x, r->vy = y, r->vw = w, r->vh = h;
+    r->xx = *X_, r->xy = *Y_, r->xw = *W_, r->xh = *H_;
+    r->ax = fs ? vm_root_x(x) : 0;
+    r->ay = fs ? vm_root_y(y) : 0;
+    r->vfs = fs;
+}
+
+/* window-relative coordinates: virtual -> X and X -> virtual (for the window's own record) */
+static int vm_wx(const struct xwin *r, int v) { return VM.on && r ? (r->vplaced ? r->ax : 0) + (int)(v * VM.s + 0.5) : v; }
+static int vm_wy(const struct xwin *r, int v) { return VM.on && r ? (r->vplaced ? r->ay : 0) + (int)(v * VM.s + 0.5) : v; }
+static int vm_vx(const struct xwin *r, int x) { return VM.on && r ? vm_unscale(x - (r->vplaced ? r->ax : 0)) : x; }
+static int vm_vy(const struct xwin *r, int y) { return VM.on && r ? vm_unscale(y - (r->vplaced ? r->ay : 0)) : y; }
+/* root coordinates: X -> virtual */
+static int vm_rvx(int x) { return VM.on ? vm_unscale(x - VM.ox) : x; }
+static int vm_rvy(int y) { return VM.on ? vm_unscale(y - VM.oy) : y; }
+
+/* pointer event: window-relative and root positions to the virtual screen */
+static void vm_pointer(aw_plat_event *e) {
+    if (!VM.on) return;
+    struct xwin *r = win_find(e->win);
+    e->x = vm_vx(r, e->x);
+    e->y = vm_vy(r, e->y);
+    e->root_x = vm_rvx(e->root_x);
+    e->root_y = vm_rvy(e->root_y);
+}
+
+/* black outside the image for a window placed over the whole screen; background None otherwise */
+static void vm_background(struct xwin *r) {
+    if (!r || r->kind == PLAT_WIN_POPUP || r->content_pm) return;
+    rq_begin(OP_ChangeWindowAttributes, 0);
+    w32(r->id);
+    w32(r->vfs ? CW_BackPixel : CW_BackPixmap);
+    w32(0); /* black pixel / None */
+    rq_end();
+    if (r->vfs) {
+        rq_begin(OP_ClearArea, 0);
+        w32(r->id);
+        w16(0);
+        w16(0);
+        w16(0);
+        w16(0);
+        rq_end();
+    }
+}
+
+/* GPU child windows and their parents (child positions are relative to the parent's virtual origin) */
+static struct { uint32_t child, parent; } vm_children[32];
+static void vm_child_set(uint32_t child, uint32_t parent) {
+    for (int i = 0; i < 32; i++)
+        if (!vm_children[i].child || vm_children[i].child == child) {
+            vm_children[i].child = child;
+            vm_children[i].parent = parent;
+            return;
+        }
+}
+static uint32_t vm_child_parent(uint32_t child) {
+    for (int i = 0; i < 32; i++)
+        if (vm_children[i].child == child) return vm_children[i].parent;
+    return 0;
+}
+static void vm_child_forget(uint32_t win) {
+    for (int i = 0; i < 32; i++)
+        if (vm_children[i].child == win) vm_children[i].child = vm_children[i].parent = 0;
+}
 static void win_remove(uint32_t id) {
     for (int i = 0; i < nwins; i++)
         if (wins[i].id == id) {
@@ -610,6 +743,7 @@ static void key_text(uint32_t ks, unsigned st, char out[8]) { aw_key_text(ks, (s
 /* ======================================================================
  * Event queue
  * ====================================================================== */
+
 static void q_push(const aw_plat_event *e, int xlate) {
     if (qcount && e->type == PEV_RAWMOTION) { /* deltas add up */
         int last = (qhead + qcount - 1) % QCAP;
@@ -813,6 +947,7 @@ static void xi_raw_motion(const uint8_t *p) {
         }
         k++;
     }
+    ITRACE("x: raw motion server_t=%u dev=%u d=%.2f,%.2f", u32(p + 12), src, d[0], d[1]);
     xi.fx += d[0];
     xi.fy += d[1];
     int ix = (int)xi.fx, iy = (int)xi.fy;
@@ -868,6 +1003,7 @@ static void key_event(const uint8_t *p, int press) {
     e.root_x = s16(p + 20);
     e.root_y = s16(p + 22);
     e.mods = mods_of(st);
+    vm_pointer(&e);
     int ext = 0;
     e.vk = vk_of(keysym_at(kc, 0), &ext);
     e.scancode = scancode_of(kc);
@@ -918,6 +1054,7 @@ static void button_event(const uint8_t *p, int press) {
     e.root_x = s16(p + 20);
     e.root_y = s16(p + 22);
     e.mods = mods_of(u16(p + 28));
+    vm_pointer(&e);
     if (btn >= 4 && btn <= 7) {
         if (!press) return;
         e.type = PEV_WHEEL;
@@ -965,6 +1102,7 @@ static void dispatch(const uint8_t *p) {
         e.root_x = s16(p + 20);
         e.root_y = s16(p + 22);
         e.mods = mods_of(u16(p + 28));
+        vm_pointer(&e);
         q_push(&e, 0);
         break;
     case EV_EnterNotify:
@@ -979,6 +1117,7 @@ static void dispatch(const uint8_t *p) {
         e.root_x = s16(p + 20);
         e.root_y = s16(p + 22);
         e.mods = mods_of(u16(p + 28));
+        vm_pointer(&e);
         q_push(&e, 0);
         break;
     case EV_FocusIn:
@@ -1011,6 +1150,15 @@ static void dispatch(const uint8_t *p) {
         e.y = (int)u16(p + 10);
         e.w = (int)u16(p + 12);
         e.h = (int)u16(p + 14);
+        if (VM.on) { /* the virtual rect that covers the exposed X rect */
+            struct xwin *r = win_find(e.win);
+            int x0 = vm_vx(r, e.x) - 1, y0 = vm_vy(r, e.y) - 1;
+            int x1 = vm_vx(r, e.x + e.w) + 1, y1 = vm_vy(r, e.y + e.h) + 1;
+            if (x0 < 0) x0 = 0;
+            if (y0 < 0) y0 = 0;
+            if (x1 <= x0 || y1 <= y0) break;
+            e.x = x0, e.y = y0, e.w = x1 - x0, e.h = y1 - y0;
+        }
         q_push(&e, 0);
         break;
     case EV_MapNotify:
@@ -1033,6 +1181,27 @@ static void dispatch(const uint8_t *p) {
         e.y = s16(p + 18);
         e.w = (int)u16(p + 20);
         e.h = (int)u16(p + 22);
+        if (VM.on && w) {
+            /* the window where this layer put it: its own Windows rect, exactly (no rounding drift);
+             * a window over the whole X screen is the one that covers the virtual screen */
+            int fsrect = e.x == 0 && e.y == 0 && e.w == (int)X.root_w && e.h == (int)X.root_h;
+            /* a window that covers the virtual screen and asked for the fullscreen state keeps its
+             * Windows rect while the window manager passes through other sizes (the work area, its
+             * frame) on the way: reporting those would make the window leave fullscreen, and the
+             * program put it back, in a loop */
+            if (w->vplaced && w->vfs && w->fullscreen) fsrect = 1;
+            if (w->vplaced && ((e.w == w->xw && e.h == w->xh && (!synthetic || (e.x == w->xx && e.y == w->xy))) ||
+                               (w->vfs && fsrect))) {
+                if (!synthetic || w->vfs) e.x = w->vx, e.y = w->vy;
+                else e.x = vm_rvx(e.x), e.y = vm_rvy(e.y);
+                e.w = w->vw, e.h = w->vh;
+            } else if (fsrect && w->kind != PLAT_WIN_POPUP) {
+                e.x = 0, e.y = 0, e.w = VM.vw, e.h = VM.vh;
+            } else {
+                e.x = vm_rvx(e.x), e.y = vm_rvy(e.y), e.w = vm_unscale(e.w), e.h = vm_unscale(e.h);
+            }
+        }
+        if (VM.on) TRACE("vm: configure win 0x%x X %d,%d %dx%d%s -> %d,%d %dx%d\n", e.win, s16(p + 16), s16(p + 18), (int)u16(p + 20), (int)u16(p + 22), synthetic ? " synthetic" : "", e.x, e.y, e.w, e.h);
         q_push(&e, !synthetic);
         break;
     }
@@ -1144,6 +1313,7 @@ static int wait_packets(int timeout_ms, int all) {
         np += cnt[i];
     }
     int n = poll(pf, (nfds_t)np, timeout_ms); /* unlocked: other threads may use the connection */
+    if (timeout_ms != 0 || n > 0) ITRACE("x: poll(%d ms) -> %d (x %#x, wake %#x)", timeout_ms, n, pf[0].revents, pf[1].revents);
     if (n <= 0) return 0;
     int r = 0;
     if (all && (pf[1].revents & POLLIN)) {
@@ -1153,12 +1323,13 @@ static int wait_packets(int timeout_ms, int all) {
             k = read(X.wake_r, junk, sizeof junk);
         while (k == (ssize_t)sizeof junk || (k < 0 && errno == EINTR));
         r = 2;
-    } else if (pf[0].revents) {
+    }
+    if (pf[0].revents) { /* X input too: read it now, a wake-up must not leave it waiting */
         X_GUARD();
         /* another thread may have read the data since the poll: a non-blocking read takes only what
          * is still there (no second poll to find out) */
         ib_fill_flags(MSG_DONTWAIT);
-        r = 1;
+        if (!r) r = 1; /* a wake-up is still reported: the caller looks at its queue, then reads these */
     }
     for (int i = 0; i < ns; i++)
         if (cnt[i]) {
@@ -1483,6 +1654,10 @@ uint32_t x11plat_window_create(int x, int y, int w, int h, int kind, uint32_t ow
     if (h < 1) h = 1;
     uint32_t id = rid_alloc();
     int popup = kind == PLAT_WIN_POPUP;
+    struct xwin vtmp;
+    memset(&vtmp, 0, sizeof vtmp);
+    vtmp.kind = kind;
+    vm_place(&vtmp, x, y, w, h, &x, &y, &w, &h);
     uint32_t mask = MASK_Exposure | MASK_StructureNotify | MASK_KeyPress | MASK_KeyRelease |
                     MASK_ButtonPress | MASK_ButtonRelease | MASK_PointerMotion | MASK_EnterWindow |
                     MASK_LeaveWindow | MASK_FocusChange | MASK_KeymapState;
@@ -1509,6 +1684,10 @@ uint32_t x11plat_window_create(int x, int y, int w, int h, int kind, uint32_t ow
     rec->h = h;
     rec->x = x;
     rec->y = y;
+    rec->vx = vtmp.vx, rec->vy = vtmp.vy, rec->vw = vtmp.vw, rec->vh = vtmp.vh;
+    rec->xx = vtmp.xx, rec->xy = vtmp.xy, rec->xw = vtmp.xw, rec->xh = vtmp.xh;
+    rec->vplaced = vtmp.vplaced, rec->vfs = vtmp.vfs, rec->ax = vtmp.ax, rec->ay = vtmp.ay;
+    if (rec->vfs) vm_background(rec);
     if (popup) return id;
 
     static const char cls[] = "anywin\0anywin";
@@ -1546,6 +1725,7 @@ void x11plat_window_destroy(uint32_t win) {
         rq_end();
     }
     win_remove(win);
+    vm_child_forget(win);
     rq_begin(OP_DestroyWindow, 0);
     w32(win);
     rq_end();
@@ -1570,6 +1750,9 @@ void x11plat_window_move(uint32_t win, int x, int y, int w, int h) {
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     struct xwin *rec = win_find(win);
+    int was_vfs = rec ? rec->vfs : 0;
+    vm_place(rec, x, y, w, h, &x, &y, &w, &h);
+    if (rec && rec->vfs != was_vfs) vm_background(rec);
     if (rec) {
         rec->x = x;
         rec->y = y;
@@ -1739,6 +1922,8 @@ void x11plat_window_get_pos(uint32_t win, int *x, int *y) {
             ry = s16(rp + 14);
             free(rp);
         }
+        if (VM.on && r && r->vfs) rx = r->vx, ry = r->vy;
+        else rx = vm_rvx(rx), ry = vm_rvy(ry);
     }
     *x = rx;
     *y = ry;
@@ -1966,8 +2151,13 @@ void x11plat_put(uint32_t win, const aw_surface *s, const RECT *r) {
         if (r->bottom < y1) y1 = (int)r->bottom;
     }
     if (x0 >= x1 || y0 >= y1) return;
-    if (X.img_msb || !shm_put(win, x0, y0, x1 - x0, y1 - y0, surface_row(s, y0) + x0, s->stride))
-        put_rect(win, x0, y0, x1 - x0, y1 - y0, surface_row(s, y0) + x0, s->stride);
+    int dx = 0, dy = 0; /* virtual display mode: unscaled, at the window's virtual origin */
+    if (VM.on) {
+        struct xwin *rec = win_find(win);
+        if (rec && rec->vplaced) dx = rec->ax, dy = rec->ay;
+    }
+    if (X.img_msb || !shm_put(win, x0 + dx, y0 + dy, x1 - x0, y1 - y0, surface_row(s, y0) + x0, s->stride))
+        put_rect(win, x0 + dx, y0 + dy, x1 - x0, y1 - y0, surface_row(s, y0) + x0, s->stride);
 }
 
 /* Retains a layered window's composed image as its background pixmap, so the server itself repaints
@@ -2034,6 +2224,7 @@ void x11plat_flush(void) {
 
 int x11plat_poll(aw_plat_event *ev, int timeout_ms) {
     if (X.state != 2) return 0;
+    ITRACE("x: plat_poll(%d) queue %d, buffered %zu bytes", timeout_ms, qcount, iblen - ibpos);
     int64_t end = timeout_ms < 0 ? -1 : now_ms() + timeout_ms;
     for (;;) {
         {
@@ -2042,6 +2233,9 @@ int x11plat_poll(aw_plat_event *ev, int timeout_ms) {
             if (X.kbd_dirty) refresh_keyboard();
             if (drain_packets()) continue;
             flush_out(); /* requests must reach the server before we block for events */
+            poll_waiter = pthread_self();
+            poll_woken = 0;
+            poll_waiting = 1;
         }
         int rem = -1;
         if (end >= 0) {
@@ -2049,6 +2243,14 @@ int x11plat_poll(aw_plat_event *ev, int timeout_ms) {
             rem = r > 0 ? (int)r : 0;
         }
         int w = wait_packets(rem, 1);
+        ITRACE("x: wait_packets(%d) -> %d", rem, w);
+        {
+            X_GUARD();
+            poll_waiting = 0;
+            if (qcount) { /* queued by another thread meanwhile */
+                if (q_pop(ev)) return 1;
+            }
+        }
         if (w == 2 || w == 3) return 0; /* wake-up or fd source: let the caller look at its queue */
         if (w == 0) {
             X_GUARD();
@@ -2059,6 +2261,7 @@ int x11plat_poll(aw_plat_event *ev, int timeout_ms) {
 
 void x11plat_wakeup(void) {
     if (X.state != 2) return;
+    ITRACE("x: plat_wakeup from %p", __builtin_return_address(0));
     char c = 1;
     ssize_t r = write(X.wake_w, &c, 1);
     (void)r;
@@ -2074,15 +2277,53 @@ void x11plat_cursor_pos(int *x, int *y) {
     uint32_t seq = rq_end();
     uint8_t *r = xreply(seq, NULL);
     if (r) {
-        *x = s16(r + 16);
-        *y = s16(r + 18);
+        *x = vm_rvx(s16(r + 16));
+        *y = vm_rvy(s16(r + 18));
         free(r);
     }
 }
 
 void x11plat_screen_size(int *w, int *h) {
+    X_GUARD();
+    if (VM.on && X.state == 2) {
+        *w = VM.vw;
+        *h = VM.vh;
+        return;
+    }
     *w = X.state == 2 ? (int)X.root_w : 0;
     *h = X.state == 2 ? (int)X.root_h : 0;
+}
+
+/* the X size of something w x h in the virtual screen; 0 when no virtual mode is set */
+int plat_scaled_size(int w, int h, int *xw, int *xh) {
+    X_GUARD();
+    if (!VM.on) {
+        *xw = w, *xh = h;
+        return 0;
+    }
+    *xw = vm_len(w);
+    *xh = vm_len(h);
+    return 1;
+}
+
+void plat_screen_size_real(int *w, int *h) {
+    *w = X.state == 2 ? (int)X.root_w : 0;
+    *h = X.state == 2 ? (int)X.root_h : 0;
+}
+
+/* w, h: the virtual screen's size; 0 (or the X screen's own size) ends the virtual mode. The caller
+ * places its windows again (plat_window_move) for the new mode. */
+void plat_set_virtual_mode(int w, int h) {
+    X_GUARD();
+    if (X.state != 2) return;
+    if (w <= 0 || h <= 0 || (w == (int)X.root_w && h == (int)X.root_h)) {
+        VM.on = 0;
+        return;
+    }
+    VM.on = 1;
+    VM.vw = w;
+    VM.vh = h;
+    vm_compute();
 }
 
 /* X "cursor" font glyph for each IDC_* value (the classic core cursors). */
@@ -2460,8 +2701,8 @@ void x11plat_warp_pointer(int x, int y) {
     w16(0);
     w16(0);
     w16(0);
-    w16((uint32_t)(int16_t)x);
-    w16((uint32_t)(int16_t)y);
+    w16((uint32_t)(int16_t)(VM.on ? vm_root_x(x) : x));
+    w16((uint32_t)(int16_t)(VM.on ? vm_root_y(y) : y));
     rq_end();
     flush_out();
 }
@@ -2621,9 +2862,15 @@ void x11plat_set_cursor_id(uint32_t win, uint32_t cid) {
 uint32_t x11plat_child_create(uint32_t parent, int x, int y, int w, int h, int visible) {
     X_GUARD();
     if (X.state != 2 || !parent) return 0;
+    if (VM.on) {
+        struct xwin *pr = win_find(parent);
+        int nx = vm_wx(pr, x), ny = vm_wy(pr, y);
+        w = vm_len(w), h = vm_len(h), x = nx, y = ny;
+    }
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     uint32_t id = rid_alloc();
+    vm_child_set(id, parent);
     rq_begin(OP_CreateWindow, 0);
     w32(id);
     w32(parent);
@@ -2649,6 +2896,11 @@ uint32_t x11plat_child_create(uint32_t parent, int x, int y, int w, int h, int v
 void x11plat_child_configure(uint32_t win, int x, int y, int w, int h, int visible) {
     X_GUARD();
     if (X.state != 2 || !win) return;
+    if (VM.on) {
+        struct xwin *pr = win_find(vm_child_parent(win));
+        int nx = vm_wx(pr, x), ny = vm_wy(pr, y);
+        w = vm_len(w), h = vm_len(h), x = nx, y = ny;
+    }
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     rq_begin(OP_ConfigureWindow, 0);

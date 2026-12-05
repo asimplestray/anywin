@@ -382,7 +382,7 @@ static void test_misc(void)
     CONTEXT cx;
     memset(&cx, 0, sizeof cx);
     cx.ContextFlags = CONTEXT_FULL;
-    check("GetThreadContext clean failure", !GetThreadContext(GetCurrentThread(), &cx));
+    check("GetThreadContext on the calling thread", GetThreadContext(GetCurrentThread(), &cx) && cx.Rsp && cx.Rip);
 
     /* dynamic function table */
     static unsigned char code_area[0x1000];
@@ -396,6 +396,21 @@ static void test_misc(void)
     check("RtlLookupFunctionEntry misses outside", RtlLookupFunctionEntry((DWORD64)code + 0x60, &ib, NULL) == NULL);
     check("RtlDeleteFunctionTable", RtlDeleteFunctionTable(tab));
     check("RtlLookupFunctionEntry after delete", RtlLookupFunctionEntry((DWORD64)code + 0x20, &ib, NULL) == NULL);
+
+    /* growable table: the caller appends entries and publishes the new count */
+    static RUNTIME_FUNCTION gtab[4];
+    gtab[0].BeginAddress = 0x100; gtab[0].EndAddress = 0x140; gtab[0].UnwindData = 0x800;
+    gtab[1].BeginAddress = 0x200; gtab[1].EndAddress = 0x240; gtab[1].UnwindData = 0x800;
+    void *gh = NULL;
+    check("RtlAddGrowableFunctionTable",
+          RtlAddGrowableFunctionTable(&gh, gtab, 1, 4, (ULONG_PTR)code, (ULONG_PTR)code + 0x1000) == 0 && gh);
+    check("growable: first entry found", RtlLookupFunctionEntry((DWORD64)code + 0x120, &ib, NULL) == &gtab[0]);
+    check("growable: entry past the count not found", RtlLookupFunctionEntry((DWORD64)code + 0x220, &ib, NULL) == NULL);
+    RtlGrowFunctionTable(gh, 2);
+    check("growable: entry found after RtlGrowFunctionTable",
+          RtlLookupFunctionEntry((DWORD64)code + 0x220, &ib, NULL) == &gtab[1] && ib == (DWORD64)code);
+    RtlDeleteGrowableFunctionTable(gh);
+    check("growable: gone after delete", RtlLookupFunctionEntry((DWORD64)code + 0x120, &ib, NULL) == NULL);
 
     stop_count = 0;
     LPTOP_LEVEL_EXCEPTION_FILTER oldf = SetUnhandledExceptionFilter(unhandled_cb);

@@ -106,11 +106,12 @@ API(crypt32, void *, CertFindCertificateInStore,
 
 /* No certificate context can exist, so no property can be read: a null context is a bad
  * parameter, any other pointer is a context Windows would not know a property of. */
+int aw_cert_prop_get(const void *ctx, DWORD id, void *data, DWORD *cb, BOOL *ok);
 API(crypt32, BOOL, CertGetCertificateContextProperty, (const void *ctx, DWORD id, void *data, DWORD *cb))
 {
-    (void)id;
-    (void)data;
-    (void)cb;
+    BOOL ok;
+    if (ctx && aw_cert_prop_get(ctx, id, data, cb, &ok)) /* ncrypt.c: properties set by the program */
+        return ok;
     aw_set_last_error(ctx ? CRYPT_E_NOT_FOUND : 87);
     return FALSE;
 }

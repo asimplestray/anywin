@@ -1,0 +1,33 @@
+[package]
+name = "anywin-preflight"
+version = "0.1.0"
+edition = "2024"
+description = "Checks a Windows game folder before relinking it with anywin"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "anywin-preflight"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "links"] }
+# winit's own defaults (Wayland client loaded at run time, client-side decorations)
+winit = "0.30"
+rfd = "0.18"
+memmap2 = "0.9"
+memchr = "2"
+object = { version = "0.41", default-features = false, features = ["read_core", "elf", "std"] }
+# downloading DXVK: HTTPS with rustls on the ring provider (no C toolchain beyond ring's own),
+# webpki roots so it works without the system certificate store
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+serde_json = "1"
+flate2 = "1"
+tar = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

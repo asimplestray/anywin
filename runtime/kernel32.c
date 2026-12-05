@@ -340,6 +340,29 @@ API(kernel32, void, ExitProcess, (UINT code))
     fflush(NULL);
     _exit((int)code);
 }
+/* FatalAppExit: the message goes to stderr (no message box on Linux), then the process ends through
+ * ExitProcess with code 255 */
+static void fatal_app_exit(const char *msg)
+{
+    if (msg)
+        fprintf(stderr, "%s\n", msg);
+    __aw_kernel32_ExitProcess(255);
+}
+
+API(kernel32, void, FatalAppExitA, (UINT action, LPCSTR msg))
+{
+    (void)action;
+    fatal_app_exit(msg);
+}
+
+API(kernel32, void, FatalAppExitW, (UINT action, LPCWSTR msg))
+{
+    (void)action;
+    char *u = msg ? aw_w2u(msg, -1) : NULL;
+    fatal_app_exit(u);
+    free(u);
+}
+
 API(kernel32, BOOL, TerminateProcess, (HANDLE h, UINT code))
 {
     /* Only the current process can be named: CreateProcess is not in Stage 1, so there are no
@@ -1063,10 +1086,14 @@ API(kernel32, BOOL, WriteFile, (HANDLE h, const void *buf, DWORD n, DWORD *writt
 /* sync.c hooks: CloseHandle of H_FILE / H_FIND / H_MAPPING, H_PROCESS, and waits */
 void aw_file_close(aw_object *o)
 {
+    if (aw_obj_type(o) == H_FILE)
+        aw_pipe_release(o); /* first: a pending ConnectNamedPipe may still set the descriptor */
     int fd = aw_obj_fd(o);
     char **path = aw_obj_path(o);
-    if (aw_obj_type(o) == H_FILE)
+    if (aw_obj_type(o) == H_FILE) {
         aw_dirwatch_release(o);
+        aw_dirscan_release(o);
+    }
     if (aw_obj_type(o) == H_FIND) {
         aw_find_release(*aw_obj_ext(o)); /* file.c: DIR and pattern of a FindFirstFile handle */
         *aw_obj_ext(o) = NULL;
@@ -1075,8 +1102,8 @@ void aw_file_close(aw_object *o)
         close(fd);
         aw_obj_set_fd(o, -1);
     }
-    if (*path && *aw_obj_delete_on_close(o))
-        unlink(*path);
+    if (*path && *aw_obj_delete_on_close(o) && unlink(*path) != 0 && errno == EISDIR)
+        rmdir(*path); /* a directory handle with a delete disposition */
     free(*path);
     *path = NULL;
 }
@@ -1399,14 +1426,22 @@ API(kernel32, SIZE_T, VirtualQuery, (const void *addr, void *buf, SIZE_T len))
         mbi.State = MEM_FREE;
         mbi.Protect = PAGE_NOACCESS;
     } else {
-        size_t lo = prot_run_lo(&m, (size_t)i), hi = prot_run_hi(&m, (size_t)i);
+        /* as on Windows, the region starts at the page holding addr and runs forward: stack
+         * scanners (Boehm GC) take BaseAddress + RegionSize as the top of a thread's stack */
+        size_t hi = prot_run_hi(&m, (size_t)i);
         size_t al = alloc_lo(&m, (size_t)i);
-        mbi.BaseAddress = (void *)m.e[lo].start;
+        mbi.BaseAddress = (void *)pg;
         mbi.AllocationBase = (void *)m.e[al].start;
         mbi.AllocationProtect = win_prot_of(&m.e[al]);
-        mbi.RegionSize = m.e[hi].end - m.e[lo].start;
+        mbi.RegionSize = m.e[hi].end - pg;
         mbi.State = MEM_COMMIT;
         mbi.Protect = win_prot_of(&m.e[i]);
+        extern DWORD aw_guard_query(uintptr_t addr, uintptr_t *end);
+        uintptr_t rend = pg + mbi.RegionSize;
+        DWORD gp = aw_guard_query(pg, &rend); /* PAGE_GUARD set by VirtualProtect: the page is PROT_NONE */
+        if (gp)
+            mbi.Protect = gp;
+        mbi.RegionSize = rend - pg;
         mbi.Type = mem_type_of(m.e[i].path);
     }
     maps_free(&m);
@@ -1447,10 +1482,22 @@ API(kernel32, BOOL, VirtualProtect, (void *addr, SIZE_T size, DWORD prot, DWORD 
         aw_set_last_error(ERROR_INVALID_ADDRESS);
         return FALSE;
     }
-    if (mprotect((void *)start, end - start, up) != 0) {
+    extern DWORD aw_guard_query(uintptr_t addr, uintptr_t *end);
+    extern int aw_guard_note(uintptr_t lo, uintptr_t hi, DWORD prot);
+    uintptr_t gend = start + PGSZ;
+    DWORD gp = aw_guard_query(start, &gend);
+    if (gp)
+        oldp = gp;
+    if ((prot & 0x100) && (prot & 0xffu) == PAGE_NOACCESS) {
+        aw_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (mprotect((void *)start, end - start, prot & 0x100 ? PROT_NONE : up) != 0) {
         aw_set_last_error(winerr(errno));
         return FALSE;
     }
+    if (!aw_guard_note(start, end, prot)) /* PAGE_GUARD: inaccessible until touched once (k32_mem.c) */
+        mprotect((void *)start, end - start, up);
     *old = oldp;
     return TRUE;
 }

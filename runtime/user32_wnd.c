@@ -126,6 +126,7 @@ aw_win *aw_win_alloc(void)
         rgn_init(&w->update);
         rgn_init(&w->clip);
         pthread_mutex_unlock(&aw_wnd_lock);
+        aw_user_obj_count(1);
         return w;
     }
     pthread_mutex_unlock(&aw_wnd_lock);
@@ -134,6 +135,8 @@ aw_win *aw_win_alloc(void)
 
 void aw_win_free(aw_win *w)
 {
+    if (w->used)
+        aw_user_obj_count(-1);
     aw_scroll_free(w);
     struct aw_prop *p = w->props;
     while (p) {

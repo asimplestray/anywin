@@ -61,6 +61,14 @@ int main(int argc, char **argv)
     ks[VK_NUMLOCK] = 0x01;
     check(ToAsciiEx(VK_NUMPAD1, 0x4F, ks, ab, 0, NULL) == 1 && ab[0] == '1', "ToAsciiEx: numpad 1 with NumLock");
 
+    /* MAPVK_VK_TO_CHAR: letters give their capital, other keys their unshifted character */
+    check(MapVirtualKeyA('W', MAPVK_VK_TO_CHAR) == 'W', "MapVirtualKeyA: VK_W -> 'W'");
+    check(MapVirtualKeyA('A', MAPVK_VK_TO_CHAR) == 'A', "MapVirtualKeyA: VK_A -> 'A'");
+    check(MapVirtualKeyW('Z', MAPVK_VK_TO_CHAR) == 'Z', "MapVirtualKeyW: VK_Z -> 'Z'");
+    check(MapVirtualKeyA('1', MAPVK_VK_TO_CHAR) == '1', "MapVirtualKeyA: VK_1 -> '1'");
+    check(MapVirtualKeyA(VK_OEM_1, MAPVK_VK_TO_CHAR) == ';', "MapVirtualKeyA: VK_OEM_1 -> ';'");
+    check(MapVirtualKeyA(VK_SPACE, MAPVK_VK_TO_CHAR) == ' ', "MapVirtualKeyA: VK_SPACE -> ' '");
+
     WNDCLASSA c;
     memset(&c, 0, sizeof c);
     c.lpfnWndProc = proc;

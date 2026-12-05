@@ -6,6 +6,7 @@
  *   - client rect: relative to the window's own top-left.
  *   - "surface" coords: top-level back-buffer pixels; every drawing region is in these. */
 #include "user32_int.h"
+#include "aw_api.h"
 
 /* opengl32.c / vulkan_1.c: keep the GL / Vulkan child X windows in step with the window tree (weak) */
 extern void aw_gl_sync(HWND any) __attribute__((weak));
@@ -242,6 +243,35 @@ void aw_update_x_frame(aw_win *w)
     if (!w || w->parent || !w->xwin || w->destroyed)
         return;
     plat_window_set_frame(w->xwin, x_frame_decorated(w), x_frame_fullscreen(w));
+}
+
+/* The display mode changed (ChangeDisplaySettings): every top-level X window is placed again for the
+ * new screen (the windows keep their Windows rects, as on Windows), and WM_DISPLAYCHANGE is posted to
+ * them (bpp in wParam, the new size in lParam). */
+void aw_display_mode_changed(int w_, int h_)
+{
+    for (int i = 0; i < aw_win_limit; i++) {
+        aw_win *w = aw_win_slot(i);
+        if (!w || !w->used || w->parent || w->destroyed || !w->xwin)
+            continue;
+        int fs = x_frame_fullscreen(w);
+        if (!fs)
+            aw_update_x_frame(w);
+        int cw = w->rect.right - w->rect.left, ch = w->rect.bottom - w->rect.top;
+        plat_window_move(w->xwin, w->rect.left, w->rect.top, cw > 0 ? cw : 1, ch > 0 ? ch : 1);
+        if (fs)
+            aw_update_x_frame(w);
+        if (aw_gl_sync)
+            aw_gl_sync(w->hwnd);
+        if (aw_vk_sync)
+            aw_vk_sync(w->hwnd);
+    }
+    plat_flush();
+    for (int i = 0; i < aw_win_limit; i++) {
+        aw_win *w = aw_win_slot(i);
+        if (w && w->used && !w->parent && !w->destroyed && !w->is_message)
+            __aw_user32_PostMessageW(w->hwnd, WM_DISPLAYCHANGE, 32, (LPARAM)(uint32_t)((h_ & 0xffff) << 16 | (w_ & 0xffff)));
+    }
 }
 
 static BOOL aw_show_window_impl(aw_win *w, int cmd);

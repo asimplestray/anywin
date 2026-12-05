@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,060 | 18,319 | 11.25% |
-| Windows APIs in started modules | 2,060 | 8,977 | 22.95% |
-| Sample-program imports | 2,038 | 2,038 | 100.00% |
-| Runtime exports (including C runtime) | 3,569 | 3,569 | 100.00% |
+| Windows APIs | 2,171 | 18,319 | 11.85% |
+| Windows APIs in started modules | 2,171 | 9,082 | 23.90% |
+| Sample-program imports | 2,289 | 2,289 | 100.00% |
+| Runtime exports (including C runtime) | 3,884 | 3,884 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -17,15 +17,15 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 
 | Module | Windows APIs | Implemented | Coverage |
 |---|---:|---:|---:|
-| `kernel32` | 1585 | 551 | 34.8% |
-| `user32` | 780 | 397 | 50.9% |
+| `kernel32` | 1585 | 599 | 37.8% |
+| `user32` | 780 | 407 | 52.2% |
 | `opengl32` | 355 | 355 | 100.0% |
 | `gdi32` | 431 | 136 | 31.6% |
-| `advapi32` | 624 | 94 | 15.1% |
+| `advapi32` | 624 | 110 | 17.6% |
 | `gdiplus` | 629 | 91 | 14.5% |
 | `ws2_32` | 160 | 73 | 45.6% |
 | `winmm` | 176 | 68 | 38.6% |
-| `crypt32` | 229 | 30 | 13.1% |
+| `crypt32` | 229 | 32 | 14.0% |
 | `secur32` | 89 | 26 | 29.2% |
 | `bcrypt` | 59 | 25 | 42.4% |
 | `hid` | 45 | 22 | 48.9% |
@@ -35,22 +35,25 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `setupapi` | 334 | 16 | 4.8% |
 | `winspool` | 172 | 13 | 7.6% |
 | `imm32` | 82 | 13 | 15.8% |
+| `oleaut32` | 405 | 10 | 2.5% |
 | `dbghelp` | 217 | 10 | 4.6% |
 | `version` | 14 | 10 | 71.4% |
+| `dsound` | 10 | 10 | 100.0% |
+| `comctl32` | 115 | 9 | 7.8% |
 | `psapi` | 27 | 9 | 33.3% |
 | `rpcrt4` | 447 | 8 | 1.8% |
-| `oleaut32` | 405 | 8 | 2.0% |
 | `dwmapi` | 31 | 7 | 22.6% |
 | `comdlg32` | 21 | 7 | 33.3% |
+| `ddraw` | 7 | 7 | 100.0% |
+| `shlwapi` | 360 | 6 | 1.7% |
+| `ncrypt` | 88 | 6 | 6.8% |
 | `xinput1_4` | 7 | 6 | 85.7% |
-| `comctl32` | 115 | 5 | 4.3% |
+| `ntdll` | 72 | 4 | 5.6% |
 | `winhttp` | 59 | 4 | 6.8% |
 | `usp10` | 40 | 4 | 10.0% |
-| `shlwapi` | 360 | 3 | 0.8% |
 | `cfgmgr32` | 239 | 3 | 1.3% |
 | `dnsapi` | 65 | 2 | 3.1% |
 | `propsys` | 218 | 1 | 0.5% |
-| `ntdll` | 72 | 1 | 1.4% |
 | `wintrust` | 62 | 1 | 1.6% |
 | `userenv` | 44 | 1 | 2.3% |
 | `dinput8` | 1 | 1 | 100.0% |
@@ -75,7 +78,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `pdh` | 98 | 0 | 0.0% |
 | `uiautomationcore` | 98 | 0 | 0.0% |
 | `icu` | 95 | 0 | 0.0% |
-| `ncrypt` | 88 | 0 | 0.0% |
 | `powrprof` | 88 | 0 | 0.0% |
 | `chakra` | 85 | 0 | 0.0% |
 | `msdrm` | 84 | 0 | 0.0% |
@@ -192,7 +194,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `wofutil` | 11 | 0 | 0.0% |
 | `api_ms_win_appmodel_runtime_l1_1_1` | 10 | 0 | 0.0% |
 | `cryptui` | 10 | 0 | 0.0% |
-| `dsound` | 10 | 0 | 0.0% |
 | `mfsensorgroup` | 10 | 0 | 0.0% |
 | `mssign32` | 10 | 0 | 0.0% |
 | `ntlanman` | 10 | 0 | 0.0% |
@@ -220,7 +221,6 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | `api_ms_win_gaming_tcui_l1_1_2` | 7 | 0 | 0.0% |
 | `api_ms_win_wsl_api_l1_1_0` | 7 | 0 | 0.0% |
 | `comsvcs` | 7 | 0 | 0.0% |
-| `ddraw` | 7 | 0 | 0.0% |
 | `dsprop` | 7 | 0 | 0.0% |
 | `evr` | 7 | 0 | 0.0% |
 | `fhsvcctl` | 7 | 0 | 0.0% |
@@ -340,20 +340,23 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 
 | Module | Exports | Functions |
 |---|---:|---|
-| `advapi32` | 7 | `GetUserNameA.part.0`, `GetUserNameW.part.0`, `RegDeleteKeyA.part.0`, `RegEnumKeyExA.part.0`, `RegEnumValueA.part.0`, `RegSetValueExA.part.0`, `ReportEventW.part.0` |
+| `advapi32` | 9 | `GetUserNameA.part.0`, `GetUserNameW.part.0`, `RegDeleteKeyA.part.0`, `RegEnumKeyExA.part.0`, `RegEnumValueA.part.0`, `RegOpenKeyExA.part.0`, `RegSetValueA.part.0`, `RegSetValueExA.part.0` … (+1) |
 | `bcrypt` | 1 | `BCryptDeriveKey.part.0` |
 | `combase` | 1 | `CoTaskMemFree` |
 | `comdlg32` | 1 | `ChooseColorA.part.0` |
 | `dbghelp` | 2 | `SymFromAddr.part.0`, `SymGetSymFromAddr64.part.0` |
+| `ddraw` | 2 | `DllCanUnloadNow`, `DllGetClassObject` |
 | `dinput8` | 1 | `DllCanUnloadNow` |
 | `dnsapi` | 1 | `DnsQuery_W.part.0.constprop.0` |
+| `dpnhpast` | 3 | `DirectPlayNATHelpCreate`, `DllCanUnloadNow`, `DllGetClassObject` |
+| `dsound` | 2 | `DllCanUnloadNow`, `DllGetClassObject` |
 | `gdi32` | 40 | `AddFontResourceW.part.0`, `D3DKMTCheckVidPnExclusiveOwnership`, `D3DKMTCloseAdapter`, `D3DKMTCreateDCFromMemory`, `D3DKMTCreateDevice`, `D3DKMTCreateKeyedMutex`, `D3DKMTCreateKeyedMutex2`, `D3DKMTCreateSynchronizationObject` … (+32) |
 | `gdiplus` | 5 | `GdipCreateBitmapFromGdiDib.part.0`, `GdipCreateBitmapFromResource.part.0`, `GdipGet##Name`, `GdipInitializePalette.cold`, `GdipSet##Name` |
 | `iphlpapi` | 1 | `GetIfTable2Ex.part.0` |
-| `kernel32` | 14 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+6) |
+| `kernel32` | 21 | `DelayLoadFailureHook`, `FindFirstFileExA.part.0`, `FreeEnvironmentStrings`, `GetComputerNameExW.part.0`, `GetEnvironmentStringsA`, `GetFullPathNameA.part.0`, `GetTempFileNameA.part.0`, `GetTempFileNameW.part.0` … (+13) |
 | `msvcp140` | 204 | `??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z`, `??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z`, `??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ`, `??0_Lockit@std@@QEAA@H@Z`, `??0_Lockit@std@@QEAA@XZ`, `??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ` … (+196) |
-| `msvcrt` | 894 | `??0exception@@QEAA@AEBQEBDH@Z`, `??0exception@@QEAA@AEBV0@@Z`, `??1exception@@UEAA@XZ`, `??1type_info@@UEAA@XZ`, `??2@YAPEAX_K@Z`, `??3@YAXPEAX@Z`, `??3@YAXPEAX_K@Z`, `??_U@YAPEAX_K@Z` … (+886) |
-| `ntdll` | 22 | `LdrRegisterDllNotification`, `LdrUnregisterDllNotification`, `NtContinue`, `NtWriteFile`, `RtlAddVectoredContinueHandler`, `RtlAddVectoredExceptionHandler`, `RtlCaptureContext`, `RtlDllShutdownInProgress` … (+14) |
+| `msvcrt` | 1074 | `??0_CancellationTokenState@details@Concurrency@@AEAA@XZ`, `??0_Condition_variable@details@Concurrency@@QEAA@XZ`, `??0_NonReentrantPPLLock@details@Concurrency@@QEAA@XZ`, `??0_ReentrantPPLLock@details@Concurrency@@QEAA@XZ`, `??0_Scoped_lock@_NonReentrantPPLLock@details@Concurrency@@QEAA@AEAV123@@Z`, `??0_Scoped_lock@_ReentrantPPLLock@details@Concurrency@@QEAA@AEAV123@@Z`, `??0_SpinLock@details@Concurrency@@QEAA@AECJ@Z`, `??0_TaskCollection@details@Concurrency@@QEAA@PEAV_CancellationTokenState@12@@Z` … (+1066) |
+| `ntdll` | 30 | `LdrRegisterDllNotification`, `LdrUnregisterDllNotification`, `NtContinue`, `NtDelayExecution`, `NtQueryPerformanceCounter`, `NtQuerySystemInformation`, `NtQueryTimerResolution`, `NtSetTimerResolution` … (+22) |
 | `opengl32` | 14 | `wglChoosePixelFormat`, `wglChoosePixelFormatARB`, `wglCreateContextAttribsARB`, `wglDescribePixelFormat`, `wglGetDefaultProcAddress`, `wglGetExtensionsStringARB`, `wglGetExtensionsStringEXT`, `wglGetPixelFormat` … (+6) |
 | `quserex` | 3 | `QueueUserAPCEx`, `QueueUserAPCEx_Fini`, `QueueUserAPCEx_Init` |
 | `setupapi` | 3 | `CM_Get_Device_IDA`, `CM_Get_Parent`, `CM_Locate_DevNodeA` |
@@ -379,6 +382,8 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/advapi32_crypt_probe.exe` | 63 | 63 | 100.0% |
 | `build/bcrypt_probe.exe` | 74 | 74 | 100.0% |
 | `build/bench_cpu.exe` | 48 | 48 | 100.0% |
+| `build/comctl32_subclass_work/ord.exe` | 54 | 54 | 100.0% |
+| `build/comctl32_subclass_work/probe.exe` | 60 | 60 | 100.0% |
 | `build/contract_file_sharing_probe.exe` | 8 | 8 | 100.0% |
 | `build/controls_items.x86_64/controls_items.exe` | 59 | 59 | 100.0% |
 | `build/controls_items/controls_items.exe` | 59 | 59 | 100.0% |
@@ -390,7 +395,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/core_gui_controls.exe` | 65 | 65 | 100.0% |
 | `build/core_gui_probe.exe` | 68 | 68 | 100.0% |
 | `build/core_iocp_probe.exe` | 85 | 85 | 100.0% |
-| `build/core_keys_probe.exe` | 57 | 57 | 100.0% |
+| `build/core_keys_probe.exe` | 59 | 59 | 100.0% |
 | `build/core_listbox.exe` | 57 | 57 | 100.0% |
 | `build/core_menu_probe.exe` | 69 | 69 | 100.0% |
 | `build/core_postq_probe.exe` | 74 | 74 | 100.0% |
@@ -400,6 +405,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/core_seh/crash.exe` | 47 | 47 | 100.0% |
 | `build/core_seh/try.exe` | 46 | 46 | 100.0% |
 | `build/core_seh/veh.exe` | 55 | 55 | 100.0% |
+| `build/core_stack/x64.exe` | 58 | 58 | 100.0% |
 | `build/core_stdio_probe.exe` | 61 | 61 | 100.0% |
 | `build/core_tray_probe.exe` | 48 | 48 | 100.0% |
 | `build/core_treeview.exe` | 55 | 55 | 100.0% |
@@ -409,10 +415,16 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/core_wsize.exe` | 59 | 59 | 100.0% |
 | `build/core_zorder.exe` | 58 | 58 | 100.0% |
 | `build/d3d11_dxvk/d3d11_dxvk.exe` | 269 | 269 | 100.0% |
+| `build/d3d9_dxvk/d3d9_dxvk.exe` | 273 | 273 | 100.0% |
+| `build/ddraw/ddraw64.exe` | 54 | 54 | 100.0% |
 | `build/dinput8_probe.exe` | 59 | 59 | 100.0% |
 | `build/dll_basic/exe_dyn.exe` | 53 | 53 | 100.0% |
 | `build/dll_basic/exe_name.exe` | 50 | 50 | 100.0% |
 | `build/dll_basic/exe_static.exe` | 53 | 53 | 100.0% |
+| `build/dll_rebase_noreloc/app.exe` | 45 | 45 | 100.0% |
+| `build/dll_rebase_noreloc/clr/app.exe` | 45 | 45 | 100.0% |
+| `build/dll_rebase_noreloc/ok/app.exe` | 45 | 45 | 100.0% |
+| `build/dll_rebase_noreloc/stripped/app.exe` | 45 | 45 | 100.0% |
 | `build/dll_tls/delay.exe` | 51 | 51 | 100.0% |
 | `build/dll_tls/rbexe.exe` | 49 | 49 | 100.0% |
 | `build/dll_tls/sehexe.exe` | 50 | 50 | 100.0% |
@@ -421,6 +433,9 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/dll_wrong_arch/game/app.exe` | 45 | 45 | 100.0% |
 | `build/dll_wrong_arch/game_mix/app.exe` | 45 | 45 | 100.0% |
 | `build/dll_wrong_arch/game_ok/app.exe` | 48 | 48 | 100.0% |
+| `build/dpnhpast_x86_64/probe.exe` | 45 | 45 | 100.0% |
+| `build/dsound/p64.exe` | 62 | 62 | 100.0% |
+| `build/dsound/p64ord.exe` | 62 | 62 | 100.0% |
 | `build/exitprobe/p.exe` | 57 | 57 | 100.0% |
 | `build/gdi_objects/gdi_objects_x86_64.exe` | 76 | 76 | 100.0% |
 | `build/gdi_shapes/gdi_shapes_x86_64.exe` | 95 | 95 | 100.0% |
@@ -429,27 +444,43 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/hello_console.exe` | 46 | 46 | 100.0% |
 | `build/hello_gui.exe` | 68 | 68 | 100.0% |
 | `build/k32_dll_reload/x86_64/probe.exe` | 48 | 48 | 100.0% |
+| `build/k32_fileex_probe.exe` | 61 | 61 | 100.0% |
+| `build/k32_fileinfo_x86_64/probe.exe` | 69 | 69 | 100.0% |
 | `build/k32_files_time_probe.exe` | 68 | 68 | 100.0% |
 | `build/k32_more_probe.exe` | 155 | 155 | 100.0% |
+| `build/k32_paths_x86_64/probe.exe` | 57 | 57 | 100.0% |
+| `build/k32_thread_context_x86_64/probe.exe` | 56 | 56 | 100.0% |
 | `build/k32_thread_priority_probe.exe` | 70 | 70 | 100.0% |
 | `build/k32_threadpool_probe.exe` | 56 | 56 | 100.0% |
 | `build/mmdevapi_probe.exe` | 58 | 58 | 100.0% |
+| `build/msvcp_abi/x64/probe.exe` | 208 | 208 | 100.0% |
 | `build/msvcp_basic/probe.exe` | 97 | 97 | 100.0% |
 | `build/msvcp_more/probe.exe` | 48 | 48 | 100.0% |
 | `build/msvcp_rtti/probe.exe` | 4 | 4 | 100.0% |
+| `build/msvcp_rtti/x86_64-pc-windows-msvc/probe.exe` | 4 | 4 | 100.0% |
+| `build/msvcrt_concrt/x86_64/probe.exe` | 72 | 72 | 100.0% |
+| `build/msvcrt_crtint/probe.exe` | 45 | 45 | 100.0% |
+| `build/msvcrt_cxx110/probe.exe` | 41 | 41 | 100.0% |
+| `build/msvcrt_fmt110/probe.exe` | 19 | 19 | 100.0% |
 | `build/msvcrt_undname_probe.exe` | 58 | 58 | 100.0% |
+| `build/ncrypt_probe.exe` | 64 | 64 | 100.0% |
 | `build/net_exclusive_probe.exe` | 62 | 62 | 100.0% |
 | `build/nethello.exe` | 48 | 48 | 100.0% |
 | `build/ntdll_ldr_probe.exe` | 9 | 9 | 100.0% |
+| `build/ntdll_time_x86_64/probe.exe` | 49 | 49 | 100.0% |
+| `build/oleaut32_errorinfo_work/name.exe` | 54 | 54 | 100.0% |
+| `build/oleaut32_errorinfo_work/ord.exe` | 54 | 54 | 100.0% |
 | `build/perf_crt.exe` | 50 | 50 | 100.0% |
 | `build/perf_sync.exe` | 68 | 68 | 100.0% |
 | `build/putty.exe` | 348 | 348 | 100.0% |
+| `build/reg_volume/fatal_appexit_x64.exe` | 48 | 48 | 100.0% |
+| `build/reg_volume/reg_volume_x64.exe` | 59 | 59 | 100.0% |
 | `build/schannel/schannel_probe.exe` | 57 | 57 | 100.0% |
 | `build/shell32_fileop.x86_64/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/shell32_fileop/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/steam_api/game/probe.exe` | 60 | 60 | 100.0% |
 | `build/stk_gl_sdl.d/probe.exe` | 380 | 380 | 100.0% |
-| `build/stk_kernel_probe.exe` | 103 | 103 | 100.0% |
+| `build/stk_kernel_probe.exe` | 106 | 106 | 100.0% |
 | `build/stk_msvcrt_probe.exe` | 146 | 146 | 100.0% |
 | `build/stk_user/stk_sdl_probe.exe` | 381 | 381 | 100.0% |
 | `build/stk_user/stk_user_probe.exe` | 385 | 385 | 100.0% |
@@ -461,6 +492,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/ucrt_more_probe.exe` | 99 | 99 | 100.0% |
 | `build/user32_cbt.x86_64/user32_cbt.exe` | 72 | 72 | 100.0% |
 | `build/user32_cbt/user32_cbt.exe` | 72 | 72 | 100.0% |
+| `build/user32_display_modes_x86_64/probe.exe` | 66 | 66 | 100.0% |
 | `build/user32_fullscreen_probe.exe` | 75 | 75 | 100.0% |
 | `build/user32_hook_probe.exe` | 74 | 74 | 100.0% |
 | `build/user32_menuinfo.x86_64/user32_menuinfo.exe` | 91 | 91 | 100.0% |
@@ -472,11 +504,13 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/user32_wndenum/user32_wndenum.exe` | 75 | 75 | 100.0% |
 | `build/version_info.x86_64/orig/version_info.exe` | 62 | 62 | 100.0% |
 | `build/version_info/version_info.exe` | 62 | 62 | 100.0% |
-| `build/vulkan_1/vulkan_1.exe` | 57 | 57 | 100.0% |
+| `build/vulkan_1/vulkan_1.exe` | 61 | 61 | 100.0% |
+| `build/vulkan_1/vulkan_conv.exe` | 51 | 51 | 100.0% |
 | `build/win32_dll_gaps_probe.exe` | 150 | 150 | 100.0% |
 | `build/win32_gaps2_probe.exe` | 83 | 83 | 100.0% |
 | `build/win32_gaps3_probe.exe` | 69 | 69 | 100.0% |
 | `build/win32_gaps4/x86_64/probe.exe` | 105 | 105 | 100.0% |
+| `build/win32_gaps5/x86_64/probe.exe` | 86 | 86 | 100.0% |
 | `build/win32_misc_more_probe.exe` | 101 | 101 | 100.0% |
 | `build/win32_remaining_probe.exe` | 123 | 123 | 100.0% |
 | `build/winmm_playsound.x86_64/winmm_playsound.exe` | 55 | 55 | 100.0% |

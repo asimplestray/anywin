@@ -42,6 +42,7 @@ typedef struct {
     int no_thread_calls;       /* DisableThreadLibraryCalls */
     int detached;              /* detached by a FreeLibrary: a new attach starts from fresh data */
     int has_tls;
+    int tls_live;            /* attached: every live thread has its TLS block (tls_lock) */
     uint32_t tls_index;
     const uint8_t *tls_tmpl;   /* StartAddressOfRawData (absolute) */
     size_t tls_fill, tls_zero;
@@ -313,13 +314,64 @@ static void tls_block_alloc(void **tls, int i)
     tls[r->tls_index] = b;
 }
 
-/* a new thread gets the blocks of every module attached so far */
+/* The TLS arrays of the live threads. A module with implicit TLS attached after threads were
+ * started (LoadLibrary, a DLL loaded on first use) gets its block in every one of them, as the
+ * Windows loader does since Vista: code that runs on an older thread reads its __declspec(thread)
+ * data through ThreadLocalStoragePointer[_tls_index] without asking anyone first. */
+static pthread_mutex_t tls_lock = PTHREAD_MUTEX_INITIALIZER;
+static void ***tls_threads;
+static int ntls_threads, ctls_threads;
+static pthread_key_t tls_key;
+static pthread_once_t tls_key_once = PTHREAD_ONCE_INIT;
+
+static void tls_thread_gone(void *p)
+{
+    pthread_mutex_lock(&tls_lock);
+    for (int k = 0; k < ntls_threads; k++)
+        if (tls_threads[k] == p) {
+            tls_threads[k] = tls_threads[--ntls_threads];
+            break;
+        }
+    pthread_mutex_unlock(&tls_lock);
+}
+
+static void tls_key_make(void) { pthread_key_create(&tls_key, tls_thread_gone); }
+
+/* a new thread gets the blocks of every module attached so far, and later ones as they attach */
 void aw_modules_tls_thread_init(void **tls)
 {
     ensure();
+    pthread_once(&tls_key_once, tls_key_make);
+    pthread_mutex_lock(&tls_lock);
     for (int i = 0; i < nmods; i++)
-        if (mods[i].attached)
+        if (mods[i].attached || mods[i].tls_live)
             tls_block_alloc(tls, i);
+    if (ntls_threads == ctls_threads) {
+        int c = ctls_threads ? ctls_threads * 2 : 16;
+        void ***n = realloc(tls_threads, (size_t)c * sizeof *n);
+        if (n) {
+            tls_threads = n;
+            ctls_threads = c;
+        }
+    }
+    if (ntls_threads < ctls_threads)
+        tls_threads[ntls_threads++] = tls;
+    pthread_mutex_unlock(&tls_lock);
+    pthread_setspecific(tls_key, tls);
+}
+
+/* module i attaches: its TLS block in the calling thread and in every other live thread */
+static void tls_attach_all(int i)
+{
+    if (!mods[i].has_tls)
+        return;
+    void **mine = aw_teb_tls_array();
+    pthread_mutex_lock(&tls_lock);
+    mods[i].tls_live = 1;
+    tls_block_alloc(mine, i);
+    for (int k = 0; k < ntls_threads; k++)
+        tls_block_alloc(tls_threads[k], i);
+    pthread_mutex_unlock(&tls_lock);
 }
 
 static void run_tls(int i, DWORD reason)
@@ -394,7 +446,7 @@ static void restore_image_data(int i)
 /* first reference of a DLL: its TLS block and callbacks, then DllMain(PROCESS_ATTACH) */
 static int attach_one(int i)
 {
-    tls_block_alloc(aw_teb_tls_array(), i);
+    tls_attach_all(i);
     run_tls(i, 1);
     return call_dllmain(i, 1, starting ? (void *)1 : NULL);
 }

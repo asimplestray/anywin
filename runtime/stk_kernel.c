@@ -454,13 +454,14 @@ API(kernel32, BOOL, FlushViewOfFile, (void *addr, SIZE_T bytes))
 
 /* ---- handles ------------------------------------------------------------ */
 /* Reads and writes complete before they return; the only I/O that can be pending is an overlapped
- * ReadDirectoryChangesW (k32_dirwatch.c). */
+ * ReadDirectoryChangesW (k32_dirwatch.c) or ConnectNamedPipe (k32_pipe.c). */
 API(kernel32, BOOL, CancelIo, (HANDLE h))
 {
     aw_object *o = aw_handle_object(h);
     if (!o)
         return fail(ERR_INVALID_HANDLE), FALSE;
     aw_dirwatch_cancel(o, NULL);
+    aw_pipe_cancel(o, NULL);
     return TRUE;
 }
 
@@ -996,21 +997,7 @@ API(kernel32, void, DebugBreak, (void))
     __aw_kernel32_RaiseException(0x80000003u, 0, 0, NULL);
 }
 
-/* Only the current thread could be captured, and not at the caller's registers; the pthreads
- * layer that asks (cancellation) copes with failure. */
-API(kernel32, BOOL, GetThreadContext, (HANDLE h, void *ctx))
-{
-    (void)h;
-    (void)ctx;
-    return fail(ERR_NOT_SUPPORTED), FALSE;
-}
-
-API(kernel32, BOOL, SetThreadContext, (HANDLE h, const void *ctx))
-{
-    (void)h;
-    (void)ctx;
-    return fail(ERR_NOT_SUPPORTED), FALSE;
-}
+/* GetThreadContext / SetThreadContext: sync.c, next to SuspendThread */
 
 API(kernel32, uint8_t, RtlAddFunctionTable, (const void *table, DWORD count, uint64_t base))
 {

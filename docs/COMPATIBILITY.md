@@ -20,6 +20,7 @@ covers what the notes say: a game without anti-cheat support is not playable onl
 | Program | Status | What works | Known blockers / workarounds | Last verified |
 |---|---|---|---|---|
 | **Far Cry 5** | Playable (single-player) | Menus, cutscenes and gameplay, voices and sound effects through Core Audio, keyboard and mouse look, fullscreen on a real desktop | Put DXVK's `d3d11.dll` and `dxgi.dll` in the game folder **before relinking**; add `--bundle EasyAntiCheat/EasyAntiCheat_x64.dll` (the path is built at run time, so it is not detected). Anti-cheat and multiplayer are not supported. | 2026-12-03, `6fd5fe3` |
+| **Grand Theft Auto: San Andreas** (Steam, 32-bit) | Playable | Main menu, settings, starting a new game and gameplay; Direct3D 9 through DXVK on the host GPU; keyboard and mouse (DirectInput 8); the game's 800x600 mode shown scaled to the full screen, centred | Put DXVK's **x32** `d3d9.dll` and `d3d8.dll` next to `gta-sa.exe` **before relinking** (the game's DirectX check loads `d3d8.dll` by name; it renders with D3D9). Sound not verified: it needs the host's 32-bit `libpulse-simple`. | 2026-12-05, `b5d4879` |
 | **Geometry Dash 2.2** | Playable | Menus and levels, mouse and keyboard, fullscreen, FMOD sound through Core Audio, raw input, online levels over HTTPS | Steam (account, achievements) needs `--steam` and a running Steam client | 2026-12-02, `267e9fa` |
 | **Fogo Cruzado** | Playable | Menus and games with sound; system fonts through the registry | Nuitka/pygame tree: relink with `--bundle-all` to include the 63 `.pyd` modules | — |
 | **SuperTuxKart 1.5** | Partial | Menus, kart selection and races with keyboard and mouse; OpenGL 4.x, C++ exceptions | No game controllers | — |
@@ -47,8 +48,9 @@ relying on them. Corrections with a commit and date are welcome as a PR to this 
 - IME.
 - Overlapped I/O.
 - COM beyond the basics.
-- Direct3D without DXVK. With DXVK only D3D11 is tested; shared resources, GDI interop on DXGI
-  surfaces and exclusive fullscreen are missing.
+- Direct3D without DXVK. With DXVK, D3D11 and D3D9 are tested (D3D10 and D3D8 are not); shared
+  resources, GDI interop on DXGI surfaces and exclusive fullscreen are missing (display mode changes are
+  virtual: the image is scaled).
 - Steam without `--steam` (the game is told Steam is not running). With it, function pointers inside
   `SteamNetworkingConfigValue_t` option arrays are passed to the client unconverted.
 - Certificate revocation checks in Schannel.

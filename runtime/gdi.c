@@ -10,6 +10,7 @@
 
 static gdi_obj **slots;
 static uint32_t nslots, capslots;
+static uint32_t objs_live, objs_peak; /* GDI objects alive now and the high-water mark (GetGuiResources) */
 static HGDIOBJ stock_tab[GDI_MAX_STOCK];
 
 static void set_err(DWORD e) { aw_set_last_error(e); }
@@ -95,6 +96,8 @@ static gdi_obj *obj_new(int type)
     o->type = type;
     o->slot = (int)i;
     slots[i] = o;
+    if (++objs_live > objs_peak)
+        objs_peak = objs_live;
     return o;
 }
 
@@ -116,7 +119,14 @@ static void obj_free(gdi_obj *o)
     }
     free(o->ext);
     slots[o->slot] = NULL;
+    objs_live--;
     free(o);
+}
+
+void gdi_object_counts(uint32_t *live, uint32_t *peak)
+{
+    *live = objs_live;
+    *peak = objs_peak;
 }
 
 gdi_obj *gdi_alloc_obj(int type) { return obj_new(type); }
@@ -430,6 +440,7 @@ static void dc_delete(gdi_obj *o)
 {
     dc_release(o->u.dc);
     slots[o->slot] = NULL;
+    objs_live--;
     free(o);
 }
 

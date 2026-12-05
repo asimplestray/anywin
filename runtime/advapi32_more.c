@@ -260,6 +260,84 @@ API(advapi32, LONG, RegGetValueA, (HKEY hkey, LPCSTR subkey, LPCSTR value, DWORD
     return reg_get_value_a(hkey, subkey, value, flags, type, data, cb);
 }
 
+/* ---- RegOpenKey / RegSetValue / RegQueryValue: the default (unnamed) value of a subkey ---- */
+#define ERR_SUCCESS 0
+#define MAXIMUM_ALLOWED_ACCESS 0x02000000u
+#define REG_STRING_TYPE 1 /* REG_SZ */
+
+LONG WINAPI __aw_advapi32_RegCloseKey(HKEY hkey);
+LONG WINAPI __aw_advapi32_RegSetValueExA(HKEY hkey, LPCSTR name, DWORD reserved, DWORD type, const BYTE *data,
+                                         DWORD cb);
+
+/* RegOpenKey is RegOpenKeyEx with no options and MAXIMUM_ALLOWED access */
+API(advapi32, LONG, RegOpenKeyA, (HKEY hkey, LPCSTR sub, HKEY *out))
+{
+    return __aw_advapi32_RegOpenKeyExA(hkey, sub, 0, MAXIMUM_ALLOWED_ACCESS, out);
+}
+
+API(advapi32, LONG, RegOpenKeyW, (HKEY hkey, LPCWSTR sub, HKEY *out))
+{
+    return __aw_advapi32_RegOpenKeyExW(hkey, sub, 0, MAXIMUM_ALLOWED_ACCESS, out);
+}
+
+/* RegSetValue writes the default value of sub, creating sub when it is missing. Only REG_SZ is
+ * accepted; cb is ignored and the string is stored up to its terminator (strlen + 1 bytes). A NULL
+ * or empty sub names hkey itself. */
+API(advapi32, LONG, RegSetValueA, (HKEY hkey, LPCSTR sub, DWORD type, LPCSTR data, DWORD cb))
+{
+    (void)cb;
+    if (type != REG_STRING_TYPE)
+        return ERR_INVALID_PARAMETER;
+    const char *d = data ? data : "";
+    HKEY key = hkey;
+    LONG rc = ERR_SUCCESS;
+    if (sub && *sub) {
+        rc = __aw_advapi32_RegCreateKeyExA(hkey, sub, 0, NULL, 0, MAXIMUM_ALLOWED_ACCESS, NULL, &key, NULL);
+        if (rc)
+            return rc;
+    }
+    rc = __aw_advapi32_RegSetValueExA(key, "", 0, REG_STRING_TYPE, (const BYTE *)d, (DWORD)strlen(d) + 1);
+    if (key != hkey)
+        __aw_advapi32_RegCloseKey(key);
+    return rc;
+}
+
+API(advapi32, LONG, RegSetValueW, (HKEY hkey, LPCWSTR sub, DWORD type, LPCWSTR data, DWORD cb))
+{
+    (void)cb;
+    if (type != REG_STRING_TYPE)
+        return ERR_INVALID_PARAMETER;
+    char *s = aw_w2u(sub, -1);
+    char *d = aw_w2u(data, -1);
+    LONG rc = __aw_advapi32_RegSetValueA(hkey, s, REG_STRING_TYPE, d, 0);
+    free(s);
+    free(d);
+    return rc;
+}
+
+/* RegQueryValue reads the default value of sub into data (cb in bytes, terminator included). The
+ * type is not reported: the value is returned as stored. data NULL returns the size only. */
+API(advapi32, LONG, RegQueryValueA, (HKEY hkey, LPCSTR sub, char *data, LONG *cb))
+{
+    if (!cb)
+        return ERR_INVALID_PARAMETER;
+    DWORD n = (DWORD)*cb, type = 0;
+    LONG rc = reg_get_value_a(hkey, sub, "", 0, &type, data, &n);
+    *cb = (LONG)n;
+    return rc;
+}
+
+API(advapi32, LONG, RegQueryValueW, (HKEY hkey, LPCWSTR sub, WCHAR *data, LONG *cb))
+{
+    if (!cb)
+        return ERR_INVALID_PARAMETER;
+    DWORD n = (DWORD)*cb, type = 0;
+    static const WCHAR default_name[1] = {0}; /* L"" would be a 4-byte wchar_t here */
+    LONG rc = reg_get_value_w(hkey, sub, default_name, 0, &type, data, &n);
+    *cb = (LONG)n;
+    return rc;
+}
+
 /* SystemFunction036 (RtlGenRandom): fill the buffer from the kernel's random source. */
 API(advapi32, BOOL, SystemFunction036, (void *buf, ULONG len))
 {

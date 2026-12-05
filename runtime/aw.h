@@ -37,6 +37,17 @@
 #define AW_THISCALL __attribute__((ms_abi))
 #endif
 
+/* Each thread's signal stack. A fault's exception dispatch runs there, and with it whatever the
+ * program's handlers do: a managed runtime compiles and runs its catch and filter code during the
+ * dispatch, which on Windows runs on the thread's stack. So it is as large as a thread stack
+ * usually is; it is reserved address space (MAP_NORESERVE), only the pages a dispatch touches
+ * cost memory. x86 address space is scarce: smaller there. */
+#if AW_X86
+#define AW_SIGSTACK_SIZE ((size_t)1 << 20)
+#else
+#define AW_SIGSTACK_SIZE ((size_t)8 << 20)
+#endif
+
 /* An explicit alignment pad that only the x86-64 layout has (pointer-sized members follow it) */
 #if AW_X86
 #define AW_PAD64(name)
@@ -178,6 +189,10 @@ void *aw_find_export(const char *module, const char *name);
 extern int aw_debug;
 #define TRACE(...) do { if (aw_debug) aw_log(__VA_ARGS__); } while (0)
 void aw_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* input path trace (ANYWIN_INPUT_TRACE=1): one line per step, with a millisecond clock and the thread */
+extern int aw_itrace_on;
+void aw_itrace(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+#define ITRACE(...) do { if (aw_itrace_on) aw_itrace(__VA_ARGS__); } while (0)
 void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 
 /* TEB / PEB field offsets. The TEB is reached through %gs on x86-64 and %fs on x86, as on Windows. */
@@ -196,6 +211,7 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 #define AW_TEB_DEALLOCSTACK 0xe0c
 #define AW_TEB_TLSSLOTS 0xe10
 #define AW_TEB_TLSEXPANSION 0xf94
+#define AW_TEB_GUARANTEE 0xf78 /* GuaranteedStackBytes */
 #define AW_PEB_IMAGEBASE 0x08
 #define AW_PEB_LDR 0x0c
 #define AW_PEB_PARAMS 0x10
@@ -217,6 +233,7 @@ void aw_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2
 #define AW_TEB_DEALLOCSTACK 0x1478
 #define AW_TEB_TLSSLOTS 0x1480
 #define AW_TEB_TLSEXPANSION 0x1780
+#define AW_TEB_GUARANTEE 0x1748 /* GuaranteedStackBytes */
 #define AW_PEB_IMAGEBASE 0x10
 #define AW_PEB_LDR 0x18
 #define AW_PEB_PARAMS 0x20

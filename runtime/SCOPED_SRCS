@@ -56,6 +56,7 @@ runtime/toolhelp.c
 runtime/k32_file.c
 runtime/k32_misc.c
 runtime/k32_locale.c
+runtime/k32_localedata.c
 runtime/k32_locale_enum.c
 runtime/k32_proc.c
 runtime/k32_pipe.c
@@ -89,6 +90,7 @@ runtime/opengl32_thunks.c
 runtime/gl_glue.c
 runtime/vulkan_1.c
 runtime/vulkan_thunks.c
+runtime/vulkan_scale.c
 runtime/gdi_d3dkmt.c
 runtime/callcount.c
 runtime/cxx_eh.c
@@ -106,11 +108,13 @@ runtime/ucrt_stdio.c
 runtime/ucrt_io.c
 runtime/msvcrt_time_abi.c
 runtime/k32_fs.c
+runtime/k32_fileinfo.c
 runtime/ucrt_rt.c
 runtime/k32_procx.c
 runtime/k32_pipex.c
 runtime/k32_nls.c
 runtime/advapi32_more.c
+runtime/advapi32_etw.c
 runtime/misc_dlls.c
 runtime/winmm_midi.c
 runtime/winmm_playsound.c
@@ -166,6 +170,11 @@ runtime/xinput.c
 runtime/k32_iocp.c
 runtime/k32_procstat.c
 runtime/k32_job.c
+runtime/k32_cpu.c
+runtime/k32_memres.c
+runtime/k32_failfast.c
+runtime/k32_wer.c
+runtime/k32_mapimage.c
 runtime/ws2_io.c
 runtime/crypt32_cert.c
 runtime/dbghelp.c
@@ -192,3 +201,23 @@ runtime/dinput8.c
 # Name, service, protocol and user lookups without glibc NSS
 runtime/net_resolv.c
 # runtime/steamclient.c is not listed: it is libanywin_steam.o, linked only with --steam (Makefile)
+runtime/dsound.c
+runtime/ddraw.c
+runtime/dpnhpast.c
+runtime/ntdll_time.c
+runtime/ntdll_sysinfo.c
+# MSVC 2012+ C runtime internals (MSVCR110-era __crt*/_*_crt helpers)
+runtime/msvcrt_crtint.c
+# MSVC 2012+ std::exception family, type_info members, CRT unhandled-exception helpers
+runtime/msvcrt_cxx110.c
+# Concurrency Runtime (ConcRT) primitives exported by msvcr110+: locks, events, task collections
+runtime/msvcrt_concrt.c
+# comctl32 window subclassing (SetWindowSubclass family)
+runtime/comctl32_subclass.c
+# ncrypt key storage provider over the runtime's certificates and keys
+runtime/ncrypt.c
+# Win32 thread stacks: reserve/commit/guard layout, growth, overflow
+runtime/k32_stack.c
+runtime/k32_xstate.c
+runtime/k32_strtype.c
+runtime/ucrt_wconv.c

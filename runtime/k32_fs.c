@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 #define ERR_FILE_NOT_FOUND 2
@@ -371,6 +372,17 @@ API(kernel32, BOOL, CopyFileExW, (const WCHAR *src, const WCHAR *dst, COPY_PROGR
     return TRUE;
 }
 
+API(kernel32, BOOL, CopyFileExA, (const char *src, const char *dst, COPY_PROGRESS progress, void *data,
+                                  const BOOL *cancel, DWORD flags))
+{
+    WCHAR *s = src ? aw_u2w(src, -1) : NULL;
+    WCHAR *d = dst ? aw_u2w(dst, -1) : NULL;
+    BOOL ok = __aw_kernel32_CopyFileExW(s, d, progress, data, cancel, flags); /* NULL names: ERROR_INVALID_PARAMETER */
+    free(s);
+    free(d);
+    return ok;
+}
+
 /* ---- ANSI forms: the runtime's ANSI strings are UTF-8, so these convert and call the wide form ---- */
 API(kernel32, BOOL, GetFileAttributesExA, (const char *name, DWORD level, void *out))
 {
@@ -555,6 +567,122 @@ API(kernel32, UINT, GetDriveTypeW, (const WCHAR *root))
     if (letter < 'A' || letter > 'Z')
         return 1;
     return (letter == 'Z' || drive_exists(letter)) ? 3 : 1; /* DRIVE_FIXED */
+}
+
+API(kernel32, UINT, GetDriveTypeA, (const char *root))
+{
+    if (!root)
+        return __aw_kernel32_GetDriveTypeW(NULL);
+    WCHAR *w = aw_u2w(root, -1);
+    if (!w)
+        return 1; /* DRIVE_NO_ROOT_DIR */
+    UINT t = __aw_kernel32_GetDriveTypeW(w);
+    free(w);
+    return t;
+}
+
+/* GetVolumeInformation: the volume that holds a drive. Linux volumes have no label, so the label is
+ * empty; the serial number is the device number of the drive's directory (the same value
+ * GetFileInformationByHandle reports); names are case preserved and stored as UTF-8. The file system
+ * name is one a Windows program can meet: FAT32 and exFAT for those Linux file systems, NTFS for every
+ * other (programs compare it against the Windows names, and NTFS also reports case-sensitive search). */
+#define FILE_CASE_SENSITIVE_SEARCH 0x00000001u
+#define FILE_CASE_PRESERVED_NAMES 0x00000002u
+#define FILE_UNICODE_ON_DISK 0x00000004u
+#define VOLUME_NAME_MAX 255
+
+static const struct {
+    uint32_t magic;
+    const char *name;
+} fs_type_names[] = {
+    {0x4d44, "FAT32"}, /* MSDOS_SUPER_MAGIC (vfat) */
+    {0x2011BAB0u, "exFAT"},
+};
+
+API(kernel32, BOOL, GetVolumeInformationW, (const WCHAR *root, WCHAR *volname, DWORD volsize, DWORD *serial,
+                                            DWORD *maxcomp, DWORD *flags, WCHAR *fsname, DWORD fssize))
+{
+    int letter;
+    if (!root) {
+        letter = aw_curdir_win[0] ? aw_curdir_win[0] : 'Z';
+    } else if (root[0] && root[1] == ':') {
+        letter = root[0];
+    } else {
+        return fail(ERR_INVALID_NAME), FALSE; /* UNC and device names have no drive letter */
+    }
+    letter = toupper(letter);
+    if (letter < 'A' || letter > 'Z' || (letter != 'Z' && !drive_exists(letter)))
+        return fail(ERR_PATH_NOT_FOUND), FALSE;
+    char dir[4] = {(char)letter, ':', '\\', 0};
+    char *u = aw_unix_path(dir);
+    struct stat st;
+    struct statfs sf;
+    if (!u || stat(u, &st) || statfs(u, &sf)) {
+        int e = u ? errno : ENOENT;
+        free(u);
+        return fail(path_err(e)), FALSE;
+    }
+    free(u);
+    const char *fs = "NTFS";
+    for (size_t i = 0; i < sizeof fs_type_names / sizeof *fs_type_names; i++)
+        if (fs_type_names[i].magic == (uint32_t)sf.f_type)
+            fs = fs_type_names[i].name;
+    size_t fsl = strlen(fs);
+    if (fsname && fssize && fssize < fsl + 1)
+        return fail(ERR_INSUFFICIENT_BUFFER), FALSE;
+    if (volname && volsize)
+        volname[0] = 0;
+    if (fsname && fssize) {
+        for (size_t i = 0; i <= fsl; i++)
+            fsname[i] = (WCHAR)(unsigned char)fs[i];
+    }
+    if (serial)
+        *serial = (DWORD)st.st_dev;
+    if (maxcomp)
+        *maxcomp = VOLUME_NAME_MAX;
+    if (flags) {
+        /* FAT names are case insensitive; the other file systems listed here are case sensitive */
+        *flags = FILE_CASE_PRESERVED_NAMES | FILE_UNICODE_ON_DISK |
+                 (sf.f_type == 0x4d44 ? 0 : FILE_CASE_SENSITIVE_SEARCH);
+    }
+    return TRUE;
+}
+
+/* the ANSI form copies the wide result out, with the byte count the buffer must hold */
+static BOOL wide_result_to_a(const WCHAR *w, char *out, DWORD cch)
+{
+    char *u = aw_w2u(w, -1);
+    if (!u)
+        return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+    size_t n = strlen(u);
+    BOOL ok = n < cch;
+    if (ok)
+        memcpy(out, u, n + 1);
+    else
+        fail(ERR_INSUFFICIENT_BUFFER);
+    free(u);
+    return ok;
+}
+
+API(kernel32, BOOL, GetVolumeInformationA, (const char *root, char *volname, DWORD volsize, DWORD *serial,
+                                            DWORD *maxcomp, DWORD *flags, char *fsname, DWORD fssize))
+{
+    WCHAR *wroot = NULL, *wvol = NULL, *wfs = NULL;
+    if (root && !(wroot = aw_u2w(root, -1)))
+        return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+    if (volname && volsize && !(wvol = calloc(volsize, sizeof(WCHAR))))
+        return free(wroot), fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+    if (fsname && fssize && !(wfs = calloc(fssize, sizeof(WCHAR))))
+        return free(wroot), free(wvol), fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+    BOOL ok = __aw_kernel32_GetVolumeInformationW(wroot, wvol, volsize, serial, maxcomp, flags, wfs, fssize);
+    if (ok && wvol)
+        ok = wide_result_to_a(wvol, volname, volsize);
+    if (ok && wfs)
+        ok = wide_result_to_a(wfs, fsname, fssize);
+    free(wroot);
+    free(wvol);
+    free(wfs);
+    return ok;
 }
 
 API(kernel32, BOOL, GetVolumePathNameW, (const WCHAR *file, WCHAR *buf, DWORD cch))
@@ -936,5 +1064,13 @@ API(kernel32, HANDLE, OpenFileMappingW, (DWORD access, BOOL inherit, const WCHAR
     HANDLE h = mapping_handle(fd, (uint64_t)st.st_size);
     if (!h)
         return (HANDLE)(uintptr_t)fail(ERR_NOT_ENOUGH_MEMORY);
+    return h;
+}
+
+API(kernel32, HANDLE, OpenFileMappingA, (DWORD access, BOOL inherit, const char *name))
+{
+    WCHAR *w = name ? aw_u2w(name, -1) : NULL;
+    HANDLE h = __aw_kernel32_OpenFileMappingW(access, inherit, w); /* NULL name: ERROR_INVALID_PARAMETER */
+    free(w);
     return h;
 }

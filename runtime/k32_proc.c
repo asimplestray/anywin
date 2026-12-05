@@ -40,6 +40,8 @@ struct child {
     int reaped;
     int is_child;
     DWORD code;
+    /* the Windows name of the program CreateProcess started (NULL: unknown, e.g. OpenProcess) */
+    char *image;
     /* priorities given through the record (under child_lock): the class SetPriorityClass or the
      * creation flags set (0: none), the level set on the primary-thread handle, and the nice the
      * process's threads started at (read when first needed, unless CreateProcess set it) */
@@ -115,8 +117,10 @@ void aw_process_close(aw_object *o)
     pthread_mutex_lock(&child_lock);
     int last = --c->refs == 0;
     pthread_mutex_unlock(&child_lock);
-    if (last)
+    if (last) {
+        free(c->image);
         free(c);
+    }
 }
 
 static HANDLE make_handle(struct child *c, int shared)
@@ -135,6 +139,66 @@ static HANDLE make_handle(struct child *c, int shared)
         return NULL;
     }
     return h;
+}
+
+/* The Windows name of the program a child runs: the application name as given, else the first word
+ * of the command line. The Unix program it execs is this ELF for the own program, whose name is the
+ * PE's (aw_exe_win), as GetModuleFileName reports it. NULL when there is no name. */
+static char *child_image(const char *app, const char *cmdline)
+{
+    char *src = NULL;
+    if (app) {
+        src = strdup(app);
+    } else if (cmdline) {
+        const char *p = *cmdline == '"' ? cmdline + 1 : cmdline;
+        size_t n = *cmdline == '"' ? strcspn(p, "\"") : strcspn(p, " \t");
+        src = malloc(n + 1);
+        if (src) {
+            memcpy(src, p, n);
+            src[n] = 0;
+        }
+    }
+    if (!src)
+        return NULL;
+    char *u = aw_exe_unix_path(src);
+    char *w = !u ? NULL : !strcmp(u, aw_exe_unix) ? strdup(aw_exe_win) : u[0] == '/' ? aw_win_path(u) : strdup(src);
+    free(u);
+    free(src);
+    return w;
+}
+
+/* The Windows path of a process's program, for QueryFullProcessImageName: this process's own name;
+ * the name a child was started with (kept while any handle to it lives); otherwise the ELF that the
+ * process's /proc entry names, converted. NULL with *err set when there is no such process. */
+char *aw_process_image_win(HANDLE h, DWORD *err)
+{
+    if (h == (HANDLE)(intptr_t)-1)
+        return strdup(aw_exe_win);
+    aw_object *o = aw_handle_get(h, H_PROCESS);
+    struct child *c = o ? *aw_obj_ext(o) : NULL;
+    if (!c) {
+        *err = ERR_INVALID_HANDLE;
+        return NULL;
+    }
+    if (c->image)
+        return strdup(c->image);
+    if (c->pid == getpid())
+        return strdup(aw_exe_win);
+    char proc[64], target[4096];
+    snprintf(proc, sizeof proc, "/proc/%d/exe", (int)c->pid);
+    ssize_t l = readlink(proc, target, sizeof target - 1);
+    if (l < 0) {
+        *err = map_errno(errno);
+        return NULL;
+    }
+    target[l] = 0;
+    char *sfx = strstr(target, " (deleted)"); /* the ELF was replaced after the process started */
+    if (sfx && sfx[10] == 0)
+        *sfx = 0;
+    char *w = aw_win_path(target);
+    if (!w)
+        *err = ERR_INVALID_PARAMETER;
+    return w;
 }
 
 static struct child *new_record(pid_t pid, int is_child)
@@ -396,6 +460,7 @@ API(kernel32, BOOL, CreateProcessA, (const char *app, char *cmdline, void *pattr
         waitpid(pid, NULL, 0);
         return fail(8), FALSE;
     }
+    c->image = child_image(app, cmdline);
     pi->hProcess = hp;
     pi->hThread = ht;
     pi->dwProcessId = (DWORD)pid;

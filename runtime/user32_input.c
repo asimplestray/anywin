@@ -337,11 +337,13 @@ API(user32, BOOL, GetCursorPos, (POINT *pt))
         plat_cursor_pos(&x, &y);
     pt->x = x;
     pt->y = y;
+    ITRACE("cursor: GetCursorPos -> %d,%d", x, y);
     return TRUE;
 }
 
 API(user32, BOOL, SetCursorPos, (int x, int y))
 {
+    ITRACE("cursor: SetCursorPos %d,%d", x, y);
     if (!aw_display)
         return FALSE;
     plat_warp_pointer(x, y);
@@ -663,6 +665,7 @@ static void keymap_sync(void)
 
 void aw_input_dispatch(aw_plat_event *ev)
 {
+    ITRACE("input: event %d win %#x x=%d y=%d root=%d,%d", ev->type, ev->win, ev->x, ev->y, ev->root_x, ev->root_y);
     if (aw_tray_handle_event && aw_tray_handle_event(ev))
         return;
     if (aw_hook_mask & (AW_HOOK_BIT(13) | AW_HOOK_BIT(14))) { /* low-level hooks see input first */
@@ -1023,6 +1026,19 @@ API(user32, BOOL, DragDetect, (HWND hwnd, POINT pt))
             return TRUE;
         __aw_kernel32_Sleep(5);
     }
+}
+
+/* keybd_event: the legacy form of SendInput with one keyboard INPUT */
+API(user32, void, keybd_event, (BYTE vk, BYTE scan, DWORD flags, ULONG_PTR extra))
+{
+    INPUT_L in;
+    memset(&in, 0, sizeof in);
+    in.type = INPUT_KEYBOARD;
+    in.u.key.vk = vk;
+    in.u.key.scan = scan;
+    in.u.key.flags = flags;
+    in.u.key.extra = extra;
+    __aw_user32_SendInput(1, &in, sizeof in);
 }
 
 API(user32, BOOL, GetKeyboardLayoutNameW, (WCHAR *name))

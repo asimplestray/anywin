@@ -87,6 +87,12 @@ static DWORD attrs_of(const struct stat *st, const char *name)
     return a ? a : FILE_ATTRIBUTE_NORMAL;
 }
 
+/* the attributes FindFirstFile reports, for the other file information calls (k32.h) */
+DWORD aw_stat_attrs(const struct stat *st, const char *name)
+{
+    return attrs_of(st, name);
+}
+
 static DWORD fail(DWORD err)
 {
     aw_set_last_error(err);
@@ -114,11 +120,29 @@ static void win_full_path(const char *in, char *out, size_t cap)
         snprintf(joined, sizeof joined, "%s", in);
     else if (in[0] == '\\' || in[0] == '/')
         snprintf(joined, sizeof joined, "%.2s%s", cwd, in);
-    else if (isalpha((unsigned char)in[0]) && in[1] == ':')
-        snprintf(joined, sizeof joined, "%c:\\%s", toupper((unsigned char)in[0]), in + 2);
+    else if (isalpha((unsigned char)in[0]) && in[1] == ':') {
+        /* drive-relative ("Z:." or "Z:dir"): relative to that drive's current directory, which is
+         * the process's current directory on its own drive (the MSVC CRT's _getcwd asks for "X:."),
+         * else the drive's root (no per-drive directories are kept) */
+        if (toupper((unsigned char)in[0]) == toupper((unsigned char)cwd[0]) && cwd[1] == ':')
+            snprintf(joined, sizeof joined, "%s%s%s", cwd, cwd[strlen(cwd) - 1] == '\\' ? "" : "\\", in + 2);
+        else
+            snprintf(joined, sizeof joined, "%c:\\%s", toupper((unsigned char)in[0]), in + 2);
+    }
     else
         snprintf(joined, sizeof joined, "%s%s%s", cwd, cwd[strlen(cwd) - 1] == '\\' ? "" : "\\", in);
 
+    /* trailing spaces and periods of a path that does not end in a separator are dropped, as in
+     * aw_unix_path (a last segment of "." or ".." is resolved below instead) */
+    {
+        size_t jl0 = strlen(joined);
+        const char *seg = joined + jl0;
+        while (seg > joined && seg[-1] != '\\' && seg[-1] != '/')
+            seg--;
+        if (strcmp(seg, ".") && strcmp(seg, ".."))
+            while (jl0 > (size_t)(seg - joined) && (joined[jl0 - 1] == ' ' || joined[jl0 - 1] == '.'))
+                joined[--jl0] = 0;
+    }
     /* normalize: drive root first, then components with . and .. resolved */
     char comps[8192] = "";
     size_t cl = 0;
@@ -208,6 +232,7 @@ static HANDLE open_file(const char *wpath, DWORD access, DWORD disp, DWORD flags
     int fd = open(u, of | O_CLOEXEC, 0666);
     if (fd < 0) {
         int e = errno;
+        TRACE("CreateFile \"%s\" (%s) failed: %s", wpath, u, strerror(e));
         free(u);
         aw_set_last_error(aw_errno_to_win(e));
         return INVALID_HANDLE_VALUE;
@@ -313,11 +338,16 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
         return fail(ERR_INVALID_HANDLE), FALSE;
     ssize_t r;
     if (ov) {
-        /* OVERLAPPED Offset/OffsetHigh; the call is synchronous */
+        /* OVERLAPPED Offset/OffsetHigh; the call is synchronous. Pipes and sockets have no offset
+         * (ESPIPE): a plain read */
         uint64_t off = AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32);
         do
             r = pread(fd, buf, n, (off_t)off);
         while (r < 0 && errno == EINTR);
+        if (r < 0 && errno == ESPIPE)
+            do
+                r = read(fd, buf, n);
+            while (r < 0 && errno == EINTR);
     } else {
         do
             r = read(fd, buf, n);
@@ -334,6 +364,173 @@ API(kernel32, BOOL, ReadFile, (HANDLE h, void *buf, DWORD n, DWORD *nread, void 
     if (nread)
         *nread = (DWORD)r;
     return TRUE;
+}
+
+/* ---- ReadFileEx / WriteFileEx --------------------------------------------------------------
+ * The request runs at OVERLAPPED.Offset/OffsetHigh and its completion routine
+ * (error, bytes, OVERLAPPED*) is queued as a user APC for the calling thread, so it runs only when
+ * that thread enters an alertable wait (SleepEx, WaitFor*Ex, MsgWaitForMultipleObjectsEx), which
+ * then returns WAIT_IO_COMPLETION. A file (seekable descriptor) is transferred before the call
+ * returns, as its transfer never blocks; a pipe, socket or character device is transferred by a
+ * detached worker thread, so a read with nothing to read is pending (Internal == STATUS_PENDING)
+ * until data arrives and does not block the caller. */
+#define ERR_HANDLE_EOF 38
+#define ERR_BROKEN_PIPE 109
+#define STATUS_PENDING_L 0x103u
+#define STATUS_END_OF_FILE_L 0xC0000011u
+#define STATUS_UNSUCCESSFUL_L 0xC0000001u
+
+int aw_apc_queue(DWORD tid, void(WINAPI *fn)(ULONG_PTR), ULONG_PTR arg); /* sync.c */
+
+typedef void(WINAPI *FILE_IO_COMPLETION)(DWORD err, DWORD bytes, void *ov);
+
+struct fio {
+    int fd, write, seekable;
+    void *buf;
+    DWORD n, err, bytes;
+    int64_t at; /* -1: the current position (append for a write at offset -1) */
+    int append;
+    void *ov;
+    FILE_IO_COMPLETION cr;
+    DWORD tid;
+};
+
+/* does the transfer; fills err and bytes (err 0 on success) */
+static void fio_transfer(struct fio *f)
+{
+    DWORD done = 0;
+    f->err = 0;
+    if (f->append)
+        lseek(f->fd, 0, SEEK_END);
+    while (done < f->n) {
+        ssize_t r;
+        if (f->write)
+            r = f->at >= 0 ? pwrite(f->fd, (const char *)f->buf + done, f->n - done, (off_t)(f->at + done))
+                           : write(f->fd, (const char *)f->buf + done, f->n - done);
+        else
+            r = f->at >= 0 ? pread(f->fd, (char *)f->buf + done, f->n - done, (off_t)(f->at + done))
+                           : read(f->fd, (char *)f->buf + done, f->n - done);
+        if (r < 0) {
+            if (errno == EINTR)
+                continue;
+            f->err = aw_errno_to_win(errno);
+            break;
+        }
+        if (r == 0) { /* end of file (a read) */
+            if (!f->write)
+                f->err = f->seekable ? ERR_HANDLE_EOF : ERR_BROKEN_PIPE;
+            break;
+        }
+        done += (DWORD)r;
+        if (!f->write)
+            break; /* a read returns what is there, as the Windows read does */
+    }
+    f->bytes = done;
+    if (f->err == ERR_HANDLE_EOF && done)
+        f->err = 0;
+}
+
+static uint32_t fio_status(DWORD err)
+{
+    switch (err) {
+    case 0: return 0;
+    case ERR_HANDLE_EOF: return STATUS_END_OF_FILE_L;
+    case ERR_ACCESS_DENIED: return 0xC0000022u;
+    default: return STATUS_UNSUCCESSFUL_L;
+    }
+}
+
+static void fio_publish(struct fio *f)
+{
+    AW_OV_BYTES(f->ov) = f->bytes;
+    __atomic_store_n(&AW_OV_STATUS(f->ov), (ULONG_PTR)fio_status(f->err), __ATOMIC_RELEASE);
+}
+
+/* the user APC: runs the completion routine on the thread that started the request */
+static void WINAPI fio_apc(ULONG_PTR arg)
+{
+    struct fio *f = (struct fio *)arg;
+    FILE_IO_COMPLETION cr = f->cr;
+    DWORD err = f->err, bytes = f->bytes;
+    void *ov = f->ov;
+    free(f);
+    cr(err, bytes, ov);
+}
+
+static void *fio_worker(void *p)
+{
+    struct fio *f = p;
+    fio_transfer(f);
+    fio_publish(f);
+    if (!aw_apc_queue(f->tid, fio_apc, (ULONG_PTR)f))
+        free(f);
+    return NULL;
+}
+
+static BOOL file_io_ex(HANDLE h, void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr, int write)
+{
+    int fd = aw_handle_fd(h);
+    if (fd < 0)
+        return fail(ERR_INVALID_HANDLE), FALSE;
+    if (!ov || !cr || (!buf && n))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct fio *f = calloc(1, sizeof *f);
+    if (!f)
+        return fail(8 /* ERROR_NOT_ENOUGH_MEMORY */), FALSE;
+    f->fd = fd;
+    f->write = write;
+    f->buf = buf;
+    f->n = n;
+    f->ov = ov;
+    f->cr = cr;
+    f->tid = aw_current_tid();
+    f->seekable = lseek(fd, 0, SEEK_CUR) >= 0;
+    f->at = -1;
+    if (f->seekable) {
+        if (write && AW_OV_OFFSET(ov) == 0xFFFFFFFFu && AW_OV_OFFSETHIGH(ov) == 0xFFFFFFFFu)
+            f->append = 1;
+        else
+            f->at = (int64_t)(AW_OV_OFFSET(ov) | ((uint64_t)AW_OV_OFFSETHIGH(ov) << 32));
+    }
+    __atomic_store_n(&AW_OV_STATUS(ov), (ULONG_PTR)STATUS_PENDING_L, __ATOMIC_RELEASE);
+    AW_OV_BYTES(ov) = 0;
+    if (f->seekable) {
+        fio_transfer(f);
+        if (!write && f->err == ERR_HANDLE_EOF && !f->bytes) {
+            /* a read that starts at the end of a file fails at once, no routine is queued */
+            fio_publish(f);
+            free(f);
+            return fail(ERR_HANDLE_EOF), FALSE;
+        }
+        fio_publish(f);
+        if (!aw_apc_queue(f->tid, fio_apc, (ULONG_PTR)f)) {
+            free(f);
+            return fail(8), FALSE;
+        }
+        return TRUE;
+    }
+    pthread_t t;
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&a, 256 * 1024);
+    int rc = pthread_create(&t, &a, fio_worker, f);
+    pthread_attr_destroy(&a);
+    if (rc != 0) {
+        free(f);
+        return fail(8), FALSE;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, ReadFileEx, (HANDLE h, void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr))
+{
+    return file_io_ex(h, buf, n, ov, cr, 0);
+}
+
+API(kernel32, BOOL, WriteFileEx, (HANDLE h, const void *buf, DWORD n, void *ov, FILE_IO_COMPLETION cr))
+{
+    return file_io_ex(h, (void *)buf, n, ov, cr, 1);
 }
 
 /* ---- find -------------------------------------------------------------------- */
@@ -710,54 +907,7 @@ API(kernel32, BOOL, GetFileInformationByHandle, (HANDLE h, struct by_handle_info
     return TRUE;
 }
 
-/* FILE_INFO_BY_HANDLE_CLASS: 0 FileBasicInfo, 1 FileStandardInfo */
-API(kernel32, BOOL, GetFileInformationByHandleEx, (HANDLE h, DWORD cls, void *buf, DWORD size))
-{
-    int fd = aw_handle_fd(h);
-    struct stat st;
-    if (fd < 0)
-        return fail(ERR_INVALID_HANDLE), FALSE;
-    if (fstat(fd, &st) != 0)
-        return fail_errno(), FALSE;
-    if (cls == 0) {
-        if (size < 40)
-            return fail(ERR_BAD_LENGTH), FALSE;
-        uint64_t *q = buf;
-        q[0] = ts_to_ft64(st.st_ctim);
-        q[1] = ts_to_ft64(st.st_atim);
-        q[2] = ts_to_ft64(st.st_mtim);
-        q[3] = ts_to_ft64(st.st_ctim);
-        *(DWORD *)((char *)buf + 32) = attrs_of(&st, NULL);
-        return TRUE;
-    }
-    if (cls == 1) {
-        if (size < 24)
-            return fail(ERR_BAD_LENGTH), FALSE;
-        uint64_t *q = buf;
-        q[0] = (uint64_t)((st.st_blocks * 512 + 4095) / 4096 * 4096); /* AllocationSize */
-        q[1] = (uint64_t)st.st_size;                                  /* EndOfFile */
-        *(DWORD *)((char *)buf + 16) = (DWORD)st.st_nlink;
-        *((char *)buf + 20) = 0;                                      /* DeletePending */
-        *((char *)buf + 21) = S_ISDIR(st.st_mode) ? 1 : 0;            /* Directory */
-        return TRUE;
-    }
-    return fail(ERR_INVALID_PARAMETER), FALSE;
-}
-
-API(kernel32, BOOL, SetFileInformationByHandle, (HANDLE h, DWORD cls, void *buf, DWORD size))
-{
-    (void)size;
-    aw_object *o = aw_handle_object(h);
-    if (!o || aw_obj_fd(o) < 0)
-        return fail(ERR_INVALID_HANDLE), FALSE;
-    if (cls == 0)                 /* FileBasicInfo: timestamps and attributes are not changed here */
-        return TRUE;
-    if (cls == 4) {               /* FileDispositionInfo: DeleteFile flag, applied on close */
-        *aw_obj_delete_on_close(o) = *(BYTE *)buf ? 1 : 0;
-        return TRUE;
-    }
-    return fail(ERR_CALL_NOT_IMPLEMENTED), FALSE;
-}
+/* GetFileInformationByHandleEx and SetFileInformationByHandle: k32_fileinfo.c */
 
 API(kernel32, BOOL, SetFileTime, (HANDLE h, const FILETIME *created, const FILETIME *access, const FILETIME *write))
 {
@@ -776,8 +926,10 @@ API(kernel32, BOOL, SetFileTime, (HANDLE h, const FILETIME *created, const FILET
 }
 
 /* ---- file mappings -------------------------------------------------------- */
+#define SEC_IMAGE 0x01000000u
+#define ERR_BAD_EXE_FORMAT 193
 /* Live views: base address and length, so UnmapViewOfFile can release them. */
-#define MAX_VIEWS 256
+#define MAX_VIEWS 4096 /* a managed program maps one view per assembly */
 static struct { void *addr; size_t len; } views[MAX_VIEWS];
 static pthread_mutex_t views_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -803,7 +955,13 @@ API(kernel32, HANDLE, CreateFileMappingA, (HANDLE file, void *sa, DWORD protect,
         fd = fcntl(src, F_DUPFD_CLOEXEC, 0);
         if (fd < 0)
             return fail_errno(), NULL;
-        if (!size) {
+        if (protect & SEC_IMAGE) { /* views are laid out as a loaded image (k32_mapimage.c) */
+            size = aw_image_mapping_size(fd);
+            if (!size) {
+                close(fd);
+                return fail(ERR_BAD_EXE_FORMAT), NULL;
+            }
+        } else if (!size) {
             struct stat st;
             fstat(fd, &st);
             size = (uint64_t)st.st_size;
@@ -812,6 +970,7 @@ API(kernel32, HANDLE, CreateFileMappingA, (HANDLE file, void *sa, DWORD protect,
     aw_object *o = aw_object_new(H_MAPPING);
     aw_obj_set_fd(o, fd);
     *aw_obj_ext(o) = (void *)(uintptr_t)size; /* size kept in the pointer slot, nothing to free */
+    *aw_obj_image(o) = file != INVALID_HANDLE_VALUE && (protect & SEC_IMAGE);
     HANDLE h = aw_handle_alloc(H_MAPPING, o);
     if (!h) {
         close(fd);
@@ -833,6 +992,28 @@ static void *map_view(HANDLE h, DWORD access, DWORD off_hi, DWORD off_lo, SIZE_T
     aw_object *o = aw_handle_get(h, H_MAPPING);
     if (!o)
         return fail(ERR_INVALID_HANDLE), NULL;
+    if (*aw_obj_image(o)) { /* the whole image, from offset 0 */
+        if (off_hi || off_lo)
+            return fail(ERR_INVALID_PARAMETER), NULL;
+        if (want && ((uintptr_t)want & 0xFFFF))
+            return fail(ERR_MAPPED_ALIGNMENT), NULL;
+        size_t ilen = 0;
+        void *img = aw_image_view(aw_obj_fd(o), want, &ilen);
+        if (!img)
+            return NULL;
+        (void)access;
+        (void)bytes;
+        pthread_mutex_lock(&views_lock);
+        for (int i = 0; i < MAX_VIEWS; i++)
+            if (!views[i].addr) {
+                views[i].addr = img;
+                views[i].len = ilen;
+                break;
+            }
+        pthread_mutex_unlock(&views_lock);
+        aw_set_last_error(0);
+        return img;
+    }
     uint64_t total = (uint64_t)(uintptr_t)*aw_obj_ext(o);
     uint64_t off = ((uint64_t)off_hi << 32) | off_lo;
     if (off > total)

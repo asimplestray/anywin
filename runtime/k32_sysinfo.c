@@ -43,6 +43,22 @@ API(kernel32, DWORD, GetVersion, (void)) { return 10u | (0u << 8) | (19045u << 1
 
 API(kernel32, UINT, GetErrorMode, (void)) { return __atomic_load_n(&aw_error_mode, __ATOMIC_RELAXED); }
 
+/* The thread's own error mode (Windows 7+): SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX and
+ * SEM_NOOPENFILEERRORBOX. No error box is ever shown here, so it is only kept and returned. */
+static __thread DWORD thread_error_mode;
+
+API(kernel32, DWORD, GetThreadErrorMode, (void)) { return thread_error_mode; }
+
+API(kernel32, BOOL, SetThreadErrorMode, (DWORD mode, DWORD *old))
+{
+    if (mode & ~(DWORD)(0x0001 | 0x0002 | 0x8000))
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    if (old)
+        *old = thread_error_mode;
+    thread_error_mode = mode;
+    return TRUE;
+}
+
 /* OSVERSIONINFOEXA keeps szCSDVersion as 128 bytes, the W form as 256 bytes: copy the fields over */
 /* RtlVerifyVersionInfo is the ntdll form of VerifyVersionInfoW: NTSTATUS, no last error. */
 API(ntdll, LONG, RtlVerifyVersionInfo, (void *vi, DWORD types, ULONGLONG mask))
@@ -154,6 +170,28 @@ API(kernel32, BOOL, SetDllDirectoryW, (const WCHAR *path))
     free(set_dir);
     set_dir = u;
     pthread_mutex_unlock(&dir_lock);
+    return TRUE;
+}
+
+/* SetDefaultDllDirectories: the LOAD_LIBRARY_SEARCH_* directories LoadLibrary searches when the call
+ * gives none. LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR (0x100) only has a meaning for one LoadLibraryEx call and
+ * is refused here, as are 0 and unknown bits: ERROR_INVALID_PARAMETER. The modules a program can load
+ * are the ones linked into it, found by name, so the value is kept but changes no lookup. */
+#define LOAD_LIBRARY_SEARCH_APPLICATION_DIR 0x00000200u
+#define LOAD_LIBRARY_SEARCH_USER_DIRS 0x00000400u
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800u
+#define LOAD_LIBRARY_SEARCH_DEFAULT_DIRS 0x00001000u
+static DWORD default_dll_search;
+
+API(kernel32, BOOL, SetDefaultDllDirectories, (DWORD flags))
+{
+    const DWORD valid = LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_USER_DIRS |
+                        LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
+    if (!flags || (flags & ~valid)) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    __atomic_store_n(&default_dll_search, flags, __ATOMIC_RELAXED);
     return TRUE;
 }
 

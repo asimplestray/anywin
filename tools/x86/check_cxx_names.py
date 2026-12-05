@@ -28,7 +28,7 @@ import sys
 import tempfile
 
 WINE_DLLS = ['msvcp140', 'vcruntime140', 'msvcrt', 'ucrtbase', 'msvcp140_1', 'msvcp140_2',
-             'msvcp140_atomic_wait', 'concrt140']
+             'msvcp140_atomic_wait', 'concrt140', 'msvcr110']
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 

@@ -5,6 +5,7 @@
 #include "menu_int.h"
 
 static aw_menu **g_menus;
+void aw_user_obj_count(int delta); /* user32_sys.c */
 static int g_menus_n, g_menus_cap;
 
 #define ITEM_TYPE_MASK (MFT_BITMAP | MFT_MENUBARBREAK | MFT_MENUBREAK | MFT_OWNERDRAW | MFT_RADIOCHECK | \
@@ -57,6 +58,7 @@ static aw_menu *menu_new(int popup)
         free(m);
         return NULL;
     }
+    aw_user_obj_count(1);
     return m;
 }
 
@@ -75,6 +77,7 @@ static void menu_free(aw_menu *m)
     uintptr_t h = (uintptr_t)m->self;
     if (h && h <= (uintptr_t)g_menus_n)
         g_menus[h - 1] = NULL;
+    aw_user_obj_count(-1);
     m->magic = 0;
     free(m);
 }

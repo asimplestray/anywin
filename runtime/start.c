@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <time.h>
 #include <sys/syscall.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -24,6 +25,29 @@ void aw_log(const char *fmt, ...)
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
     va_end(ap);
+}
+
+int aw_itrace_on = -1;
+__attribute__((constructor)) static void itrace_init(void)
+{
+    const char *e = getenv("ANYWIN_INPUT_TRACE");
+    aw_itrace_on = e && *e && *e != '0';
+}
+void aw_itrace(const char *fmt, ...)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    char buf[512];
+    int n = snprintf(buf, sizeof buf, "[it %ld.%03ld %ld] ", (long)(t.tv_sec % 100000), t.tv_nsec / 1000000,
+                     (long)syscall(AW_X86 ? 224 : 186));
+    va_list ap;
+    va_start(ap, fmt);
+    n += vsnprintf(buf + n, sizeof buf - (size_t)n - 1, fmt, ap);
+    va_end(ap);
+    if (n > (int)sizeof buf - 2) n = (int)sizeof buf - 2;
+    buf[n++] = '\n';
+    ssize_t w = write(2, buf, (size_t)n); /* one write per line: threads do not interleave */
+    (void)w;
 }
 
 void aw_fatal(const char *fmt, ...)
@@ -202,6 +226,8 @@ extern void aw_msvcrt_init(void);
 static const aw_init_fn aw_inits_anchor __attribute__((used, section("aw_inits"))) = NULL;
 extern const aw_init_fn __start_aw_inits[], __stop_aw_inits[];
 
+static void run_program(void *unused);
+
 int main(int argc, char **argv, char **envp)
 {
     const char *d = getenv("ANYWIN_DEBUG");
@@ -240,6 +266,16 @@ int main(int argc, char **argv, char **envp)
     /* fault handlers: aw_seh_init() (seh.c) owns SIGSEGV/SIGBUS/SIGILL/SIGFPE */
     signal(SIGPIPE, SIG_IGN);
 
+    /* the rest runs on a Win32 stack sized by the PE header (k32_stack.c) */
+    extern void aw_stack_main(void (*fn)(void *), void *arg);
+    aw_stack_main(run_program, NULL);
+    return 0;
+}
+
+/* DllMains and the entry point, on the main thread's Win32 stack */
+static void run_program(void *unused)
+{
+    (void)unused;
     aw_modules_attach_static(); /* static DLLs (DllMain), then the exe's TLS callbacks */
     TRACE("calling entry point %#lx", (unsigned long)__aw_image_entry);
 #if AW_X86
@@ -260,5 +296,4 @@ int main(int argc, char **argv, char **envp)
 #endif
     extern void WINAPI __aw_kernel32_ExitProcess(UINT);
     __aw_kernel32_ExitProcess(ret);
-    return ret;
 }

@@ -20,6 +20,7 @@
 #include "modules.h"
 #include "k32.h"
 #include <signal.h>
+#include <sys/mman.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -51,6 +52,9 @@ extern void WINAPI __aw_kernel32_ExitProcess(UINT);
 
 #define STATUS_ACCESS_VIOLATION 0xC0000005u
 #define STATUS_STACK_OVERFLOW 0xC00000FDu
+#define STATUS_GUARD_PAGE_VIOLATION 0x80000001u
+int aw_stack_fault(uintptr_t addr, uintptr_t pc); /* k32_stack.c */
+int aw_vmem_guard_fault(uintptr_t addr);          /* k32_mem.c */
 #define STATUS_ILLEGAL_INSTRUCTION 0xC000001Du
 #define STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025u
 #define STATUS_INVALID_DISPOSITION 0xC0000026u
@@ -904,6 +908,81 @@ static void ctx_from_uc(const ucontext_t *uc, CONTEXT *c)
     }
 }
 
+/* ---- the context of a suspended thread (SuspendThread, Get/SetThreadContext: sync.c) ---------- */
+size_t aw_ctx_size(void) { return sizeof(CONTEXT); }
+
+int aw_ctx_capture(const void *uc, void *out)
+{
+    ctx_from_uc(uc, out);
+    return 1;
+}
+
+/* the integer and control registers of a changed context; the FPU state is left as it was */
+void aw_ctx_apply(const void *ctx, void *uc)
+{
+    const CONTEXT *c = ctx;
+    greg_t *g = ((ucontext_t *)uc)->uc_mcontext.gregs;
+    g[REG_EAX] = c->Eax;
+    g[REG_ECX] = c->Ecx;
+    g[REG_EDX] = c->Edx;
+    g[REG_EBX] = c->Ebx;
+    g[REG_ESP] = c->Esp;
+    g[REG_EBP] = c->Ebp;
+    g[REG_ESI] = c->Esi;
+    g[REG_EDI] = c->Edi;
+    g[REG_EIP] = c->Eip;
+    g[REG_EFL] = c->EFlags;
+}
+
+/* copy the parts of a context that flags select */
+static void ctx_copy_parts(CONTEXT *d, const CONTEXT *s, DWORD f)
+{
+    if ((f & CONTEXT_CONTROL) == CONTEXT_CONTROL) {
+        d->Ebp = s->Ebp;
+        d->Eip = s->Eip;
+        d->SegCs = s->SegCs;
+        d->EFlags = s->EFlags;
+        d->Esp = s->Esp;
+        d->SegSs = s->SegSs;
+    }
+    if ((f & CONTEXT_INTEGER) == CONTEXT_INTEGER)
+        memcpy(&d->Edi, &s->Edi, 6 * sizeof(DWORD)); /* Edi, Esi, Ebx, Edx, Ecx, Eax */
+    if ((f & CONTEXT_SEGMENTS) == CONTEXT_SEGMENTS)
+        memcpy(&d->SegGs, &s->SegGs, 4 * sizeof(DWORD));
+    if ((f & CONTEXT_FLOATING_POINT) == CONTEXT_FLOATING_POINT)
+        d->FloatSave = s->FloatSave;
+    if ((f & CONTEXT_EXTENDED_REGISTERS) == CONTEXT_EXTENDED_REGISTERS)
+        memcpy(d->ExtendedRegisters, s->ExtendedRegisters, sizeof d->ExtendedRegisters);
+}
+
+void aw_ctx_get(void *dst, const void *src)
+{
+    CONTEXT *d = dst;
+    const CONTEXT *s = src;
+    DWORD f = d->ContextFlags;
+    ctx_copy_parts(d, s, f);
+    if ((f & (CONTEXT_i386 | 0x10)) == (CONTEXT_i386 | 0x10)) /* CONTEXT_DEBUG_REGISTERS */
+        d->Dr0 = d->Dr1 = d->Dr2 = d->Dr3 = d->Dr6 = d->Dr7 = 0;
+    d->ContextFlags = f & (s->ContextFlags | CONTEXT_i386 | 0x10);
+}
+
+void aw_ctx_set(void *dst, const void *src)
+{
+    const CONTEXT *s = src;
+    ctx_copy_parts(dst, s, s->ContextFlags);
+}
+
+/* GetThreadContext on the calling thread: the registers at this call */
+void aw_ctx_self(void *dst)
+{
+    CONTEXT here;
+    memset(&here, 0, sizeof here);
+    here.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+    __asm__ volatile("mov %%ebp, %0\n\tmov %%esp, %1\n\tcall 1f\n1:\tpop %2"
+                     : "=m"(here.Ebp), "=m"(here.Esp), "=r"(here.Eip));
+    aw_ctx_get(dst, &here);
+}
+
 static __thread uintptr_t inplace_eip;
 static __thread int inplace_count;
 
@@ -953,11 +1032,22 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
     int winsig;
     uintptr_t addr = (uintptr_t)si->si_addr;
     uintptr_t esp = uc->uc_mcontext.gregs[REG_ESP], eip = uc->uc_mcontext.gregs[REG_EIP];
+    /* the thread's stack: growth through its guard page needs no handler (k32_stack.c) */
+    int stk = sig == SIGSEGV ? aw_stack_fault(addr, eip) : 0;
+    if (stk == 1)
+        return 1;
+    if (stk == 4)
+        stk = -1; /* the stack's own committed page: never an overflow */
     switch (sig) {
     case SIGSEGV:
     case SIGBUS:
         code = STATUS_ACCESS_VIOLATION;
-        if (addr < esp + 0x1000 && addr + 0x10000 >= esp)
+        if (stk == 2)
+            code = STATUS_STACK_OVERFLOW;
+        else if (stk <= 0 && sig == SIGSEGV && aw_vmem_guard_fault(addr))
+            code = STATUS_GUARD_PAGE_VIOLATION; /* the page is accessible again (one-shot) */
+        /* not a Win32 stack (a fiber's): a fault just below the stack pointer is its guard page */
+        else if (!stk && addr < esp + 0x1000 && addr + 0x10000 >= esp)
             code = STATUS_STACK_OVERFLOW;
         winsig = 11;
         /* int 3 and other privileged instructions also arrive as SIGSEGV (si_code SI_KERNEL) */
@@ -1006,8 +1096,8 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
         inplace_eip = 0;
         inplace_count = 0;
     }
-    if (code == STATUS_STACK_OVERFLOW) {
-        /* no room to dispatch on the faulting stack */
+    if (code == STATUS_STACK_OVERFLOW && stk != 2) {
+        /* no room to dispatch on the faulting stack (a Win32 stack has its host headroom for it) */
         CONTEXT c;
         ctx_from_uc(uc, &c);
         EXCEPTION_RECORD r = {code, EXC_NONCONTINUABLE, NULL, (void *)eip, 0, {0}};
@@ -1028,11 +1118,11 @@ int aw_seh_signal(int sig, siginfo_t *si, void *uc_)
         eip--; /* int 3: Windows reports the breakpoint instruction itself */
     f->rec.ExceptionCode = code;
     f->rec.ExceptionAddress = (void *)eip;
-    if (code == STATUS_ACCESS_VIOLATION) {
+    if (code == STATUS_ACCESS_VIOLATION || code == STATUS_STACK_OVERFLOW || code == STATUS_GUARD_PAGE_VIOLATION) {
         f->rec.NumberParameters = 2;
         f->rec.ExceptionInformation[0] = (uc->uc_mcontext.gregs[REG_ERR] & 2) ? 1 : 0;
         f->rec.ExceptionInformation[1] = addr;
-        if (addr == eip && aw_mod_find_addr(eip) < 0)
+        if (addr == eip)
             f->rec.ExceptionInformation[0] = 8; /* EXCEPTION_EXECUTE_FAULT */
     }
     if (sig == SIGTRAP) {
@@ -1061,13 +1151,15 @@ static void seh_fault(int sig, siginfo_t *si, void *uc)
 
 void aw_seh_init(void)
 {
-    size_t sz = 256 * 1024;
+    size_t sz = AW_SIGSTACK_SIZE;
     stack_t ss;
     memset(&ss, 0, sizeof ss);
-    ss.ss_sp = malloc(sz);
-    ss.ss_size = ss.ss_sp ? sz : 0;
-    if (ss.ss_sp)
+    void *p = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p != MAP_FAILED) {
+        ss.ss_sp = p;
+        ss.ss_size = sz;
         sigaltstack(&ss, NULL);
+    }
 
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);

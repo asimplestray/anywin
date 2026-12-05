@@ -497,8 +497,12 @@ static int scan(struct src *r, const struct fmt *f, int fwide, uint64_t options,
                 dterm(&d);
             }
             if (d.overflow) {
-                if (d.p && d.cap)
-                    *(char *)d.p = 0;
+                if (d.p && d.cap) { /* buffer[0] = 0, in the destination's unit */
+                    if (d.wide)
+                        *(WCHAR *)d.p = 0;
+                    else
+                        *(char *)d.p = 0;
+                }
                 goto done;
             }
             if (!suppress)
@@ -556,4 +560,62 @@ API(msvcrt, int, __stdio_common_vfscanf, (uint64_t options, aw_file *file, const
     int rc = scan(&r, &f, 0, options, ap);
     funlockfile(g);
     return rc;
+}
+
+/* ---- msvcr110 entry points ------------------------------------------------------------------- */
+
+static size_t wunits(const WCHAR *s)
+{
+    size_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+
+/* sscanf_s(buffer, format, ...) and _sscanf_s_l: the secure narrow scan (%s %c %[ take a size). */
+APIV(msvcrt, int, sscanf_s, (const char *buf, const char *fmt, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, fmt);
+    int r = __aw_msvcrt___stdio_common_vsscanf(1, buf, buf ? strlen(buf) : 0, fmt, NULL, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
+}
+
+APIV(msvcrt, int, _sscanf_s_l, (const char *buf, const char *fmt, void *locale, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, locale);
+    int r = __aw_msvcrt___stdio_common_vsscanf(1, buf, buf ? strlen(buf) : 0, fmt, locale, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
+}
+
+/* swscanf / swscanf_s: legacy wide specifiers (%s stores wide characters, %S narrow ones). */
+APIV(msvcrt, int, swscanf, (const WCHAR *buf, const WCHAR *fmt, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, fmt);
+    int r = __aw_msvcrt___stdio_common_vswscanf(2, buf, buf ? wunits(buf) : 0, fmt, NULL, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
+}
+
+APIV(msvcrt, int, swscanf_s, (const WCHAR *buf, const WCHAR *fmt, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, fmt);
+    int r = __aw_msvcrt___stdio_common_vswscanf(3, buf, buf ? wunits(buf) : 0, fmt, NULL, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
+}
+
+/* fscanf(stream, format, ...): the narrow scan of a runtime stream */
+APIV(msvcrt, int, fscanf, (aw_file *f, const char *fmt, ...))
+{
+    __builtin_ms_va_list ap;
+    __builtin_ms_va_start(ap, fmt);
+    int r = __aw_msvcrt___stdio_common_vfscanf(0, f, fmt, NULL, (char *)ap);
+    __builtin_ms_va_end(ap);
+    return r;
 }

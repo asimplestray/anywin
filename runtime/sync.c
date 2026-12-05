@@ -8,6 +8,7 @@
 #include <linux/futex.h>
 #include <pthread.h>
 #include <sched.h>
+#include <signal.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <time.h>
@@ -22,6 +23,7 @@ struct aw_object {
     int console;
     char *path;
     int delete_on_close;
+    int image; /* mapping: CreateFileMapping(SEC_IMAGE), views are image views (k32_mapimage.c) */
     /* waitable */
     int signaled;
     int manual_reset;
@@ -33,9 +35,14 @@ struct aw_object {
     DWORD tid;
     DWORD exit_code;
     int finished;
-    int suspended;
+    int suspended; /* suspend count (CREATE_SUSPENDED, SuspendThread), under wait_lock */
+    int running;   /* past thread_start's wait: suspended by a signal (SuspendThread below) */
+    volatile int susp_word, susp_req, susp_ack, susp_parked;
+    int susp_live, susp_dirty;
+    void *susp_ctx; /* the context the suspended thread stopped at */
     THREADPROC proc;
     void *arg;
+    struct aw_stack *wstack; /* the Win32 stack the thread runs on (k32_stack.c) */
     /* thread scheduling hints (SetThreadIdealProcessor, SetThreadPriorityBoost) */
     int ideal_cpu;
     int boost_disabled;
@@ -132,6 +139,7 @@ int aw_obj_type(aw_object *o) { return o->type; }
 void **aw_obj_ext(aw_object *o) { return &o->ext; }
 char **aw_obj_path(aw_object *o) { return &o->path; }
 int *aw_obj_delete_on_close(aw_object *o) { return &o->delete_on_close; }
+int *aw_obj_image(aw_object *o) { return &o->image; }
 int *aw_obj_console(aw_object *o) { return &o->console; }
 int *aw_obj_inherit(aw_object *o) { return &o->inherit; }
 
@@ -191,6 +199,7 @@ API(kernel32, BOOL, CloseHandle, (HANDLE h))
             pthread_detach(o->thread);
         else if (o->type != H_THREAD) {
             free(o->name);
+            free(o->susp_ctx);
             free(o);
         }
     }
@@ -292,6 +301,7 @@ __attribute__((constructor)) static void main_thread_init(void)
     o->thread = pthread_self();
     o->tid = (DWORD)syscall(SYS_gettid);
     o->refs = 1;
+    o->running = 1;
     self_thread = o;
     main_thread_obj = o;
     thread_register(o);
@@ -609,6 +619,25 @@ int aw_child_nice(DWORD flags, DWORD *cls)
     return aw_nice_allowed(nice, prio_home, prio_floor);
 }
 
+struct aw_stack *aw_stack_create(size_t size, DWORD flags); /* k32_stack.c */
+void aw_stack_enter(struct aw_stack *s, int owned);
+void aw_stack_run(struct aw_stack *s, void (*fn)(void *), void *arg);
+void aw_stack_exit_thread(void) __attribute__((noreturn));
+
+/* on the thread's Win32 stack: DllMain(THREAD_ATTACH), the thread procedure, ExitThread */
+static void thread_run(void *p)
+{
+    aw_object *o = p;
+    aw_thread_attach();
+    DWORD r = o->proc(o->arg);
+    extern void WINAPI __aw_kernel32_ExitThread(DWORD);
+    __aw_kernel32_ExitThread(r);
+}
+
+/* Starts on a small host stack (the pthread's), sets up the TEB, then switches to the Win32 stack
+ * that CreateThread allocated. ExitThread comes back to the host stack without unwinding the Win32
+ * one (aw_stack_exit_thread) and ends the pthread there; the Win32 stack is freed when the thread
+ * ends (k32_stack.c). */
 static void *thread_start(void *p)
 {
     aw_object *o = p;
@@ -619,6 +648,7 @@ static void *thread_start(void *p)
     pthread_attr_getstack(&attr, &stackaddr, &stacksize);
     pthread_attr_destroy(&attr);
     aw_teb_create((uint8_t *)stackaddr + stacksize, stacksize);
+    aw_stack_enter(o->wstack, 1);
     self_thread = o;
     pthread_mutex_lock(&wait_lock);
     o->tid = aw_current_tid();
@@ -627,30 +657,35 @@ static void *thread_start(void *p)
         prio_apply_locked(o); /* a level set before the thread had a tid; else NORMAL, not the creator's */
     while (o->suspended)
         pthread_cond_wait(&wait_cond, &wait_lock);
+    o->running = 1;
     pthread_mutex_unlock(&wait_lock);
-    aw_thread_attach();
-    DWORD r = o->proc(o->arg);
-    extern void WINAPI __aw_kernel32_ExitThread(DWORD);
-    __aw_kernel32_ExitThread(r);
+    aw_stack_run(o->wstack, thread_run, o);
     return NULL;
 }
 
 HANDLE aw_create_thread(THREADPROC proc, void *arg, size_t stack, DWORD flags, DWORD *tid)
 {
+    /* the stack is allocated here, as Windows does, so a size that cannot be had fails the call */
+    struct aw_stack *ws = aw_stack_create(stack, flags);
+    if (!ws) {
+        aw_set_last_error(8);
+        return NULL;
+    }
     aw_object *o = aw_object_new(H_THREAD);
     o->proc = proc;
     o->arg = arg;
+    o->wstack = ws;
     o->suspended = (flags & 4) != 0; /* CREATE_SUSPENDED */
     o->refs = 1;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
-    if (stack < (8u << 20))
-        stack = 8u << 20;
-    pthread_attr_setstacksize(&attr, stack);
+    pthread_attr_setstacksize(&attr, 256u << 10); /* host stack: TEB setup only (and static TLS) */
     HANDLE h = aw_handle_alloc(H_THREAD, o);
     o->refs = 2; /* handle + running thread */
     if (pthread_create(&o->thread, &attr, thread_start, o)) {
         pthread_attr_destroy(&attr);
+        extern void aw_stack_destroy(struct aw_stack *s);
+        aw_stack_destroy(ws);
         aw_set_last_error(8);
         return NULL;
     }
@@ -690,23 +725,192 @@ API(kernel32, void, ExitThread, (DWORD code))
         wake_obj(o);
         pthread_mutex_unlock(&wait_lock);
     }
-    pthread_exit(NULL);
+    aw_stack_exit_thread(); /* k32_stack.c: never unwinds the program's frames */
+}
+
+static aw_object *thread_of(HANDLE h);
+
+/* ---- SuspendThread / ResumeThread / Get/SetThreadContext ---------------------------------------
+ * A running thread is suspended with a signal. Its handler records the context it interrupted
+ * (aw_ctx_capture: seh.c, seh_x86.c), acknowledges, and parks until the suspend count is back to 0;
+ * a context changed by SetThreadContext meanwhile is where it then resumes. The thread stays
+ * stopped while the count is above 0, as on Windows, so a garbage collector that suspends threads
+ * can read their registers and scan their stacks. A thread created suspended has not started: it
+ * waits in thread_start and has no context to report yet.
+ * susp_word changes on every change of the count or of susp_req; the parked handler waits on it,
+ * so it sees a resume and also acknowledges a new SuspendThread that finds it still parked. */
+#define SUSPEND_SIG (SIGRTMIN + 5)
+#define MAXIMUM_SUSPEND_COUNT 127
+extern size_t aw_ctx_size(void);
+extern int aw_ctx_capture(const void *uc, void *ctx);
+extern void aw_ctx_apply(const void *ctx, void *uc);
+extern void aw_ctx_get(void *dst, const void *src);
+extern void aw_ctx_set(void *dst, const void *src);
+extern void aw_ctx_self(void *dst);
+
+static pthread_mutex_t susp_lock = PTHREAD_MUTEX_INITIALIZER; /* one SuspendThread at a time */
+static pthread_once_t susp_once = PTHREAD_ONCE_INIT;
+
+static void susp_changed(aw_object *o)
+{
+    __atomic_add_fetch(&o->susp_word, 1, __ATOMIC_ACQ_REL);
+    futex_wake(&o->susp_word, 0x7fffffff);
+}
+
+static void suspend_handler(int sig, siginfo_t *si, void *uc)
+{
+    (void)sig;
+    (void)si;
+    int saved_errno = errno;
+    aw_object *o = self_thread;
+    if (o && o->susp_ctx && __atomic_load_n(&o->suspended, __ATOMIC_ACQUIRE) > 0) {
+        o->susp_live = aw_ctx_capture(uc, o->susp_ctx);
+        o->susp_dirty = 0;
+        __atomic_store_n(&o->susp_parked, 1, __ATOMIC_RELEASE);
+        for (;;) {
+            int w = __atomic_load_n(&o->susp_word, __ATOMIC_ACQUIRE);
+            int req = __atomic_load_n(&o->susp_req, __ATOMIC_ACQUIRE);
+            if (__atomic_load_n(&o->susp_ack, __ATOMIC_ACQUIRE) != req) {
+                __atomic_store_n(&o->susp_ack, req, __ATOMIC_RELEASE);
+                futex_wake(&o->susp_ack, 0x7fffffff);
+            }
+            if (__atomic_load_n(&o->suspended, __ATOMIC_ACQUIRE) <= 0)
+                break;
+            futex_wait(&o->susp_word, w, NULL);
+        }
+        if (o->susp_dirty && o->susp_live)
+            aw_ctx_apply(o->susp_ctx, uc);
+        __atomic_store_n(&o->susp_parked, 0, __ATOMIC_RELEASE);
+    }
+    errno = saved_errno;
+}
+
+static void susp_init(void)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = suspend_handler;
+    sa.sa_flags = SA_SIGINFO | SA_RESTART;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SUSPEND_SIG, &sa, NULL);
 }
 
 API(kernel32, DWORD, ResumeThread, (HANDLE h))
 {
-    aw_object *o = aw_handle_get(h, H_THREAD);
-    if (!o)
+    aw_object *o = thread_of(h);
+    if (!o) {
+        aw_set_last_error(6); /* ERROR_INVALID_HANDLE */
         return (DWORD)-1;
+    }
     pthread_mutex_lock(&wait_lock);
-    DWORD prev = o->suspended;
-    o->suspended = 0;
-    signal_all();
+    int prev = o->suspended;
+    if (prev > 0) {
+        __atomic_store_n(&o->suspended, prev - 1, __ATOMIC_RELEASE);
+        susp_changed(o);
+        if (prev == 1)
+            signal_all(); /* a thread created suspended starts */
+    }
     pthread_mutex_unlock(&wait_lock);
-    return prev;
+    return (DWORD)prev;
 }
 
-API(kernel32, DWORD, SuspendThread, (HANDLE h)) { return 0; }
+API(kernel32, DWORD, SuspendThread, (HANDLE h))
+{
+    aw_object *o = thread_of(h);
+    if (!o) {
+        aw_set_last_error(6);
+        return (DWORD)-1;
+    }
+    pthread_once(&susp_once, susp_init);
+    int self = o->tid == aw_current_tid();
+    pthread_mutex_lock(&susp_lock);
+    if (!o->susp_ctx)
+        o->susp_ctx = calloc(1, aw_ctx_size());
+    pthread_mutex_lock(&wait_lock);
+    int prev = o->suspended;
+    if (prev >= MAXIMUM_SUSPEND_COUNT || !o->susp_ctx) {
+        pthread_mutex_unlock(&wait_lock);
+        pthread_mutex_unlock(&susp_lock);
+        aw_set_last_error(prev >= MAXIMUM_SUSPEND_COUNT ? 156 /* ERROR_SIGNAL_REFUSED */ : 8);
+        return (DWORD)-1;
+    }
+    int park = prev == 0 && o->running && !o->finished && o->tid;
+    int req = park ? __atomic_add_fetch(&o->susp_req, 1, __ATOMIC_ACQ_REL) : 0;
+    __atomic_store_n(&o->suspended, prev + 1, __ATOMIC_RELEASE);
+    susp_changed(o);
+    pthread_mutex_unlock(&wait_lock);
+    if (park && self) {
+        pthread_mutex_unlock(&susp_lock); /* parks in the handler until another thread resumes it */
+        syscall(SYS_tgkill, (pid_t)getpid(), (pid_t)o->tid, SUSPEND_SIG);
+        return (DWORD)prev;
+    }
+    if (park) {
+        if (syscall(SYS_tgkill, (pid_t)getpid(), (pid_t)o->tid, SUSPEND_SIG) != 0) {
+            pthread_mutex_lock(&wait_lock); /* the thread is gone */
+            __atomic_store_n(&o->suspended, o->suspended - 1, __ATOMIC_RELEASE);
+            susp_changed(o);
+            pthread_mutex_unlock(&wait_lock);
+            pthread_mutex_unlock(&susp_lock);
+            aw_set_last_error(5); /* ERROR_ACCESS_DENIED: terminated thread */
+            return (DWORD)-1;
+        }
+        /* stopped when the handler acknowledges; a thread that blocks the signal is only reported */
+        struct timespec slice = {0, 100 * 1000 * 1000};
+        for (int i = 0; i < 50; i++) {
+            int a = __atomic_load_n(&o->susp_ack, __ATOMIC_ACQUIRE);
+            if (a == req || o->finished)
+                break;
+            futex_wait(&o->susp_ack, a, &slice);
+        }
+        if (__atomic_load_n(&o->susp_ack, __ATOMIC_ACQUIRE) != req && aw_debug)
+            aw_log("SuspendThread: thread %u did not stop", (unsigned)o->tid);
+    }
+    pthread_mutex_unlock(&susp_lock);
+    return (DWORD)prev;
+}
+
+/* The context of a suspended thread, or the caller's own. A running thread has no stable context. */
+API(kernel32, BOOL, GetThreadContext, (HANDLE h, void *ctx))
+{
+    aw_object *o = thread_of(h);
+    if (!o || !ctx) {
+        aw_set_last_error(o ? 998 /* ERROR_NOACCESS */ : 6);
+        return FALSE;
+    }
+    if (o->tid == aw_current_tid()) {
+        aw_ctx_self(ctx);
+        return TRUE;
+    }
+    pthread_mutex_lock(&wait_lock);
+    int ok = o->suspended > 0 && __atomic_load_n(&o->susp_parked, __ATOMIC_ACQUIRE) && o->susp_ctx;
+    if (ok)
+        aw_ctx_get(ctx, o->susp_ctx);
+    pthread_mutex_unlock(&wait_lock);
+    if (!ok)
+        aw_set_last_error(31); /* ERROR_GEN_FAILURE */
+    return ok;
+}
+
+/* A suspended thread resumes at the changed context. The calling thread cannot change its own. */
+API(kernel32, BOOL, SetThreadContext, (HANDLE h, const void *ctx))
+{
+    aw_object *o = thread_of(h);
+    if (!o || !ctx) {
+        aw_set_last_error(o ? 998 : 6);
+        return FALSE;
+    }
+    pthread_mutex_lock(&wait_lock);
+    int ok = o->tid != aw_current_tid() && o->suspended > 0 &&
+             __atomic_load_n(&o->susp_parked, __ATOMIC_ACQUIRE) && o->susp_ctx && o->susp_live;
+    if (ok) {
+        aw_ctx_set(o->susp_ctx, ctx);
+        o->susp_dirty = 1;
+    }
+    pthread_mutex_unlock(&wait_lock);
+    if (!ok)
+        aw_set_last_error(31);
+    return ok;
+}
 
 API(kernel32, BOOL, GetExitCodeThread, (HANDLE h, DWORD *code))
 {
@@ -744,6 +948,7 @@ HANDLE aw_current_thread_handle(void)
             self_thread->thread = pthread_self();
             self_thread->tid = aw_current_tid();
             self_thread->refs = 1;
+            self_thread->running = 1;
         }
         self_thread->refs++;
         self_thread_handle = aw_handle_alloc(H_THREAD, self_thread);
@@ -934,15 +1139,23 @@ API(kernel32, HRESULT, SetThreadDescription, (HANDLE h, const WCHAR *d)) { retur
 API(kernel32, BOOL, SwitchToThread, (void)) { sched_yield(); return TRUE; }
 API(kernel32, DWORD, GetCurrentProcessorNumber, (void)) { return (DWORD)sched_getcpu(); }
 
+static double it_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
 API(kernel32, void, Sleep, (DWORD ms))
 {
+    double t0 = aw_itrace_on ? it_ms() : 0;
     if (ms == 0) {
         sched_yield();
-        return;
+    } else {
+        struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000L};
+        while (nanosleep(&ts, &ts) == -1 && errno == EINTR)
+            ;
     }
-    struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000L};
-    while (nanosleep(&ts, &ts) == -1 && errno == EINTR)
-        ;
+    ITRACE("sync: Sleep(%u) took %.2f ms, from %p", ms, it_ms() - t0, __builtin_return_address(0));
 }
 static DWORD wait_alertable(DWORD n, const HANDLE *hs, BOOL all, DWORD ms);
 API(kernel32, DWORD, SleepEx, (DWORD ms, BOOL alertable))
@@ -1017,17 +1230,29 @@ API(kernel32, HANDLE, CreateEventExW, (void *sa, const WCHAR *name, DWORD flags,
     free(n);
     return h;
 }
+/* OpenEvent: the named event of this process (CreateEvent with a name); a NULL name is invalid */
+static HANDLE open_event(const char *name)
+{
+    if (!name) {
+        aw_set_last_error(87); /* ERROR_INVALID_PARAMETER */
+        return NULL;
+    }
+    HANDLE h = find_named(H_EVENT, name);
+    aw_set_last_error(h ? 0 : 2); /* ERROR_FILE_NOT_FOUND */
+    return h;
+}
 API(kernel32, HANDLE, OpenEventA, (DWORD access, BOOL inherit, const char *name))
 {
-    HANDLE h = find_named(H_EVENT, name);
-    if (!h)
-        aw_set_last_error(2); /* ERROR_FILE_NOT_FOUND */
-    return h;
+    return open_event(name);
 }
 API(kernel32, HANDLE, OpenEventW, (DWORD access, BOOL inherit, const WCHAR *name))
 {
+    if (!name) {
+        aw_set_last_error(87);
+        return NULL;
+    }
     char *n = aw_w2u(name, -1);
-    HANDLE h = __aw_kernel32_OpenEventA(access, inherit, n);
+    HANDLE h = open_event(n);
     free(n);
     return h;
 }
@@ -1091,11 +1316,19 @@ API(kernel32, HANDLE, CreateMutexExW, (void *sa, const WCHAR *name, DWORD flags,
     free(n);
     return h;
 }
-API(kernel32, HANDLE, OpenMutexA, (DWORD access, BOOL inherit, const char *name))
+static HANDLE open_mutex(const char *name)
 {
     HANDLE h = find_named(H_MUTEX, name);
     if (!h)
-        aw_set_last_error(2);
+        aw_set_last_error(2); /* ERROR_FILE_NOT_FOUND, as Windows reports for a missing named mutex */
+    return h;
+}
+API(kernel32, HANDLE, OpenMutexA, (DWORD access, BOOL inherit, const char *name)) { return open_mutex(name); }
+API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name))
+{
+    char *n = aw_w2u(name, -1);
+    HANDLE h = open_mutex(n);
+    free(n);
     return h;
 }
 API(kernel32, HANDLE, OpenMutexW, (DWORD access, BOOL inherit, const WCHAR *name))
@@ -1246,6 +1479,33 @@ static int apc_pending_locked(DWORD tid)
     return 0;
 }
 
+/* queues an APC for thread `tid` from any thread (QueueUserAPC and the runtime's own completion
+ * routines, e.g. ReadFileEx); 0 when out of memory */
+int aw_apc_queue(DWORD tid, void(WINAPI *fn)(ULONG_PTR), ULONG_PTR arg)
+{
+    struct apc *a = calloc(1, sizeof *a);
+    if (!a)
+        return 0;
+    a->tid = tid;
+    a->fn = fn;
+    a->arg = arg;
+    pthread_mutex_lock(&wait_lock);
+    *apc_tail = a;
+    apc_tail = &a->next;
+    signal_all(); /* an alertable waiter re-checks its queue */
+    pthread_mutex_unlock(&wait_lock);
+    return 1;
+}
+
+/* non-zero when an APC is queued for thread `tid` */
+int aw_apc_pending(DWORD tid)
+{
+    pthread_mutex_lock(&wait_lock);
+    int r = apc_pending_locked(tid);
+    pthread_mutex_unlock(&wait_lock);
+    return r;
+}
+
 /* runs the APCs queued for thread `tid` (the calling thread), in order; returns how many ran */
 int aw_apc_run(DWORD tid)
 {
@@ -1278,7 +1538,17 @@ int aw_apc_run(DWORD tid)
 
 static DWORD wait_core(DWORD n, const HANDLE *hs, BOOL all, DWORD ms, int alertable);
 
-DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms) { return wait_core(n, hs, all, ms, 0); }
+DWORD aw_wait_multiple(DWORD n, const HANDLE *hs, BOOL all, DWORD ms)
+{
+    if (!aw_itrace_on)
+        return wait_core(n, hs, all, ms, 0);
+    double t0 = it_ms();
+    DWORD r = wait_core(n, hs, all, ms, 0);
+    double dt = it_ms() - t0;
+    if (dt > 2)
+        aw_itrace("sync: wait(%u handles, first %p, %d ms) -> %u after %.2f ms", n, n ? hs[0] : NULL, (int)ms, r, dt);
+    return r;
+}
 
 /* alertable waits: WAIT_IO_COMPLETION (192) after running the APCs that ended the wait. With n == 0
  * it is an alertable sleep (SleepEx). */
@@ -1444,17 +1714,8 @@ API(kernel32, DWORD, QueueUserAPC, (APCPROC fn, HANDLE thread, ULONG_PTR arg))
     }
     if (!fn)
         return aw_set_last_error(87), 0;
-    struct apc *a = calloc(1, sizeof *a);
-    if (!a)
+    if (!aw_apc_queue(tid, fn, arg))
         return aw_set_last_error(8), 0;
-    a->tid = tid;
-    a->fn = fn;
-    a->arg = arg;
-    pthread_mutex_lock(&wait_lock);
-    *apc_tail = a;
-    apc_tail = &a->next;
-    signal_all(); /* an alertable waiter re-checks its queue */
-    pthread_mutex_unlock(&wait_lock);
     return 1;
 }
 API(kernel32, DWORD, SignalObjectAndWait, (HANDLE sig, HANDLE wait, DWORD ms, BOOL alertable))
@@ -1526,10 +1787,14 @@ API(kernel32, void, EnterCriticalSection, (CRITICAL_SECTION * cs))
     if (c != 0) {
         if (c != 2)
             c = __sync_lock_test_and_set(w, 2);
+        double t0 = aw_itrace_on ? it_ms() : 0;
         while (c != 0) {
             futex_wait(w, 2, NULL);
             c = __sync_lock_test_and_set(w, 2);
         }
+        if (aw_itrace_on && it_ms() - t0 > 2)
+            aw_itrace("sync: EnterCriticalSection %p blocked %.2f ms (owner %lu), from %p", (void *)cs, it_ms() - t0,
+                      (unsigned long)(uintptr_t)cs->OwningThread, __builtin_return_address(0));
     }
     cs->OwningThread = (HANDLE)(uintptr_t)me;
     cs->RecursionCount = 1;
@@ -1608,12 +1873,16 @@ API(kernel32, void, AcquireSRWLockExclusive, (void **l))
     SRW *s = (SRW *)l;
     if (__sync_bool_compare_and_swap(&s->word, 0, 1))
         return;
+    double t0 = aw_itrace_on ? it_ms() : 0;
     for (;;) {
         int seq = SRW_SEQ(s); /* before the word (see srw_sleep) */
         int w = __atomic_load_n(&s->word, __ATOMIC_SEQ_CST);
         if (!(w & ~SRW_WAITERS)) {
-            if (__sync_bool_compare_and_swap(&s->word, w, w | 1))
+            if (__sync_bool_compare_and_swap(&s->word, w, w | 1)) {
+                if (aw_itrace_on && it_ms() - t0 > 2)
+                    aw_itrace("sync: SRW lock %p blocked %.2f ms, from %p", (void *)l, it_ms() - t0, __builtin_return_address(0));
                 return;
+            }
             continue;
         }
         srw_sleep(s, w, seq);
@@ -1694,8 +1963,9 @@ API(kernel32, void, WakeAllConditionVariable, (void **cv))
     if (CV_SLEEPERS(c))
         futex_wake((volatile int *)CV_SEQ(c), 0x7fffffff);
 }
-static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(void *), void *arg)
+static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(void *), void *arg, void *caller)
 {
+    double t0 = aw_itrace_on ? it_ms() : 0;
     CV *c = (CV *)cv;
     CV_SLEEP_ADD(c, 1);
     int seq = CV_SNAPSHOT(c);
@@ -1710,6 +1980,9 @@ static BOOL cv_wait(void **cv, DWORD ms, void (*unlock)(void *), void (*lock)(vo
     int timedout = r == -1 && errno == ETIMEDOUT;
     CV_SLEEP_ADD(c, -1);
     lock(arg);
+    if (aw_itrace_on && it_ms() - t0 > 2)
+        aw_itrace("sync: condition variable %p wait (%d ms) %.2f ms%s, from %p", (void *)cv, (int)ms, it_ms() - t0,
+                  timedout ? " timed out" : "", caller);
     if (timedout) {
         aw_set_last_error(1460); /* ERROR_TIMEOUT */
         return FALSE;
@@ -1727,19 +2000,30 @@ API(kernel32, BOOL, SleepConditionVariableCS, (void **cv, CRITICAL_SECTION *cs, 
 {
     int rec = cs->RecursionCount;
     cs->RecursionCount = 1;
-    BOOL r = cv_wait(cv, ms, cs_unlock, cs_lock, cs);
+    BOOL r = cv_wait(cv, ms, cs_unlock, cs_lock, cs, __builtin_return_address(0));
     cs->RecursionCount = rec;
     return r;
 }
 API(kernel32, BOOL, SleepConditionVariableSRW, (void **cv, void **srw, DWORD ms, ULONG flags))
 {
     if (flags & 1) /* CONDITION_VARIABLE_LOCKMODE_SHARED */
-        return cv_wait(cv, ms, srw_unlock_s, srw_lock_s, srw);
-    return cv_wait(cv, ms, srw_unlock_x, srw_lock_x, srw);
+        return cv_wait(cv, ms, srw_unlock_s, srw_lock_s, srw, __builtin_return_address(0));
+    return cv_wait(cv, ms, srw_unlock_x, srw_lock_x, srw, __builtin_return_address(0));
 }
 
 /* WaitOnAddress family */
+static BOOL wait_on_address(volatile void *addr, void *cmp, SIZE_T size, DWORD ms);
 API(kernel32, BOOL, WaitOnAddress, (volatile void *addr, void *cmp, SIZE_T size, DWORD ms))
+{
+    if (!aw_itrace_on)
+        return wait_on_address(addr, cmp, size, ms);
+    double t0 = it_ms();
+    BOOL r = wait_on_address(addr, cmp, size, ms);
+    if (it_ms() - t0 > 2)
+        aw_itrace("sync: WaitOnAddress %p (%d ms) %.2f ms, from %p", (void *)addr, (int)ms, it_ms() - t0, __builtin_return_address(0));
+    return r;
+}
+static BOOL wait_on_address(volatile void *addr, void *cmp, SIZE_T size, DWORD ms)
 {
     for (;;) {
         if (memcmp((const void *)addr, cmp, size))

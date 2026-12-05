@@ -1511,6 +1511,7 @@ int aw_hwnd_valid(HWND h);
 aw_win *aw_top_ancestor(aw_win *w);
 aw_win *aw_win_alloc(void);
 void aw_win_free(aw_win *w);
+void aw_user_obj_count(int delta); /* user32_sys.c: windows and menus alive (GetGuiResources) */
 int aw_window_kind(const aw_win *w);
 void aw_link_child(aw_win *parent, aw_win *w, HWND after);
 void aw_unlink_child(aw_win *w);

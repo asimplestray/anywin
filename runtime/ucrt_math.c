@@ -75,7 +75,9 @@ API(msvcrt, long long, llroundl, (double x)) { return llround(x); }
 /* legacy underscore names */
 API(msvcrt, int, _finite, (double x)) { return isfinite(x) != 0; }
 API(msvcrt, int, _isnan, (double x)) { return isnan(x) != 0; }
+API(msvcrt, int, _isnanf, (float x)) { return isnan(x) != 0; }
 API(msvcrt, double, _copysign, (double x, double y)) { return copysign(x, y); }
+API(msvcrt, float, _copysignf, (float x, float y)) { return copysignf(x, y); }
 API(msvcrt, double, _chgsign, (double x)) { return -x; }
 API(msvcrt, double, _nextafter, (double x, double y)) { return nextafter(x, y); }
 API(msvcrt, double, _logb, (double x)) { return logb(x); }
