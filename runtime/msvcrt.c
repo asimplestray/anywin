@@ -42,7 +42,7 @@ typedef struct aw_file {
     int _bufsiz;     /* 36 */
     char *_tmpfname; /* 40: glibc FILE* (runtime side) */
 } aw_file;
-_Static_assert(sizeof(aw_file) == 48, "msvcrt FILE layout");
+_Static_assert(sizeof(aw_file) == (AW_X86 ? 32 : 48), "msvcrt FILE layout");
 typedef aw_file aw_iob3[3];
 
 /* Streams outside _iob are msvcrt "_FILEX" objects: the FILE followed by a CRITICAL_SECTION.
@@ -66,7 +66,7 @@ void aw_file_delete(aw_file *f)
     free(f);
 }
 
-typedef void(AWCALL *SIGPROC)(int);
+typedef void(AWCDECL *SIGPROC)(int);
 #define AW_SIG_DFL ((SIGPROC)0)
 #define AW_SIG_IGN ((SIGPROC)1)
 #define AW_SIG_ERR ((SIGPROC)(intptr_t)-1)

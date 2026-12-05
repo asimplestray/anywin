@@ -43,6 +43,40 @@ API(kernel32, void *, DelayLoadFailureHook, (const char *dll, const char *proc))
     return NULL;
 }
 
+#if AW_X86
+/* _chkstk / _alloca_probe (x86): eax = bytes to allocate below the caller's esp. Probes each page
+ * down to the new top of stack, moves esp there and returns to the caller (the return address is
+ * moved down with it). Only eax and the flags change. */
+__asm__(".text\n"
+        ".globl __aw_ntdll__chkstk\n"
+        ".type __aw_ntdll__chkstk,@function\n"
+        "__aw_ntdll__chkstk:\n"
+        "\tpush %ecx\n"
+        "\tlea 8(%esp), %ecx\n"   /* esp of the caller once the return address is popped */
+        "\tsub %eax, %ecx\n"      /* new top of stack */
+        "\tsbb %eax, %eax\n"
+        "\tnot %eax\n"
+        "\tand %eax, %ecx\n"      /* wrapped below 0: 0 */
+        "\tmov %esp, %eax\n"
+        "\tand $-4096, %eax\n"
+        "1:\n"
+        "\tcmp %eax, %ecx\n"
+        "\tjb 2f\n"
+        "\tmov %ecx, %eax\n"
+        "\tpop %ecx\n"
+        "\txchg %eax, %esp\n"     /* eax = address of the return address */
+        "\tmov (%eax), %eax\n"
+        "\tjmp *%eax\n"
+        "2:\n"
+        "\tsub $0x1000, %eax\n"
+        "\ttest %eax, (%eax)\n"
+        "\tjmp 1b\n"
+        ".size __aw_ntdll__chkstk, .-__aw_ntdll__chkstk\n"
+        ".globl __aw_ntdll__alloca_probe\n.set __aw_ntdll__alloca_probe, __aw_ntdll__chkstk\n");
+extern char __aw_ntdll__chkstk[], __aw_ntdll__alloca_probe[];
+AW_EXPORT_ENTRY(ntdll, "_chkstk", __aw_ntdll__chkstk)
+AW_EXPORT_ENTRY(ntdll, "_alloca_probe", __aw_ntdll__alloca_probe)
+#else
 /* __chkstk: probe the stack down to rsp - rax (the frame size the caller is about to allocate)
  * without changing rsp. Preserves every register except r10, r11 and the flags. Pages above the
  * thread's StackLimit (TEB+0x10) are already usable on Linux (the kernel grows the stack on
@@ -85,3 +119,4 @@ AW_EXPORT_ENTRY(ntdll, "__chkstk", __aw_ntdll___chkstk)
 __asm__(".globl __aw_kernel32___chkstk\n.set __aw_kernel32___chkstk, __aw_ntdll___chkstk\n");
 extern char __aw_kernel32___chkstk[];
 AW_EXPORT_ENTRY(kernel32, "__chkstk", __aw_kernel32___chkstk)
+#endif

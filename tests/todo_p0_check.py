@@ -2,9 +2,8 @@
 # Usage: python3 -I todo_p0_check.py <work-dir> <app-log>   exit 0 PASS, 1 FAIL
 import os
 import struct
+import subprocess
 import sys
-
-from PIL import Image
 
 work, log = sys.argv[1], sys.argv[2]
 fails = []
@@ -88,8 +87,11 @@ check(sorted(set(titles)) == ['Alpha task', 'Buy oat milk'] and len(titles) >= 2
 def dark_pixels(path, box):
     if not os.path.exists(path):
         return -1
-    im = Image.open(path).convert('L').crop(box)
-    return sum(1 for v in im.get_flattened_data() if v < 110)
+    x0, y0, x1, y1 = box  # grey bytes of the box, read with ImageMagick (already needed for the shots)
+    px = subprocess.run(['magick', path, '-crop', '%dx%d+%d+%d' % (x1 - x0, y1 - y0, x0, y0), '+repage',
+                         '-grayscale', 'Rec601Luma', '-depth', '8', 'gray:-'],
+                        capture_output=True, check=True).stdout
+    return sum(1 for v in px if v < 110)
 
 
 n = dark_pixels(os.path.join(work, 'after_restart.png'), (12, 60, 780, 200))

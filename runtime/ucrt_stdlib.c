@@ -9,9 +9,9 @@
 #include <malloc.h>
 #include <time.h>
 
-extern char *WINAPI __aw_msvcrt_getenv(const char *name);
-extern char *WINAPI __aw_msvcrt__ctime64(const int64_t *t);
-extern int64_t WINAPI __aw_msvcrt__time64(int64_t *t);
+extern char *AWCDECL __aw_msvcrt_getenv(const char *name);
+extern char *AWCDECL __aw_msvcrt__ctime64(const int64_t *t);
+extern int64_t AWCDECL __aw_msvcrt__time64(int64_t *t);
 
 /* ---- getenv_s -------------------------------------------------------------------------- */
 
@@ -70,7 +70,8 @@ API(msvcrt, win_lldiv_t, lldiv, (int64_t a, int64_t b))
 
 /* ---- time / ctime ---------------------------------------------------------------------- */
 
-/* time_t is 64 bits: the old names are the 64-bit functions */
+/* x64: time_t is 64 bits, the old names are the 64-bit functions (x86: msvcrt_time_abi.c) */
+#if !AW_X86
 API(msvcrt, int64_t, time, (int64_t * t))
 {
     return __aw_msvcrt__time64(t);
@@ -80,6 +81,7 @@ API(msvcrt, char *, ctime, (const int64_t *t))
 {
     return __aw_msvcrt__ctime64(t);
 }
+#endif
 
 static __thread WCHAR wctime_buf[32];
 
@@ -95,10 +97,12 @@ API(msvcrt, WCHAR *, _wctime64, (const int64_t *t))
     return wctime_buf;
 }
 
+#if !AW_X86
 API(msvcrt, WCHAR *, _wctime, (const int64_t *t))
 {
     return __aw_msvcrt__wctime64(t);
 }
+#endif
 
 /* ---- _ftime64 --------------------------------------------------------------------------- */
 
@@ -239,8 +243,8 @@ static size_t clen(const char *s)
 #define PF_LEN aw_wcslen
 #include "ucrt_pathfn.h"
 
-void *WINAPI __aw_msvcrt__aligned_malloc(size_t size, size_t align);
-void *WINAPI __aw_msvcrt__aligned_realloc(void *p, size_t size, size_t align);
+void *AWCDECL __aw_msvcrt__aligned_malloc(size_t size, size_t align);
+void *AWCDECL __aw_msvcrt__aligned_realloc(void *p, size_t size, size_t align);
 
 /* ---- heap: the _base entries (the heap under malloc), _recalloc, _aligned_realloc ---------------- */
 API(msvcrt, void *, _malloc_base, (size_t n)) { return malloc(n); }
@@ -302,7 +306,7 @@ API(msvcrt, void *, _aligned_recalloc, (void *p, size_t n, size_t size, size_t a
 }
 
 /* ---- bsearch_s: the comparison gets a context pointer first ------------------------------------ */
-typedef int(AWCALL *CMPSPROC)(void *, const void *, const void *);
+typedef int(AWCDECL *CMPSPROC)(void *, const void *, const void *);
 API(msvcrt, void *, bsearch_s, (const void *key, const void *base, size_t n, size_t size, CMPSPROC cmp, void *ctx))
 {
     if (!cmp || (n && (!key || !base || !size))) {

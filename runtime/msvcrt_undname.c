@@ -1037,8 +1037,8 @@ char *aw_undname(const char *name, unsigned flags)
     return out;
 }
 
-typedef void *(AWCALL *UD_ALLOC)(size_t);
-typedef void(AWCALL *UD_FREE)(void *);
+typedef void *(AWCDECL *UD_ALLOC)(size_t);
+typedef void(AWCDECL *UD_FREE)(void *);
 
 /* char *__unDName(char *buffer, const char *mangled, int buflen, alloc, free, unsigned short flags).
  * With a NULL buffer the result is allocated with alloc; otherwise it is copied to buffer and cut

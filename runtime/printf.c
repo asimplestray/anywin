@@ -81,8 +81,24 @@ static void sb_fill(sbuf *b, char c, size_t cnt)
 
 /* ---- argument slots ------------------------------------------------------ */
 
+/* Windows varargs: every argument takes one 8-byte slot on x64. On x86 an int or a pointer takes
+ * 4 bytes and a 64-bit integer or a double 8, with no alignment padding. */
+#define SLOT ((int)sizeof(void *))
+
+/* an int, pointer or char argument (zero-extended on x86) */
 static uint64_t slot_u64(char **ap)
 {
+    uint64_t v = 0;
+    memcpy(&v, *ap, SLOT);
+    *ap += SLOT;
+    return v;
+}
+
+/* an integer argument of `bits` (64: an __int64 on x86 too) */
+static uint64_t slot_int(char **ap, int bits)
+{
+    if (bits != 64 || SLOT == 8)
+        return slot_u64(ap);
     uint64_t v;
     memcpy(&v, *ap, 8);
     *ap += 8;
@@ -93,7 +109,7 @@ static int32_t slot_i32(char **ap)
 {
     int32_t v;
     memcpy(&v, *ap, 4); /* low half of the slot; the upper bytes are not defined */
-    *ap += 8;
+    *ap += SLOT;
     return v;
 }
 
@@ -237,6 +253,9 @@ static const uint64_t pow10_u64[20] = {1ull,
  * the glibc fallback. Produces the sign followed by the digits, like snprintf does. */
 static int fmt_float_fixed(char *body, size_t cap, const struct spec *sp, double v)
 {
+#ifndef __SIZEOF_INT128__
+    return -1; /* x86: no 128-bit integers, glibc formats it */
+#else
     int prec = sp->prec < 0 ? 6 : sp->prec;
     if (prec > 9)
         return -1;
@@ -308,6 +327,7 @@ static int fmt_float_fixed(char *body, size_t cap, const struct spec *sp, double
         return -1;
     memcpy(body, w, n);
     return (int)n;
+#endif
 }
 
 static void fmt_float(sbuf *b, const struct spec *sp, double v, int conv, int legacy)
@@ -542,9 +562,12 @@ static char *format_engine(const char *f, char *ap, int legacy, sbuf *b, size_t 
                 sp.bits = 32;
                 f += 3;
             } else if (f[0] == 'I') {
-                sp.bits = 64;
+                sp.bits = 8 * SLOT; /* pointer-sized */
                 f++;
-            } else if (f[0] == 'z' || f[0] == 't' || f[0] == 'j') {
+            } else if (f[0] == 'z' || f[0] == 't') {
+                sp.bits = 8 * SLOT;
+                f++;
+            } else if (f[0] == 'j') {
                 sp.bits = 64;
                 f++;
             } else if (f[0] == 'w') {
@@ -561,16 +584,16 @@ static char *format_engine(const char *f, char *ap, int legacy, sbuf *b, size_t 
         switch (conv) {
         case 'd':
         case 'i':
-            fmt_int(b, &sp, slot_u64(&ap), 1, conv);
+            fmt_int(b, &sp, slot_int(&ap, sp.bits), 1, conv);
             break;
         case 'u':
         case 'o':
         case 'x':
         case 'X':
-            fmt_int(b, &sp, slot_u64(&ap), 0, conv);
+            fmt_int(b, &sp, slot_int(&ap, sp.bits), 0, conv);
             break;
         case 'p':
-            sp.prec = 16;
+            sp.prec = 2 * SLOT;
             sp.zero = 0;
             fmt_int(b, &sp, slot_u64(&ap), 0, 'p');
             break;

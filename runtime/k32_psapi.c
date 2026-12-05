@@ -65,7 +65,7 @@ API(kernel32, BOOL, K32GetModuleInformation, (HANDLE process, HMODULE h, void *i
 {
     if (!own_process(process))
         return FALSE;
-    if (!info || cb < 24) {
+    if (!info || cb < 3 * sizeof(void *)) { /* MODULEINFO: 24 bytes on x64, 12 on x86 */
         aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
         return FALSE;
     }
@@ -81,10 +81,11 @@ API(kernel32, BOOL, K32GetModuleInformation, (HANDLE process, HMODULE h, void *i
             uint8_t *p = base;
             uint32_t pe = *(uint32_t *)(p + 0x3c);
             uint32_t entry = *(uint32_t *)(p + pe + 24 + 16); /* AddressOfEntryPoint */
-            memset(info, 0, 24);
+            const size_t P = sizeof(void *); /* MODULEINFO: base, size, entry point */
+            memset(info, 0, 3 * P);
             *(void **)info = base;
-            *(DWORD *)((char *)info + 8) = v[i].size;
-            *(void **)((char *)info + 16) = entry ? p + entry : NULL;
+            *(DWORD *)((char *)info + P) = v[i].size;
+            *(void **)((char *)info + 2 * P) = entry ? p + entry : NULL;
             ok = TRUE;
             break;
         }
@@ -125,10 +126,18 @@ API(kernel32, DWORD, K32GetModuleBaseNameA, (HANDLE process, HMODULE h, char *bu
 }
 
 /* PERFORMANCE_INFORMATION (104 bytes), sizes in pages */
-API(kernel32, BOOL, K32GetPerformanceInfo, (void *out, DWORD cb))
+/* PERFORMANCE_INFORMATION: 104 bytes on x64, 56 on x86 */
+typedef struct {
+    DWORD cb;
+    SIZE_T q[10]; /* CommitTotal .. PageSize */
+    DWORD HandleCount, ProcessCount, ThreadCount;
+} perf_info;
+_Static_assert(sizeof(perf_info) == (AW_X86 ? 56 : 104), "PERFORMANCE_INFORMATION");
+
+API(kernel32, BOOL, K32GetPerformanceInfo, (perf_info *out, DWORD cb))
 {
-    if (!out || cb < 104) {
-        aw_set_last_error(cb < 104 ? 24 /* ERROR_BAD_LENGTH */ : ERR_INVALID_PARAMETER);
+    if (!out || cb < sizeof(perf_info)) {
+        aw_set_last_error(cb < sizeof(perf_info) ? 24 /* ERROR_BAD_LENGTH */ : ERR_INVALID_PARAMETER);
         return FALSE;
     }
     struct sysinfo si;
@@ -152,9 +161,9 @@ API(kernel32, BOOL, K32GetPerformanceInfo, (void *out, DWORD cb))
         }
         fclose(f);
     }
-    uint64_t *q = (uint64_t *)((char *)out + 8);
-    memset(out, 0, 104);
-    *(DWORD *)out = 104;
+    SIZE_T *q = out->q;
+    memset(out, 0, sizeof *out);
+    out->cb = sizeof *out;
     q[0] = (total - avail) + (swap - swapfree); /* CommitTotal */
     q[1] = total + swap;                        /* CommitLimit */
     q[2] = q[0];                                /* CommitPeak */
@@ -174,9 +183,9 @@ API(kernel32, BOOL, K32GetPerformanceInfo, (void *out, DWORD cb))
                 procs++;
         closedir(d);
     }
-    *(DWORD *)((char *)out + 88) = procs * 64;  /* HandleCount: not known, an estimate */
-    *(DWORD *)((char *)out + 92) = procs;       /* ProcessCount */
-    *(DWORD *)((char *)out + 96) = (DWORD)si.procs; /* ThreadCount */
+    out->HandleCount = procs * 64; /* not known, an estimate */
+    out->ProcessCount = procs;
+    out->ThreadCount = (DWORD)si.procs;
     return TRUE;
 }
 

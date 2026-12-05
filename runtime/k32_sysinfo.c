@@ -226,11 +226,13 @@ API(kernel32, DWORD, PssQuerySnapshot, (void *snap, DWORD cls, void *buf, DWORD 
         uint8_t *p = buf;
         memset(p, 0, 128);
         *(DWORD *)(p + 0) = 259; /* ExitStatus: STILL_ACTIVE */
-        *(void **)(p + 8) = aw_teb_current() ? *(void **)((uint8_t *)aw_teb_current() + 0x60) : NULL;
-        *(DWORD *)(p + 16) = 1;  /* AffinityMask */
-        *(LONG *)(p + 24) = 8;   /* BasePriority */
-        *(DWORD *)(p + 28) = s->pid;
-        *(DWORD *)(p + 32) = (DWORD)getppid();
+        /* PROCESS_BASIC_INFORMATION: pointer-sized fields after ExitStatus */
+        const size_t P = sizeof(void *);
+        *(void **)(p + P) = aw_teb_current() ? *(void **)((uint8_t *)aw_teb_current() + AW_TEB_PEB) : NULL;
+        *(ULONG_PTR *)(p + 2 * P) = 1; /* AffinityMask */
+        *(LONG *)(p + 3 * P) = 8;      /* BasePriority */
+        *(ULONG_PTR *)(p + 4 * P) = s->pid;
+        *(ULONG_PTR *)(p + 5 * P) = (ULONG_PTR)getppid();
         return 0;
     }
     case 1:

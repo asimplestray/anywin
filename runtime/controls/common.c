@@ -95,9 +95,11 @@ void ctl_wfree(WCHAR *s)
 /* ------------------------------------------------------------------ */
 /* per-window state                                                    */
 /* ------------------------------------------------------------------ */
+/* the state is also found while the control gets WM_DESTROY / WM_NCDESTROY (the window is marked
+ * destroyed by then, and GetWindowLongPtr no longer sees it), so it can be released */
 void *ctl_get(HWND hwnd)
 {
-    return (void *)(intptr_t)__aw_user32_GetWindowLongPtrW(hwnd, CTL_OFF_STATE);
+    return (void *)(intptr_t)aw_dying_window_ptr(hwnd, CTL_OFF_STATE, 0, 0);
 }
 
 void *ctl_alloc(HWND hwnd, size_t size)
@@ -113,7 +115,7 @@ void ctl_free(HWND hwnd)
 {
     void *p = ctl_get(hwnd);
     free(p);
-    __aw_user32_SetWindowLongPtrW(hwnd, CTL_OFF_STATE, 0);
+    aw_dying_window_ptr(hwnd, CTL_OFF_STATE, 1, 0);
 }
 
 static HFONT ctl_default_font(void)
@@ -447,4 +449,5 @@ void aw_controls_register(void)
     reg_class("SysListView32", aw_listview_proc, 0, 1);
     reg_class("SysHeader32", aw_header_proc, 0, 1);
     reg_class("SysTreeView32", aw_treeview_proc, 0, 1);
+    reg_class("SysTabControl32", aw_tab_proc, CS_HREDRAW | CS_VREDRAW, 1);
 }

@@ -60,14 +60,14 @@ typedef struct {
     DWORD flags;
     HWND target;
 } RAWINPUTDEVICE_L;
-_Static_assert(sizeof(RAWINPUTDEVICE_L) == 16, "RAWINPUTDEVICE");
+_Static_assert(sizeof(RAWINPUTDEVICE_L) == (AW_X86 ? 12 : 16), "RAWINPUTDEVICE");
 
 typedef struct {
     DWORD type, size;
     HANDLE device;
     WPARAM wparam;
 } RAWINPUTHEADER_L;
-_Static_assert(sizeof(RAWINPUTHEADER_L) == 24, "RAWINPUTHEADER");
+_Static_assert(sizeof(RAWINPUTHEADER_L) == (AW_X86 ? 16 : 24), "RAWINPUTHEADER");
 
 typedef struct {
     USHORT flags, pad;
@@ -92,13 +92,13 @@ typedef struct {
         RAWKEYBOARD_L keyboard;
     } data;
 } RAWINPUT_L;
-_Static_assert(sizeof(RAWINPUT_L) == 48, "RAWINPUT");
+_Static_assert(sizeof(RAWINPUT_L) == (AW_X86 ? 40 : 48), "RAWINPUT");
 
 typedef struct {
     HANDLE device;
     DWORD type;
 } RAWINPUTDEVICELIST_L;
-_Static_assert(sizeof(RAWINPUTDEVICELIST_L) == 16, "RAWINPUTDEVICELIST");
+_Static_assert(sizeof(RAWINPUTDEVICELIST_L) == (AW_X86 ? 8 : 16), "RAWINPUTDEVICELIST");
 
 /* the two devices: handles that cannot be mistaken for window or kernel handles */
 #define DEV_MOUSE ((HANDLE)(uintptr_t)0x52494d30u)    /* "RIM0" */

@@ -31,12 +31,12 @@ typedef struct {
 #define WS_MSG_DONTROUTE 4
 #define WS_MSG_PARTIAL 0x8000
 
-/* OVERLAPPED: Internal +0, InternalHigh +8, hEvent +24 */
+/* OVERLAPPED: Internal, InternalHigh, hEvent (AW_OV_*) */
 static void ov_complete(void *ov, DWORD bytes)
 {
-    *(uint64_t *)((char *)ov + 0) = 0;
-    *(uint64_t *)((char *)ov + 8) = bytes;
-    HANDLE ev = *(HANDLE *)((char *)ov + 24);
+    AW_OV_STATUS(ov) = 0;
+    AW_OV_BYTES(ov) = bytes;
+    HANDLE ev = AW_OV_EVENT(ov);
     if (ev)
         __aw_kernel32_SetEvent((HANDLE)((uintptr_t)ev & ~(uintptr_t)1));
 }
@@ -412,6 +412,8 @@ API(iphlpapi, ULONG, GetAdaptersAddresses, (ULONG family, ULONG flags, void *res
     (void)reserved;
     if (!size)
         return 87;
+    if (AW_X86) /* the records below use the x64 layout; x86 has none yet: no adapters */
+        return 232; /* ERROR_NO_DATA */
     if (family != 0 && family != WS2_AF_INET && family != WS2_AF_INET6)
         return 87;
     struct nic *nics = collect_nics((int)family);
@@ -636,6 +638,8 @@ API(dnsapi, LONG, DnsQuery_W, (const WCHAR *name, WORD type, DWORD options, void
 {
     (void)options;
     (void)extra;
+    if (AW_X86) /* DNS_RECORD is written in the x64 layout; x86 not yet */
+        return 9501; /* DNS_INFO_NO_RECORDS */
     if (reserved)
         *reserved = NULL;
     if (!result)

@@ -26,13 +26,13 @@ typedef struct aw_file {
 } aw_file;
 
 extern char *aw_format_alloc(const char *f, char *ap, int legacy, size_t *out_len);
-extern aw_file *WINAPI __aw_msvcrt_fopen(const char *path, const char *mode);
-extern aw_file *WINAPI __aw_msvcrt__wfopen(const WCHAR *path, const WCHAR *mode);
-extern char *WINAPI __aw_msvcrt_strerror(int err);
-extern int WINAPI __aw_msvcrt__vsnwprintf(WCHAR *buf, size_t cap, const WCHAR *fmt, char *ap);
+extern aw_file *AWCDECL __aw_msvcrt_fopen(const char *path, const char *mode);
+extern aw_file *AWCDECL __aw_msvcrt__wfopen(const WCHAR *path, const WCHAR *mode);
+extern char *AWCDECL __aw_msvcrt_strerror(int err);
+extern int AWCDECL __aw_msvcrt__vsnwprintf(WCHAR *buf, size_t cap, const WCHAR *fmt, char *ap);
 extern int __aw_msvcrt__fmode;
-extern void *WINAPI __aw_msvcrt__fdopen(int fd, const char *mode);
-extern aw_file *WINAPI __aw_msvcrt___acrt_iob_func(unsigned idx);
+extern void *AWCDECL __aw_msvcrt__fdopen(int fd, const char *mode);
+extern aw_file *AWCDECL __aw_msvcrt___acrt_iob_func(unsigned idx);
 
 #define AW_IOREAD 0x1
 #define AW_IOWRT 0x2

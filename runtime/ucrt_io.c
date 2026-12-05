@@ -24,14 +24,14 @@ extern aw_object *aw_object_new(int type);
 extern void aw_obj_set_fd(aw_object *o, int fd);
 extern int *aw_obj_console(aw_object *o);
 extern BOOL WINAPI __aw_kernel32_CloseHandle(HANDLE h);
-extern int *WINAPI __aw_msvcrt___doserrno(void);
-extern int WINAPI __aw_msvcrt__open(const char *path, int oflag, int pmode);
-extern int WINAPI __aw_msvcrt__wopen(const WCHAR *path, int oflag, int pmode);
-extern int WINAPI __aw_msvcrt__stat64(const char *path, void *out);
-extern int WINAPI __aw_msvcrt__wstat64(const WCHAR *path, void *out);
-extern int WINAPI __aw_msvcrt__fstat64(int fd, void *out);
+extern int *AWCDECL __aw_msvcrt___doserrno(void);
+extern int AWCDECL __aw_msvcrt__open(const char *path, int oflag, int pmode);
+extern int AWCDECL __aw_msvcrt__wopen(const WCHAR *path, int oflag, int pmode);
+extern int AWCDECL __aw_msvcrt__stat64(const char *path, void *out);
+extern int AWCDECL __aw_msvcrt__wstat64(const WCHAR *path, void *out);
+extern int AWCDECL __aw_msvcrt__fstat64(int fd, void *out);
 extern int __aw_msvcrt__fmode;
-extern int WINAPI __aw_msvcrt__getch(void);
+extern int AWCDECL __aw_msvcrt__getch(void);
 
 #define MAXFD 8192
 static HANDLE fd_handle[MAXFD];
@@ -58,15 +58,15 @@ typedef struct {
     unsigned char osfile;   /* 0x08 */
     char pipech;            /* 0x09 */
     int lockinitflag;       /* 0x0c */
-    unsigned char lock[40]; /* 0x10 CRITICAL_SECTION */
+    unsigned char lock[AW_X86 ? 24 : 40]; /* 0x10 CRITICAL_SECTION (x86: 0x0c) */
     char textmode;          /* 0x38 */
     char pipech2[2];        /* 0x39 */
-    int64_t startpos;       /* 0x40 */
+    LONGLONG startpos;      /* 0x40 */
     int utf8translations;   /* 0x48 */
     char dbcsBuffer;        /* 0x4c */
     int dbcsBufferUsed;     /* 0x50 */
 } aw_ioinfo;
-_Static_assert(sizeof(aw_ioinfo) == 0x58, "msvcrt ioinfo size");
+_Static_assert(sizeof(aw_ioinfo) == (AW_X86 ? 0x40 : 0x58), "msvcrt ioinfo size");
 typedef aw_ioinfo *aw_pioinfo_tab[64];
 typedef aw_ioinfo aw_badioinfo_arr[32];
 
@@ -661,7 +661,7 @@ struct win_stat32i64 {
     int16_t pad;
     uint32_t st_rdev;
     uint32_t pad2;
-    int64_t st_size;
+    LONGLONG st_size;
     int32_t w_atime, w_mtime, w_ctime;
 };
 _Static_assert(sizeof(struct win_stat32i64) == 48, "struct _stat32i64");

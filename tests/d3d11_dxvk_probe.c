@@ -8,6 +8,10 @@
  * directory (or 20 s pass) so that the test can capture the window.  Prints "ok" / "FAIL" lines and a
  * summary; exit 0 when every check passes.
  *
+ * Built for x86-64 and for x86 (PE32, DXVK's 32-bit DLLs).  D3D11_PROBE_NO_PRESENT=1 (a display that cannot
+ * present: a private Xvfb has no DRI3 and the 32-bit hardware drivers need it): the Present results are
+ * not checked; the rendering and the back-buffer read-back still are.
+ *
  * "d3d11_dxvk.exe bench [frames [draws]]" is the benchmark mode used by tests/bench_d3d11.py (the same exe
  * under anywin and under Wine): it prints "first frame" once the first frame is presented, then renders and
  * presents `frames` frames of `draws` constant-buffer updates and draws each, sync interval 0, between
@@ -243,7 +247,10 @@ static void frame_and_check(const char *what)
     int mr = px[2] & 0xff, mg = px[2] >> 8 & 0xff, mb = px[2] >> 16 & 0xff;
     CHECK(mr > 30 && mg > 30 && mb > 30 && !px_near(px[2], 0, 0, 64), "%s: middle is a mix of the three", what);
     HRESULT hr = IDXGISwapChain_Present(sc, 1, 0);
-    CHECK(SUCCEEDED(hr), "%s: Present -> 0x%08lx", what, (unsigned long)hr);
+    if (getenv("D3D11_PROBE_NO_PRESENT") && *getenv("D3D11_PROBE_NO_PRESENT") == '1')
+        printf("skip %s: Present -> 0x%08lx (this display cannot present)\n", what, (unsigned long)hr);
+    else
+        CHECK(SUCCEEDED(hr), "%s: Present -> 0x%08lx", what, (unsigned long)hr);
 }
 
 static ID3D11Buffer *g_cb;

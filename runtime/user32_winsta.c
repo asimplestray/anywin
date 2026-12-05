@@ -16,8 +16,8 @@
 #define DESKTOP_HANDLE ((HANDLE)(uintptr_t)0x58)
 
 const char *aw_clip_registered_name(UINT id);                       /* user32_clip.c */
-int WINAPI __aw_msvcrt_vsnprintf(char *buf, size_t cap, const char *fmt, char *ap);
-int WINAPI __aw_msvcrt___stdio_common_vswprintf(uint64_t options, WCHAR *buf, size_t count, const WCHAR *fmt,
+int AWCDECL __aw_msvcrt_vsnprintf(char *buf, size_t cap, const char *fmt, char *ap);
+int AWCDECL __aw_msvcrt___stdio_common_vswprintf(uint64_t options, WCHAR *buf, size_t count, const WCHAR *fmt,
                                                void *locale, char *ap);
 
 API(user32, HANDLE, GetProcessWindowStation, (void)) { return WINSTA_HANDLE; }

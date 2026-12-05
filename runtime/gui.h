@@ -118,6 +118,7 @@ void plat_window_move(uint32_t win, int x, int y, int w, int h);  /* screen coor
 void plat_window_set_title(uint32_t win, const char *utf8);
 void plat_window_set_icon(uint32_t win, const uint32_t *argb, int w, int h); /* argb 0xAARRGGBB */
 void plat_window_set_resizable(uint32_t win, int resizable);
+void plat_window_set_size_limits(uint32_t win, int minw, int minh, int maxw, int maxh); /* 0: no limit */
 void plat_window_activate(uint32_t win);            /* raise + ask WM/X server for focus */
 void plat_window_minimize(uint32_t win);
 void plat_window_maximize(uint32_t win, int on);
@@ -192,6 +193,8 @@ aw_font *font_open(const char *face, int lfheight, int width, int weight, int it
 const aw_font_metrics *font_metrics(aw_font *f);
 const aw_glyph *font_glyph(aw_font *f, uint32_t codepoint);  /* never NULL */
 int  font_advance(aw_font *f, uint32_t codepoint);
+/* normalized family names font_open substitutes for an aliased Windows face; 0 = no alias */
+int  font_alias_chain(const char *face, const char **chain, int max);
 
 /* ======================================================================
  * GDI internals for user32 / controls (gdi*.c).
@@ -217,6 +220,9 @@ aw_font *gdi_dc_font(HDC hdc);           /* font currently selected in the DC */
  * clipping and coordinate mapping.  Used for icons/cursors. */
 void gdi_draw_argb(HDC hdc, int x, int y, int w, int h, const uint32_t *argb, int sw, int sh);
 aw_surface *gdi_bitmap_surface(HBITMAP bmp); /* pixels of a bitmap (NULL if invalid) */
+/* LoadImage(IMAGE_BITMAP): RT_BITMAP resource (id or UTF-16 name) or, from_file, a .bmp file
+ * (Windows path, UTF-8); dib_section: LR_CREATEDIBSECTION (a 32 bpp DIB section).  gdi_dib.c */
+HBITMAP gdi_load_bitmap(HINSTANCE hi, const void *name, int from_file, int dib_section);
 
 /* ======================================================================
  * user32 internals (user32*.c)

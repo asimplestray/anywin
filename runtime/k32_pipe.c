@@ -88,13 +88,13 @@ static HANDLE new_file_handle(int fd, int inherit)
 }
 
 /* ---- anonymous pipes ----------------------------------------------------------- */
-/* SECURITY_ATTRIBUTES, x64: nLength, lpSecurityDescriptor, bInheritHandle at +16 */
+/* SECURITY_ATTRIBUTES: nLength, lpSecurityDescriptor, bInheritHandle (+16 on x64, +8 on x86) */
 API(kernel32, BOOL, CreatePipe, (HANDLE * rd, HANDLE * wr, void *sa, DWORD size))
 {
     (void)size;
     if (!rd || !wr)
         return fail(ERR_INVALID_PARAMETER), FALSE;
-    int inherit = sa ? *(const int *)((const char *)sa + 16) != 0 : 0;
+    int inherit = sa ? *(const int *)((const char *)sa + 2 * sizeof(void *)) != 0 : 0;
     int fds[2];
     if (pipe2(fds, inherit ? 0 : O_CLOEXEC) != 0)
         return fail_errno(), FALSE;

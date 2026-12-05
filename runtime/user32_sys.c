@@ -248,47 +248,6 @@ API(dwmapi, HRESULT, DwmGetColorizationColor, (DWORD *color, BOOL *opaque))
     return 0;
 }
 
-/* ---- accelerator tables ------------------------------------------------- */
-/* ACCEL is 6 bytes on Windows (fVirt, key, cmd) with no padding */
-typedef struct __attribute__((packed)) { BYTE fVirt; WORD key; WORD cmd; } ACCEL_W;
-struct accel_table { int count; ACCEL_W entries[]; };
-
-API(user32, HACCEL, CreateAcceleratorTableW, (ACCEL_W * entries, int count))
-{
-    if (count <= 0 || !entries) {
-        aw_set_last_error(87);
-        return NULL;
-    }
-    struct accel_table *t = malloc(sizeof *t + (size_t)count * sizeof(ACCEL_W));
-    if (!t) {
-        aw_set_last_error(8);
-        return NULL;
-    }
-    t->count = count;
-    memcpy(t->entries, entries, (size_t)count * sizeof(ACCEL_W));
-    aw_set_last_error(0);
-    return (HACCEL)t;
-}
-
-API(user32, BOOL, DestroyAcceleratorTable, (HACCEL table))
-{
-    if (!table) {
-        aw_set_last_error(6);
-        return FALSE;
-    }
-    free(table);
-    return TRUE;
-}
-
-/* Keyboard translation is not performed: the message always reaches the window procedure. */
-API(user32, int, TranslateAcceleratorW, (HWND hwnd, HACCEL table, void *msg))
-{
-    (void)hwnd;
-    (void)table;
-    (void)msg;
-    return 0;
-}
-
 /* ---- SystemParametersInfo ----------------------------------------------- */
 /* LOGFONTW, x64 layout */
 typedef struct {

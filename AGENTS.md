@@ -39,6 +39,11 @@ Correctness comes first within each goal. A faster program that runs wrongly is 
   `*_probe.c` pairs).
 - **Keep the static path working.** Any change to the runtime must still build and run the static
   ELF path. A feature that only works through a dynamic exception must say so explicitly.
+- **Keep both runtimes building.** The runtime is compiled twice: x86-64 and x86 (`-m32`). Win32
+  structures that hold pointers, handles, `WPARAM`/`LPARAM`/`SIZE_T` or 64-bit members have a
+  different layout on x86: use real struct definitions or pointer-sized offsets, never raw x64
+  offsets, and give stdcall exports their exact Win32 argument sizes. Files that are x64-only are
+  listed in `runtime/SCOPED_SRCS32_EXCLUDE`, x86-only ones in `runtime/SCOPED_SRCS32`.
 - **Do not add new runtime dependencies** (libraries linked, dlopened or required from the host)
   without an entry in the exceptions table below.
 
@@ -51,7 +56,7 @@ alternative was tried and is unsuitable for performance.
 | Exception | What is dynamic | Why | Status |
 |---|---|---|---|
 | OpenGL programs (any module importing `opengl32`) | libc (glibc), `libGL.so.1` and `libX11.so.6` via `dlopen` at run time; `libGL` then loads the host GPU driver | The GPU driver exists only as a host shared library, and GLX needs a real Xlib connection. `--static` makes GL fail cleanly. This exception's own cost is not measured separately; the Geometry Dash figures in README include it. | Open. See below. |
-| Vulkan programs, incl. Direct3D through DXVK's DLLs (any module that refers to `vulkan-1.dll`) | libc (glibc), `libvulkan.so.1` and `libxcb.so.1` via `dlopen` at run time; the host loader then loads the host's Vulkan drivers | The GPU driver exists only as a host shared library (a Vulkan ICD behind the host loader). The static alternative was tried: a `--static` relink has no Vulkan at all (`VK_ERROR_INITIALIZATION_FAILED`, D3D11 device creation fails, 0 frames; checked by `tests/vulkan_1.sh`). Measured cost of the dynamic part (glibc, ld.so, libm, libvulkan, libxcb + libXau/libXdmcp): 3.4 MB RSS, 0.8 MB PSS; `tests/bench_d3d11.py` shows the whole program still below Wine on memory, CPU, size and startup. | Open. See below. |
+| Vulkan programs, incl. Direct3D through DXVK's DLLs (any module that refers to `vulkan-1.dll`), x86-64 and x86 (PE32, i386 ELF) | libc (glibc), `libvulkan.so.1` and `libxcb.so.1` via `dlopen` at run time (the 32-bit builds of the same libraries for an x86 program); the host loader then loads the host's Vulkan drivers | The GPU driver exists only as a host shared library (a Vulkan ICD behind the host loader). The static alternative was tried: a `--static` relink has no Vulkan at all, on x86-64 and on x86 (`VK_ERROR_INITIALIZATION_FAILED`, D3D11 device creation fails, 0 frames; checked by `tests/vulkan_1.sh`). Measured cost of the dynamic part on x86-64 (glibc, ld.so, libm, libvulkan, libxcb + libXau/libXdmcp): 3.4 MB RSS, 0.8 MB PSS; `tests/bench_d3d11.py` shows the whole program still below Wine on memory, CPU, size and startup. The x86 path adds nothing to the exception: the same libraries, 32-bit, and a structure conversion in the runtime (Win32 x86 aligns 64-bit members to 8, the host's i386 libvulkan to 4; `runtime/vulkan_conv32.c`). Measured once on x86 (DXVK 3.2 D3D11 probe, GeForce GTX 1650, real display, 3 s after the first frame): 127 MB RSS / 127 MB PSS, one process, 16.9 MB ELF, against 256 MB RSS / 173 MB PSS for the x86-64 build of the same probe. Not measured on x86: a Wine comparison, the dynamic part alone, other GPUs. The generated x86 thunks and structure descriptors add about 200 kB to every x86 program (x86-64: 80 kB), also those that never use Vulkan. | Open. See below. |
 | Steam API programs (relinked with `--steam`) | libc (glibc), plus `steamclient.so` and the host libraries it pulls in, via `dlopen` at run time | The Steam client exists only as the host `steamclient.so`. The game keeps its own `steam_api64.dll` (embedded like any DLL); `--steam` links `build/libanywin_steam.o`, the `steamclient64.dll` that DLL loads, which converts each interface call between the MSVC and SysV C++ ABIs (tables generated from every public Steamworks SDK by `tools/steam/gen_steam_abi.py`) and forwards it to the client, so authentication and every ownership, identity and language answer are the client's. Calling `dlopen` from the static-libc runtime would load a second libc (and the client's own host C++ runtime) into the process, which this project rejects; a `--static` build tells the game that Steam is not running. Without `--steam` nothing of the bridge is linked, the program stays static and Steam is not running for it. | Open. The bridge object adds about 135 kB of code and tables to a `--steam` program and nothing to any other. Measured with the earlier bridge and the same client (GD 2.2 + Geode, 5 runs, AMD Radeon under Xvfb): the real `steamclient.so` adds 27,488 kB RSS / 15,782 kB PSS and the client's init adds 26-35 ms to startup; all Steam client threads are idle at the menu. Not measured: the current bridge with a real client, other GPUs/drivers, and a Wine comparison of the `--steam` path. |
 
 Known work to keep the exception minimal:
@@ -66,6 +71,13 @@ Known work to keep the exception minimal:
 - Vulkan: the same libc question as for GL (the host's Vulkan drivers link against the host libc).
   `libxcb` is only the connection the driver presents through; it could go if the drivers accepted the
   runtime's own X11 wire client, which they do not.
+- Vulkan on x86: not offered are the extensions whose structures the converter cannot handle (unions that
+  need a selector: `VK_KHR_acceleration_structure` and the ray tracing extensions built on it,
+  `VK_EXT_descriptor_buffer`, `VK_EXT_descriptor_heap`, `VK_EXT_device_generated_commands`, the NV cluster
+  and partitioned acceleration structures; `tools/gen_vk_thunks.py` lists them). DXVK falls back to descriptor
+  sets. `tests/vulkan_1.sh` and `tests/d3d11_dxvk.sh` need a real display (`ANYWIN_VK_DISPLAY`) to present
+  from an x86 program: lavapipe has no 32-bit build and the 32-bit hardware drivers need DRI3, which a private
+  Xvfb lacks.
 - Steam: `steamclient.so` is mandatory, Valve ships only a host shared object. The libc dynamic
   link is required to `dlopen` the client (a program that uses OpenGL is dynamic already). A
   static-libc + `dlopen` experiment remains; the client `dlopen` itself has no static alternative.
@@ -73,7 +85,8 @@ Known work to keep the exception minimal:
 ## Build, test and measure
 
 ```sh
-make                                      # build/anywin and build/libanywin.o
+make                                      # build/anywin, build/libanywin.o (x86-64 runtime) and,
+                                          # when a 32-bit libc.a exists, build/libanywin32.o (x86)
 make test                                 # relink and run every tests/*.exe
 tests/no_overfit.sh                       # app-specific audit of runtime/
 make coverage                             # regenerate docs/COVERAGE.md and badges

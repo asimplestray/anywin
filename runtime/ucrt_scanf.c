@@ -90,8 +90,8 @@ static int fchar(const struct fmt *f, size_t i)
 static void *next_ptr(char **ap)
 {
     void *p;
-    memcpy(&p, *ap, 8);
-    *ap += 8;
+    memcpy(&p, *ap, sizeof p);
+    *ap += sizeof(void *); /* one slot: 8 bytes on x64, 4 on x86 */
     return p;
 }
 
@@ -99,7 +99,7 @@ static unsigned next_u32(char **ap)
 {
     unsigned v;
     memcpy(&v, *ap, 4);
-    *ap += 8;
+    *ap += sizeof(void *);
     return v;
 }
 

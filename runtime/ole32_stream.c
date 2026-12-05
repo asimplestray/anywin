@@ -284,21 +284,31 @@ static HRESULT WINAPI st_lock(void *This, uint64_t off, uint64_t cb, DWORD type)
     return STG_E_INVALIDFUNCTION; /* memory streams cannot lock regions */
 }
 
-/* STATSTG on x64: pwcsName 0, type 8, cbSize 16, mtime 24, ctime 32, atime 40, grfMode 48,
- * grfLocksSupported 52, clsid 56, grfStateBits 72, reserved 76 (80 bytes) */
-static HRESULT WINAPI st_stat(void *This, uint8_t *st, DWORD flags)
+/* STATSTG: pwcsName, type, cbSize, mtime, ctime, atime, grfMode, grfLocksSupported, clsid,
+ * grfStateBits, reserved: 80 bytes on x64, 72 on x86 */
+typedef struct {
+    WCHAR *pwcsName;
+    DWORD type;
+    ULONGLONG cbSize, mtime, ctime, atime;
+    DWORD grfMode, grfLocksSupported;
+    BYTE clsid[16];
+    DWORD grfStateBits, reserved;
+} aw_statstg;
+_Static_assert(sizeof(aw_statstg) == (AW_X86 ? 72 : 80), "STATSTG");
+
+static HRESULT WINAPI st_stat(void *This, aw_statstg *st, DWORD flags)
 {
     stream *s = self(This);
     if (!st)
         return STG_E_INVALIDPOINTER;
     if (flags > 1)
         return STG_E_INVALIDFLAG;
-    memset(st, 0, 80);
-    *(DWORD *)(st + 8) = 2; /* STGTY_STREAM */
+    memset(st, 0, sizeof *st);
+    st->type = 2; /* STGTY_STREAM */
     pthread_mutex_lock(&s->mem->m);
-    *(uint64_t *)(st + 16) = s->mem->size;
+    st->cbSize = s->mem->size;
     pthread_mutex_unlock(&s->mem->m);
-    *(DWORD *)(st + 48) = 2; /* STGM_READWRITE */
+    st->grfMode = 2; /* STGM_READWRITE */
     return S_OK;
 }
 

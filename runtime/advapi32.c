@@ -298,27 +298,41 @@ static int has_children(const struct hive *h, const char *path)
 }
 
 /* ---- value data: stored form and the A (UTF-8) form ----------------------------- */
+/* nul bytes after a string's terminator, when everything from `from` to `cb` is nul: Windows keeps
+ * the exact data size (RegSetValueExA converts all cbData bytes), so a padded value reads back with
+ * its padding. Anything else after the terminator is dropped. */
+static DWORD nul_tail(const uint8_t *in, size_t from, DWORD cb)
+{
+    if (!in || from >= cb)
+        return 0;
+    for (size_t i = from; i < cb; i++)
+        if (in[i])
+            return 0;
+    return (DWORD)(cb - from);
+}
+
 /* Converts the caller's bytes into the stored form. Strings stop at their first nul (a
- * MULTI_SZ at its double nul) and are stored UTF-16LE with the terminators. */
+ * MULTI_SZ at its double nul) and are stored UTF-16LE with the terminators (and nul padding). */
 static uint8_t *to_stored(DWORD type, const uint8_t *in, DWORD cb, DWORD *out_size)
 {
     if (type == REG_SZ || type == REG_EXPAND_SZ) {
         size_t n = in ? strnlen((const char *)in, cb) : 0;
+        DWORD pad = nul_tail(in, n + 1, cb);
         char *tmp = strndup(in ? (const char *)in : "", n);
         WCHAR *w = aw_u2w(tmp, -1);
         free(tmp);
         size_t wl = aw_wcslen(w);
-        uint8_t *o = malloc((wl + 1) * sizeof(WCHAR));
+        uint8_t *o = calloc(wl + 1 + pad, sizeof(WCHAR));
         memcpy(o, w, wl * sizeof(WCHAR));
-        ((WCHAR *)o)[wl] = 0;
         free(w);
-        *out_size = (DWORD)((wl + 1) * sizeof(WCHAR));
+        *out_size = (DWORD)((wl + 1 + pad) * sizeof(WCHAR));
         return o;
     }
     if (type == REG_MULTI_SZ) {
         size_t cap = 64, used = 0;
         uint8_t *o = malloc(cap);
-        for (DWORD pos = 0; in && pos < cb;) {
+        DWORD pos = 0;
+        for (; in && pos < cb;) {
             size_t seg = strnlen((const char *)in + pos, cb - pos);
             if (!seg)
                 break;
@@ -335,10 +349,10 @@ static uint8_t *to_stored(DWORD type, const uint8_t *in, DWORD cb, DWORD *out_si
             free(w);
             pos += (DWORD)seg + 1;
         }
-        if (used + sizeof(WCHAR) > cap)
-            o = realloc(o, used + sizeof(WCHAR));
-        ((WCHAR *)(o + used))[0] = 0; /* list terminator */
-        *out_size = (DWORD)(used + sizeof(WCHAR));
+        DWORD pad = nul_tail(in, (size_t)pos + 1, cb);
+        o = realloc(o, used + (1 + pad) * sizeof(WCHAR));
+        memset(o + used, 0, (1 + pad) * sizeof(WCHAR)); /* list terminator and padding */
+        *out_size = (DWORD)(used + (1 + pad) * sizeof(WCHAR));
         return o;
     }
     uint8_t *o = malloc(cb ? cb : 1);
@@ -353,18 +367,22 @@ static uint8_t *from_stored(DWORD type, const uint8_t *st, DWORD sz, DWORD *out_
 {
     if (type == REG_SZ || type == REG_EXPAND_SZ) {
         const WCHAR *w = (const WCHAR *)st;
-        size_t wl = 0;
-        while (wl < sz / sizeof(WCHAR) && w[wl])
+        size_t nw = sz / sizeof(WCHAR), wl = 0;
+        while (wl < nw && w[wl])
             wl++;
         char *u = aw_w2u(w, (int)wl);
-        *out_size = (DWORD)strlen(u) + 1;
+        size_t ul = strlen(u), pad = nw > wl + 1 ? nw - wl - 1 : 0; /* stored nul padding */
+        u = realloc(u, ul + 1 + pad);
+        memset(u + ul, 0, 1 + pad);
+        *out_size = (DWORD)(ul + 1 + pad);
         return (uint8_t *)u;
     }
     if (type == REG_MULTI_SZ) {
         size_t cap = 64, used = 0;
         uint8_t *o = malloc(cap);
         const WCHAR *w = (const WCHAR *)st;
-        for (size_t i = 0; i < sz / sizeof(WCHAR) && w[i];) {
+        size_t i = 0;
+        for (; i < sz / sizeof(WCHAR) && w[i];) {
             size_t wl = 0;
             while (i + wl < sz / sizeof(WCHAR) && w[i + wl])
                 wl++;
@@ -379,8 +397,10 @@ static uint8_t *from_stored(DWORD type, const uint8_t *st, DWORD sz, DWORD *out_
             free(u);
             i += wl + 1;
         }
-        o[used] = 0;
-        *out_size = (DWORD)(used + 1);
+        size_t nw = sz / sizeof(WCHAR), pad = nw > i + 1 ? nw - i - 1 : 0; /* after the list terminator */
+        o = realloc(o, used + 1 + pad);
+        memset(o + used, 0, 1 + pad);
+        *out_size = (DWORD)(used + 1 + pad);
         return o;
     }
     uint8_t *o = malloc(sz ? sz : 1);

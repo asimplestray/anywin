@@ -170,7 +170,7 @@ API(ws2_32, int, WSAStringToAddressW, (const WCHAR *str, int af, void *info, voi
 }
 
 /* ---- WSAGetOverlappedResult --------------------------------------------------------------- */
-/* WSAOVERLAPPED: Internal (status) +0, InternalHigh (bytes) +8, hEvent +24 */
+/* WSAOVERLAPPED: Internal (status), InternalHigh (bytes), hEvent (AW_OV_*) */
 API(ws2_32, BOOL, WSAGetOverlappedResult, (SOCKET s, void *ov, DWORD *transferred, BOOL wait, DWORD *flags))
 {
     if (!ov || !transferred) {
@@ -181,9 +181,9 @@ API(ws2_32, BOOL, WSAGetOverlappedResult, (SOCKET s, void *ov, DWORD *transferre
         ws_set_error(WSAENOTSOCK);
         return FALSE;
     }
-    volatile uint64_t *status = (volatile uint64_t *)((char *)ov + 0);
+    volatile ULONG_PTR *status = &AW_OV_STATUS(ov);
     if ((uint32_t)*status == STATUS_PENDING) {
-        HANDLE ev = *(HANDLE *)((char *)ov + 24);
+        HANDLE ev = AW_OV_EVENT(ov);
         ev = (HANDLE)((uintptr_t)ev & ~(uintptr_t)1);
         if (!wait) {
             ws_set_error(WSA_IO_INCOMPLETE);
@@ -202,7 +202,7 @@ API(ws2_32, BOOL, WSAGetOverlappedResult, (SOCKET s, void *ov, DWORD *transferre
         ws_set_error((int)__aw_ntdll_RtlNtStatusToDosError((LONG)st));
         return FALSE;
     }
-    *transferred = (DWORD) * (uint64_t *)((char *)ov + 8);
+    *transferred = (DWORD)AW_OV_BYTES(ov);
     return TRUE;
 }
 

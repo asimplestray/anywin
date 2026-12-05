@@ -58,12 +58,13 @@
 #define AW_DC_HASDEFID 0x534C
 #define AW_RT_DIALOG ((const void *)(uintptr_t)5)
 #define AW_DLG_CLASS_NAME u"#32770"
-/* extra bytes: DWLP_MSGRESULT / DWLP_DLGPROC / DWLP_USER as in Win64, then 48 bytes that programs
- * may use (DLGWINDOWEXTRA on x64 is 48; PuTTY writes at offset 30), then our private record */
+/* extra bytes: DWLP_MSGRESULT / DWLP_DLGPROC / DWLP_USER (pointer-sized: 0/8/16 on x64, 0/4/8 on
+ * x86), then bytes that programs may use up to DLGWINDOWEXTRA (48 on x64, 30 on x86; PuTTY writes at
+ * offset 30), then our private record */
 #define AW_DLG_EXTRA 56
 #define AW_DLG_MSGRESULT 0
-#define AW_DLG_PROC 8
-#define AW_DLG_USER 16
+#define AW_DLG_PROC ((int)sizeof(void *))
+#define AW_DLG_USER (2 * (int)sizeof(void *))
 #define AW_DLG_STATE 48
 #define AW_ERROR_INVALID_PARAMETER 87
 #define AW_ERROR_CONTROL_ID_NOT_FOUND 1426

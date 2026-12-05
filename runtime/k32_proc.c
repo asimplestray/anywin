@@ -149,7 +149,8 @@ static struct child *new_record(pid_t pid, int is_child)
 }
 
 /* ---- command line and environment --------------------------------------------- */
-/* Splits a Windows command line into argv using the MSVCRT rules (quotes, 2n backslashes). */
+/* Splits a Windows command line into argv using the MSVCRT rules (quotes, 2n backslashes, "" inside
+ * quotes), the same as msvcrt.c parse_cmdline. */
 static char **split_command(const char *cmd, int *argc_out)
 {
     size_t cap = 16, argc = 0, len = strlen(cmd);
@@ -190,6 +191,11 @@ static char **split_command(const char *cmd, int *argc_out)
                         *out++ = '\\';
                 }
             } else if (*p == '"') {
+                if (inq && p[1] == '"') { /* "" inside quotes: a literal quote (msvcrt.c parse_cmdline) */
+                    *out++ = '"';
+                    p += 2;
+                    continue;
+                }
                 inq = !inq;
                 p++;
             } else {

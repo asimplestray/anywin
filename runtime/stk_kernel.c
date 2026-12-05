@@ -536,14 +536,14 @@ static BOOL do_lock(HANDLE h, uint64_t off, uint64_t len, int type, int wait)
 
 static uint64_t u64(DWORD lo, DWORD hi) { return ((uint64_t)hi << 32) | lo; }
 
-/* OVERLAPPED: Internal +0, InternalHigh +8, Offset +16, OffsetHigh +20, hEvent +24 */
-static uint64_t ov_offset(const void *ov) { return u64(*(const DWORD *)((const char *)ov + 16), *(const DWORD *)((const char *)ov + 20)); }
+/* OVERLAPPED (AW_OV_*): Internal, InternalHigh, Offset, OffsetHigh, hEvent */
+static uint64_t ov_offset(const void *ov) { return u64(AW_OV_OFFSET(ov), AW_OV_OFFSETHIGH(ov)); }
 
 static void ov_done(void *ov)
 {
-    *(uint64_t *)((char *)ov + 0) = 0;
-    *(uint64_t *)((char *)ov + 8) = 0;
-    HANDLE ev = *(HANDLE *)((char *)ov + 24);
+    AW_OV_STATUS(ov) = 0;
+    AW_OV_BYTES(ov) = 0;
+    HANDLE ev = AW_OV_EVENT(ov);
     if (ev)
         __aw_kernel32_SetEvent((HANDLE)((uintptr_t)ev & ~(uintptr_t)1));
 }
@@ -700,24 +700,29 @@ API(shell32, BOOL, SHGetSpecialFolderPathW, (HWND hwnd, WCHAR *path, int csidl, 
 static int online_cpus(void)
 {
     long n = sysconf(_SC_NPROCESSORS_ONLN);
-    return n < 1 ? 1 : n > 64 ? 64 : (int)n;
+    long max = 8 * (long)sizeof(void *); /* the processor mask is pointer-sized: 32 on x86, 64 on x64 */
+    return n < 1 ? 1 : n > max ? (int)max : (int)n;
 }
 
 API(kernel32, void, GetSystemInfo, (void *si))
 {
     uint8_t *p = si;
-    memset(p, 0, 48);
+    const size_t P = sizeof(void *); /* x64 offsets in the comments; x86 reports a 32-bit Windows */
+    memset(p, 0, 8 + 3 * P + 16); /* sizeof(SYSTEM_INFO): 48 on x64, 36 on x86 */
     int n = online_cpus();
-    *(WORD *)(p + 0) = 9;                           /* PROCESSOR_ARCHITECTURE_AMD64 */
+    if (n > (int)(8 * P))
+        n = (int)(8 * P);
+    *(WORD *)(p + 0) = AW_X86 ? 0 : 9;              /* PROCESSOR_ARCHITECTURE_INTEL / _AMD64 */
     *(DWORD *)(p + 4) = 4096;                       /* dwPageSize */
-    *(uint64_t *)(p + 8) = 0x10000;                 /* lpMinimumApplicationAddress */
-    *(uint64_t *)(p + 16) = 0x7FFFFFFEFFFFull;      /* lpMaximumApplicationAddress */
-    *(uint64_t *)(p + 24) = n >= 64 ? ~0ull : ((1ull << n) - 1);
-    *(DWORD *)(p + 32) = (DWORD)n;                  /* dwNumberOfProcessors */
-    *(DWORD *)(p + 36) = 8664;                      /* PROCESSOR_AMD_X8664 */
-    *(DWORD *)(p + 40) = 65536;                     /* dwAllocationGranularity */
-    *(WORD *)(p + 44) = 6;                          /* wProcessorLevel, as PROCESSOR_LEVEL */
-    *(WORD *)(p + 46) = 0x3c03;                     /* wProcessorRevision, as PROCESSOR_REVISION */
+    *(uintptr_t *)(p + 8) = 0x10000;                /* lpMinimumApplicationAddress */
+    *(uintptr_t *)(p + 8 + P) = (uintptr_t)(aw_va_limit() - 0x10001); /* 16: lpMaximumApplicationAddress */
+    *(uintptr_t *)(p + 8 + 2 * P) = n >= (int)(8 * P) ? ~(uintptr_t)0 : (((uintptr_t)1 << n) - 1); /* 24 */
+    p += 8 + 3 * P;                                 /* 32 */
+    *(DWORD *)(p + 0) = (DWORD)n;                   /* dwNumberOfProcessors */
+    *(DWORD *)(p + 4) = AW_X86 ? 586 : 8664;        /* PROCESSOR_INTEL_PENTIUM / PROCESSOR_AMD_X8664 */
+    *(DWORD *)(p + 8) = 65536;                      /* dwAllocationGranularity */
+    *(WORD *)(p + 12) = 6;                          /* wProcessorLevel, as PROCESSOR_LEVEL */
+    *(WORD *)(p + 14) = 0x3c03;                     /* wProcessorRevision, as PROCESSOR_REVISION */
 }
 
 static int self_or_denied(HANDLE h)
@@ -738,7 +743,7 @@ static uint64_t cpuset_to_mask(const cpu_set_t *cs)
     return m;
 }
 
-API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, uint64_t *proc, uint64_t *sys))
+API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, DWORD_PTR *proc, DWORD_PTR *sys))
 {
     if (!self_or_denied(h))
         return FALSE;
@@ -752,17 +757,19 @@ API(kernel32, BOOL, GetProcessAffinityMask, (HANDLE h, uint64_t *proc, uint64_t 
     long conf = sysconf(_SC_NPROCESSORS_CONF);
     uint64_t sm = conf >= 64 ? ~0ull : conf < 1 ? 1 : ((1ull << conf) - 1);
     sm |= pm;
-    *proc = pm ? pm : 1;
-    *sys = sm;
+    if (AW_X86 && (uint32_t)pm == 0) /* x86: a DWORD_PTR holds the first 32 processors */
+        pm = 1;
+    *proc = (DWORD_PTR)(pm ? pm : 1);
+    *sys = (DWORD_PTR)sm;
     return TRUE;
 }
 
 /* The mask applies to every thread of the process (Linux affinity is per thread). */
-API(kernel32, BOOL, SetProcessAffinityMask, (HANDLE h, uint64_t mask))
+API(kernel32, BOOL, SetProcessAffinityMask, (HANDLE h, DWORD_PTR mask))
 {
     if (!self_or_denied(h))
         return FALSE;
-    uint64_t pm, sm;
+    DWORD_PTR pm, sm;
     if (!__aw_kernel32_GetProcessAffinityMask(h, &pm, &sm))
         return FALSE;
     if (!mask || (mask & ~sm))
@@ -829,7 +836,7 @@ API(kernel32, BOOL, GlobalMemoryStatusEx, (void *ms))
             vsz = pages * 4096ull;
         fclose(f);
     }
-    uint64_t totvirt = 0x7FFFFFFE0000ull;
+    uint64_t totvirt = aw_va_limit() - 0x20000;
     uint8_t *p = ms;
     memset(p + 4, 0, 60);
     *(DWORD *)(p + 4) = total ? (DWORD)((total - (avail > total ? total : avail)) * 100 / total) : 0;
@@ -1219,9 +1226,9 @@ API(kernel32, BOOL, EnumResourceNamesW, (HMODULE mod, const WCHAR *type, ENUMRES
     const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
     uint32_t pe = rd32(base + 0x3c);
     const uint8_t *opt = base + pe + 24;
-    if (rd32(opt + 108) < 3 || !rd32(opt + 112 + 16))
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
         return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-    const uint8_t *res = base + rd32(opt + 112 + 16), *lim = res + rd32(opt + 112 + 20);
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
     if (res + 16 > lim)
         return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
     /* type level */
@@ -1265,6 +1272,169 @@ API(kernel32, BOOL, EnumResourceNamesW, (HMODULE mod, const WCHAR *type, ENUMRES
             break;
     }
     return TRUE;
+}
+
+/* EnumResourceLanguages: the language entries under one type and name. The callback gets the type
+ * and name pointers the caller passed (the A entry: its own narrow strings). */
+typedef BOOL(WINAPI *ENUMRESLANGPROC)(HMODULE, const void *, const void *, WORD, LONG_PTR);
+
+/* the entry of directory `dir` that matches `want` (an id or a name), or NULL */
+static const uint8_t *res_find(const uint8_t *res, const uint8_t *lim, uint32_t dir, const WCHAR *want)
+{
+    const uint8_t *d = res + dir;
+    if (d + 16 > lim)
+        return NULL;
+    uint32_t n = (uint32_t)rd16(d + 12) + rd16(d + 14);
+    for (uint32_t i = 0; i < n && d + 16 + 8 * (i + 1) <= lim; i++) {
+        const uint8_t *e = d + 16 + 8 * i;
+        if (type_matches(res, rd32(e), want))
+            return e;
+    }
+    return NULL;
+}
+
+static BOOL enum_langs(HMODULE mod, const WCHAR *type, const WCHAR *name, const void *cb_type, const void *cb_name,
+                       ENUMRESLANGPROC cb, LONG_PTR lparam)
+{
+    if (!type || !name || !cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    void *h = (void *)((uintptr_t)mod & ~(uintptr_t)3);
+    int mi = h ? aw_mod_find_handle(h) : 0;
+    if (mi < 0)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
+    const uint8_t *opt = base + rd32(base + 0x3c) + 24;
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
+    const uint8_t *te = res_find(res, lim, 0, type);
+    if (!te || !(rd32(te + 4) & 0x80000000u))
+        return fail(ERR_RESOURCE_TYPE_NOT_FOUND), FALSE;
+    const uint8_t *ne = res_find(res, lim, rd32(te + 4) & 0x7fffffffu, name);
+    if (!ne || !(rd32(ne + 4) & 0x80000000u))
+        return fail(1814), FALSE; /* ERROR_RESOURCE_NAME_NOT_FOUND */
+    const uint8_t *ld = res + (rd32(ne + 4) & 0x7fffffffu);
+    if (ld + 16 > lim)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    uint32_t nl = (uint32_t)rd16(ld + 12) + rd16(ld + 14);
+    for (uint32_t i = 0; i < nl && ld + 16 + 8 * (i + 1) <= lim; i++) {
+        uint32_t lang = rd32(ld + 16 + 8 * i);
+        if (lang & 0x80000000u)
+            continue; /* languages are ids */
+        if (!cb(mod, cb_type, cb_name, (WORD)lang, lparam))
+            break;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, EnumResourceLanguagesW,
+    (HMODULE mod, const WCHAR *type, const WCHAR *name, ENUMRESLANGPROC cb, LONG_PTR lparam))
+{
+    return enum_langs(mod, type, name, type, name, cb, lparam);
+}
+
+API(kernel32, BOOL, EnumResourceLanguagesA,
+    (HMODULE mod, const char *type, const char *name, ENUMRESLANGPROC cb, LONG_PTR lparam))
+{
+    WCHAR *wt = IS_INTRESOURCE(type) ? (WCHAR *)type : aw_u2w(type, -1);
+    WCHAR *wn = IS_INTRESOURCE(name) ? (WCHAR *)name : aw_u2w(name, -1);
+    BOOL r = enum_langs(mod, wt, wn, type, name, cb, lparam);
+    if (!IS_INTRESOURCE(type))
+        free(wt);
+    if (!IS_INTRESOURCE(name))
+        free(wn);
+    return r;
+}
+
+/* EnumResourceTypes: the type entries of a module's resource directory, ids as MAKEINTRESOURCE and
+ * names as strings (narrow for the A entry). */
+typedef BOOL(WINAPI *ENUMRESTYPEPROC)(HMODULE, void *, LONG_PTR);
+
+static BOOL enum_types(HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam, int narrow)
+{
+    if (!cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    void *h = (void *)((uintptr_t)mod & ~(uintptr_t)3);
+    int mi = h ? aw_mod_find_handle(h) : 0;
+    if (mi < 0)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *base = (const uint8_t *)(uintptr_t)aw_mod_get(mi)->base;
+    const uint8_t *opt = base + rd32(base + 0x3c) + 24;
+    if (rd32(opt + AW_PE_NDIRS_OFF) < 3 || !rd32(opt + AW_PE_DIRS_OFF + 16))
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    const uint8_t *res = base + rd32(opt + AW_PE_DIRS_OFF + 16), *lim = res + rd32(opt + AW_PE_DIRS_OFF + 20);
+    if (res + 16 > lim)
+        return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
+    uint32_t n = (uint32_t)rd16(res + 12) + rd16(res + 14);
+    for (uint32_t i = 0; i < n && res + 16 + 8 * (i + 1) <= lim; i++) {
+        uint32_t name = rd32(res + 16 + 8 * i);
+        void *arg, *owned = NULL;
+        if (name & 0x80000000u) {
+            const uint8_t *str = res + (name & 0x7fffffffu);
+            uint16_t len = rd16(str);
+            WCHAR *w = malloc(((size_t)len + 1) * sizeof(WCHAR));
+            if (!w)
+                return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+            memcpy(w, str + 2, (size_t)len * sizeof(WCHAR));
+            w[len] = 0;
+            if (narrow) {
+                owned = aw_w2u(w, -1);
+                free(w);
+            } else
+                owned = w;
+            if (!owned)
+                return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+            arg = owned;
+        } else
+            arg = (void *)(uintptr_t)(name & 0xFFFF);
+        BOOL go = cb(mod, arg, lparam);
+        free(owned);
+        if (!go)
+            break;
+    }
+    return TRUE;
+}
+
+API(kernel32, BOOL, EnumResourceTypesW, (HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam))
+{
+    return enum_types(mod, cb, lparam, 0);
+}
+
+API(kernel32, BOOL, EnumResourceTypesA, (HMODULE mod, ENUMRESTYPEPROC cb, LONG_PTR lparam))
+{
+    return enum_types(mod, cb, lparam, 1);
+}
+
+/* EnumResourceNamesA: the W enumeration with the names narrowed; the callback gets the caller's type */
+typedef BOOL(WINAPI *ENUMRESNAMEPROCA)(HMODULE, const char *, char *, LONG_PTR);
+struct names_a {
+    const char *type;
+    ENUMRESNAMEPROCA cb;
+    LONG_PTR lparam;
+};
+
+static BOOL WINAPI names_a_thunk(HMODULE mod, const WCHAR *type, WCHAR *name, LONG_PTR lp)
+{
+    (void)type;
+    struct names_a *c = (struct names_a *)lp;
+    if (IS_INTRESOURCE(name))
+        return c->cb(mod, c->type, (char *)name, c->lparam);
+    char *u = aw_w2u(name, -1);
+    BOOL go = u ? c->cb(mod, c->type, u, c->lparam) : FALSE;
+    free(u);
+    return go;
+}
+
+API(kernel32, BOOL, EnumResourceNamesA, (HMODULE mod, const char *type, ENUMRESNAMEPROCA cb, LONG_PTR lparam))
+{
+    if (!type || !cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct names_a c = {type, cb, lparam};
+    WCHAR *wt = IS_INTRESOURCE(type) ? (WCHAR *)type : aw_u2w(type, -1);
+    BOOL r = __aw_kernel32_EnumResourceNamesW(mod, wt, names_a_thunk, (LONG_PTR)&c);
+    if (!IS_INTRESOURCE(type))
+        free(wt);
+    return r;
 }
 
 /* ===================================================================== */
@@ -1421,35 +1591,6 @@ API(kernel32, BOOL, VerifyVersionInfoW, (void *vi, DWORD types, ULONGLONG mask))
     return TRUE;
 }
 
-/* ---- VERSION.dll (ANSI): modules carry no readable version resources here ---- */
-API(version, DWORD, GetFileVersionInfoSizeA, (const char *file, DWORD *handle))
-{
-    (void)file;
-    if (handle)
-        *handle = 0;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND);
-}
-
-API(version, BOOL, GetFileVersionInfoA, (const char *file, DWORD handle, DWORD len, void *data))
-{
-    (void)file;
-    (void)handle;
-    (void)len;
-    (void)data;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-}
-
-API(version, BOOL, VerQueryValueA, (const void *block, const char *sub, void **out, UINT *len))
-{
-    (void)block;
-    (void)sub;
-    if (out)
-        *out = NULL;
-    if (len)
-        *len = 0;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-}
-
 /* ===================================================================== */
 /* ole32 / RPCRT4                                                         */
 /* ===================================================================== */
@@ -1482,6 +1623,17 @@ static int parse_hex(const WCHAR *s, int digits, uint32_t *out)
 }
 
 /* "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}" */
+HRESULT WINAPI __aw_ole32_CLSIDFromString(const WCHAR *s, GUID_L *id);
+/* IIDFromString parses the same "{...}" form; a NULL string gives GUID_NULL */
+API(ole32, HRESULT, IIDFromString, (const WCHAR *s, GUID_L *id))
+{
+    if (!s) {
+        if (id)
+            memset(id, 0, sizeof *id);
+        return 0;
+    }
+    return __aw_ole32_CLSIDFromString(s, id);
+}
 API(ole32, HRESULT, CLSIDFromString, (const WCHAR *s, GUID_L *id))
 {
     if (!id)
@@ -1556,7 +1708,7 @@ API(ole32, HRESULT, PropVariantClear, (void *pv))
         if (elems) {
             for (uint32_t i = 0; i < n; i++) {
                 if (base == VT_VARIANT)
-                    __aw_ole32_PropVariantClear(elems + 24 * (size_t)i);
+                    __aw_ole32_PropVariantClear(elems + AW_VARIANT_SIZE * (size_t)i);
                 else if (base == VT_LPSTR || base == VT_LPWSTR || base == VT_BSTR || base == VT_UNKNOWN ||
                          base == VT_DISPATCH)
                     clear_value(base, ((void **)elems)[i], NULL);
@@ -1565,7 +1717,7 @@ API(ole32, HRESULT, PropVariantClear, (void *pv))
         }
     } else
         clear_value(vt, *(void **)(p + 8), p);
-    memset(p, 0, 24); /* VT_EMPTY */
+    memset(p, 0, AW_VARIANT_SIZE); /* VT_EMPTY */
     return 0;
 }
 
@@ -1584,7 +1736,7 @@ static void clear_value(uint16_t vt, void *ptr, const uint8_t *pv)
     case VT_BLOB:
     case VT_BLOB_OBJECT:
         if (pv)
-            free(*(void **)(pv + 16)); /* BLOB { ULONG cbSize; BYTE *pBlobData; } */
+            free(*(void **)(pv + 8 + sizeof(void *))); /* BLOB { ULONG cbSize; BYTE *pBlobData; } */
         break;
     case VT_UNKNOWN:
     case VT_DISPATCH:

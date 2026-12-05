@@ -789,7 +789,10 @@ typedef struct tagCREATESTRUCTW {
     DWORD dwExStyle;
 } CREATESTRUCTW;
 
-typedef struct { HWND hwnd; UINT message; WPARAM wParam; LPARAM lParam; DWORD time; POINT pt; DWORD lPrivate; } MSG;
+/* no lPrivate: the Windows SDK has it only for _MAC; with it the x86 MSG would be 32 bytes, not 28,
+ * and every GetMessage / PeekMessage would write past the caller's structure */
+typedef struct { HWND hwnd; UINT message; WPARAM wParam; LPARAM lParam; DWORD time; POINT pt; } MSG;
+_Static_assert(sizeof(MSG) == (AW_X86 ? 28 : 48), "MSG layout");
 typedef struct tagPAINTSTRUCT {
     HDC hdc;
     BOOL fErase;
@@ -1375,6 +1378,7 @@ struct aw_prop {
     struct aw_prop *next;
     WCHAR *name;
     HANDLE data;
+    ATOM atom;             /* set with an integer atom (EnumProps passes the atom, not a string) */
 };
 
 typedef struct aw_win {
@@ -1415,7 +1419,13 @@ typedef struct aw_win {
     aw_surface *surf;      /* top-level: back buffer covering the whole window rect */
     int cur_dpi;
     void *sb;              /* scroll bar state (user32_scroll.c); NULL until first use */
+    HRGN wnd_rgn;          /* SetWindowRgn region, owned by the window (user32_wndrgn.c) */
 } aw_win;
+void aw_wndrgn_free(aw_win *w); /* user32_wndrgn.c: aw_win_free */
+/* user32_geom.c: WM_GETMINMAXINFO (Wine's WINPOS_GetMinMaxInfo) and the size clamp it implies */
+void aw_get_minmax(aw_win *w, MINMAXINFO *mm);
+int aw_minmax_applies(DWORD style);
+int aw_minmax_clamp(aw_win *w, int *cx, int *cy);
 
 typedef struct aw_timer {
     struct aw_timer *next;
@@ -1543,6 +1553,11 @@ LRESULT aw_hook_call(int id, int code, WPARAM wp, LPARAM lp);
 int aw_hooks_on_message(MSG *m, int remove);
 void aw_hooks_callwnd(HWND h, UINT msg, WPARAM wp, LPARAM lp);
 void aw_hooks_callwndret(HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT res);
+/* WH_CBT: nonzero when a hook vetoes the action (0 at once when no WH_CBT hook is installed) */
+LRESULT aw_hook_cbt(int code, WPARAM wp, LPARAM lp);
+LRESULT aw_hook_cbt_create(HWND h, void *csa, void *csw); /* HCBT_CREATEWND, CREATESTRUCTA / W */
+int aw_hooks_ll_key_injected(const aw_plat_event *ev, ULONG_PTR extra);  /* SendInput */
+int aw_hooks_ll_mouse_injected(const aw_plat_event *ev, ULONG_PTR extra);
 int aw_hooks_ll_key(const aw_plat_event *ev);
 int aw_hooks_ll_mouse(const aw_plat_event *ev);
 void aw_invalidate_children_in(aw_win *w, const aw_region *area);

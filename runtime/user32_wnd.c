@@ -35,12 +35,51 @@ aw_win *aw_win_slot(int i)
 aw_win *aw_win_from_hwnd(HWND h)
 {
     uintptr_t v = (uintptr_t)h;
-    if (!v || (v & 0xF) != 8 || (v >> 32))
+    if (!v || (v & 0xF) != 8 || ((uint64_t)v >> 32))
         return NULL;
     aw_win *w = &g_windows[(v >> 4) & 0xFFF];
     if (w->used && !w->destroyed && w->hwnd == h)
         return w;
     return NULL;
+}
+
+/* A window being destroyed: DestroyWindow marks it before WM_DESTROY, so the public calls no
+ * longer see it, but on Windows a control and its parent are still valid windows while they get
+ * WM_DESTROY. Controls use these to send their parent what Windows sends at that point
+ * (WM_DELETEITEM). */
+static aw_win *win_any(HWND h)
+{
+    uintptr_t v = (uintptr_t)h;
+    if (!v || (v & 0xF) != 8 || ((uint64_t)v >> 32))
+        return NULL;
+    aw_win *w = &g_windows[(v >> 4) & 0xFFF];
+    return w->used && w->hwnd == h ? w : NULL;
+}
+
+UINT aw_dying_ctrl_id(HWND h)
+{
+    aw_win *w = win_any(h);
+    return w && w->parent ? (UINT)w->id : 0;
+}
+
+/* a pointer-sized window extra value of a window, even one being destroyed (set: write v) */
+LONG_PTR aw_dying_window_ptr(HWND h, int off, int set, LONG_PTR v)
+{
+    aw_win *w = win_any(h);
+    if (!w || off < 0 || off + (int)sizeof(LONG_PTR) > w->extra_size)
+        return 0;
+    LONG_PTR old;
+    memcpy(&old, w->extra + off, sizeof old);
+    if (set)
+        memcpy(w->extra + off, &v, sizeof v);
+    return old;
+}
+
+LRESULT aw_send_parent_dying(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    aw_win *w = win_any(h);
+    aw_win *p = w ? win_any(w->parent ? w->parent : w->owner) : NULL;
+    return p ? aw_call_proc(p, msg, wp, lp, 1) : 0;
 }
 
 aw_win *aw_win_from_xwin(uint32_t xwin)
@@ -105,6 +144,7 @@ void aw_win_free(aw_win *w)
     }
     free(w->text);
     free(w->extra);
+    aw_wndrgn_free(w);
     rgn_free(&w->update);
     rgn_free(&w->clip);
     if (w->surf)
@@ -255,11 +295,12 @@ typedef struct {
     char *name_a, *class_a;
 } create_blk;
 
+/* the structure in the window procedure's charset, or in both (for the WH_CBT hooks, A or W) */
 static void build_cs(create_blk *b, aw_win *w, const WCHAR *cls, void *param, int x, int y, int cx, int cy,
-                     HWND parent, HMENU menu, HINSTANCE hinst, DWORD style, DWORD exstyle)
+                     HWND parent, HMENU menu, HINSTANCE hinst, DWORD style, DWORD exstyle, int both)
 {
     memset(b, 0, sizeof *b);
-    if (w->unicode) {
+    if (w->unicode || both) {
         b->w.lpCreateParams = param;
         b->w.hInstance = hinst;
         b->w.hMenu = menu;
@@ -272,7 +313,8 @@ static void build_cs(create_blk *b, aw_win *w, const WCHAR *cls, void *param, in
         b->w.lpszName = w->text;
         b->w.lpszClass = cls;
         b->w.dwExStyle = exstyle;
-    } else {
+    }
+    if (!w->unicode || both) {
         b->name_a = aw_w2u(w->text ? w->text : aw_wempty, -1);
         b->class_a = aw_w2u(cls ? cls : aw_wempty, -1);
         b->a.lpCreateParams = param;
@@ -428,27 +470,52 @@ static HWND create_window(DWORD exstyle, const void *clsp, const void *name, DWO
     aw_nc_calc(w);
 
     create_blk cs;
-    build_cs(&cs, w, cname, param, x, y, cx, cy, parent, menu, w->hinst, style, exstyle);
-    /* WM_GETMINMAXINFO for top-levels: clamp the requested size */
-    if (!is_child && !is_msg) {
-        MINMAXINFO mmi;
-        memset(&mmi, 0, sizeof mmi);
-        int sw = 1024, sh = 768;
-        plat_screen_size(&sw, &sh);
-        mmi.ptMaxTrackSize.x = sw;
-        mmi.ptMaxTrackSize.y = sh;
-        aw_call_proc(w, WM_GETMINMAXINFO, 0, (LPARAM)&mmi, w->unicode);
-        aw_win *ww = aw_win_from_hwnd(w->hwnd);
-        if (ww) {
-            if (cx > mmi.ptMaxTrackSize.x && mmi.ptMaxTrackSize.x > 0) cx = mmi.ptMaxTrackSize.x;
-            if (cy > mmi.ptMaxTrackSize.y && mmi.ptMaxTrackSize.y > 0) cy = mmi.ptMaxTrackSize.y;
-            if (cx < mmi.ptMinTrackSize.x) cx = mmi.ptMinTrackSize.x;
-            if (cy < mmi.ptMinTrackSize.y) cy = mmi.ptMinTrackSize.y;
-            if (cx < 0) cx = 0;
-            if (cy < 0) cy = 0;
-            w->rect.right = w->rect.left + cx;
-            w->rect.bottom = w->rect.top + cy;
+    int cbt = (aw_hook_mask & AW_HOOK_BIT(5)) != 0;
+    build_cs(&cs, w, cname, param, x, y, cx, cy, parent, menu, w->hinst, style, exstyle, cbt);
+    /* WH_CBT HCBT_CREATEWND: a nonzero result fails the creation; the hook may change the
+     * position and size it is shown */
+    if (cbt) {
+        HWND hh = w->hwnd;
+        LRESULT veto = aw_hook_cbt_create(hh, &cs.a, &cs.w);
+        w = aw_win_from_hwnd(hh);
+        if (veto || !w) {
+            free_cs(&cs);
+            free(cname);
+            if (w) {
+                if (w->parent)
+                    aw_unlink_child(w);
+                aw_win_free(w);
+            }
+            return NULL;
         }
+        if (cs.a.x != x || cs.a.y != y || cs.a.cx != cx || cs.a.cy != cy) {
+            x = cs.a.x, y = cs.a.y, cx = cs.a.cx, cy = cs.a.cy;
+        } else if (cs.w.x != x || cs.w.y != y || cs.w.cx != cx || cs.w.cy != cy) {
+            x = cs.w.x, y = cs.w.y, cx = cs.w.cx, cy = cs.w.cy;
+        }
+        cs.a.x = cs.w.x = x;
+        cs.a.y = cs.w.y = y;
+        cs.a.cx = cs.w.cx = cx;
+        cs.a.cy = cs.w.cy = cy;
+        w->rect.left = x;
+        w->rect.top = y;
+        w->rect.right = x + (cx > 0 ? cx : 0);
+        w->rect.bottom = y + (cy > 0 ? cy : 0);
+    }
+    /* WM_GETMINMAXINFO: a resizable or overlapped window is created within its track limits (the
+     * CREATESTRUCT keeps the requested size, as on Windows) */
+    if (!is_msg && aw_minmax_applies(style)) {
+        HWND hh = w->hwnd;
+        if (!aw_minmax_clamp(w, &cx, &cy)) {
+            free_cs(&cs);
+            free(cname);
+            return NULL;
+        }
+        w = aw_win_from_hwnd(hh);
+        if (cx < 0) cx = 0;
+        if (cy < 0) cy = 0;
+        w->rect.right = w->rect.left + cx;
+        w->rect.bottom = w->rect.top + cy;
     }
     aw_nc_calc(w);
 
@@ -463,19 +530,17 @@ static HWND create_window(DWORD exstyle, const void *clsp, const void *name, DWO
         return NULL;
     }
     {
-        NCCALCSIZE_PARAMS p;
-        memset(&p, 0, sizeof p);
-        p.rgrc[0].left = w->rect.left;
-        p.rgrc[0].top = w->rect.top;
-        p.rgrc[0].right = w->rect.right;
-        p.rgrc[0].bottom = w->rect.bottom;
-        aw_call_proc(w, WM_NCCALCSIZE, 1, (LPARAM)&p, w->unicode);
+        /* as on Windows: wParam FALSE, lParam the window rect in screen coordinates */
+        int ox, oy;
+        aw_screen_pos(w, &ox, &oy);
+        RECT r = {ox, oy, ox + (w->rect.right - w->rect.left), oy + (w->rect.bottom - w->rect.top)};
+        aw_call_proc(w, WM_NCCALCSIZE, 0, (LPARAM)&r, w->unicode);
         aw_win *ww = aw_win_from_hwnd(w->hwnd);
         if (ww && !is_msg) {
-            ww->client.left = p.rgrc[0].left - ww->rect.left;
-            ww->client.top = p.rgrc[0].top - ww->rect.top;
-            ww->client.right = p.rgrc[0].right - ww->rect.left;
-            ww->client.bottom = p.rgrc[0].bottom - ww->rect.top;
+            ww->client.left = r.left - ox;
+            ww->client.top = r.top - oy;
+            ww->client.right = r.right - ox;
+            ww->client.bottom = r.bottom - oy;
         }
     }
 
@@ -605,6 +670,11 @@ API(user32, BOOL, DestroyWindow, (HWND h))
         aw_set_last_error(ERR_INVALID_WINDOW);
         return FALSE;
     }
+    if (aw_hook_cbt(4 /* HCBT_DESTROYWND */, (WPARAM)h, 0))
+        return FALSE;
+    w = aw_win_from_hwnd(h);
+    if (!w)
+        return TRUE;
     aw_destroy_window_internal(w);
     return TRUE;
 }
@@ -867,12 +937,12 @@ static LONG_PTR set_wl(HWND h, int idx, LONG_PTR val, int size, int unicode)
 
 API(user32, LONG, GetWindowLongA, (HWND h, int idx)) { return (LONG)get_wl(h, idx, 4); }
 API(user32, LONG, GetWindowLongW, (HWND h, int idx)) { return (LONG)get_wl(h, idx, 4); }
-API(user32, LONG_PTR, GetWindowLongPtrA, (HWND h, int idx)) { return get_wl(h, idx, 8); }
-API(user32, LONG_PTR, GetWindowLongPtrW, (HWND h, int idx)) { return get_wl(h, idx, 8); }
+API(user32, LONG_PTR, GetWindowLongPtrA, (HWND h, int idx)) { return get_wl(h, idx, (int)sizeof(LONG_PTR)); }
+API(user32, LONG_PTR, GetWindowLongPtrW, (HWND h, int idx)) { return get_wl(h, idx, (int)sizeof(LONG_PTR)); }
 API(user32, LONG, SetWindowLongA, (HWND h, int idx, LONG v)) { return (LONG)set_wl(h, idx, v, 4, 0); }
 API(user32, LONG, SetWindowLongW, (HWND h, int idx, LONG v)) { return (LONG)set_wl(h, idx, v, 4, 1); }
-API(user32, LONG_PTR, SetWindowLongPtrA, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, 8, 0); }
-API(user32, LONG_PTR, SetWindowLongPtrW, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, 8, 1); }
+API(user32, LONG_PTR, SetWindowLongPtrA, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, (int)sizeof(LONG_PTR), 0); }
+API(user32, LONG_PTR, SetWindowLongPtrW, (HWND h, int idx, LONG_PTR v)) { return set_wl(h, idx, v, (int)sizeof(LONG_PTR), 1); }
 
 API(user32, WORD, GetWindowWord, (HWND h, int idx)) { return (WORD)get_wl(h, idx, 2); }
 API(user32, WORD, SetWindowWord, (HWND h, int idx, WORD v)) { return (WORD)set_wl(h, idx, v, 2, 0); }
@@ -918,6 +988,7 @@ static BOOL set_prop(HWND h, const void *name, HANDLE data, int unicode)
     if (!p) { free(k); return FALSE; }
     p->name = k;
     p->data = data;
+    p->atom = IS_INTRESOURCE(name) ? (ATOM)(uintptr_t)name : 0;
     p->next = w->props;
     w->props = p;
     return TRUE;
@@ -962,6 +1033,59 @@ API(user32, HANDLE, GetPropA, (HWND h, LPCSTR n)) { return get_prop(h, n, 0); }
 API(user32, HANDLE, GetPropW, (HWND h, LPCWSTR n)) { return get_prop(h, n, 1); }
 API(user32, HANDLE, RemovePropA, (HWND h, LPCSTR n)) { return remove_prop(h, n, 0); }
 API(user32, HANDLE, RemovePropW, (HWND h, LPCWSTR n)) { return remove_prop(h, n, 1); }
+
+/* EnumProps(Ex)A/W: the callback gets each property's string, or the atom itself for a property
+ * created with an integer atom (as Windows does; Wine passes "#N" strings). The list is copied first, so the callback may remove
+ * the property it is given. Returns the callback's last result, or -1 when there are none. */
+typedef BOOL(AWCALL *PROPENUMPROC_)(HWND, const void *, HANDLE);
+typedef BOOL(AWCALL *PROPENUMPROCEX_)(HWND, void *, HANDLE, ULONG_PTR);
+
+static int enum_props(HWND h, void *proc, int ex, ULONG_PTR lp, int unicode)
+{
+    aw_win *w = aw_win_from_hwnd(h);
+    if (!w || !proc)
+        return -1;
+    int n = 0;
+    for (struct aw_prop *p = w->props; p; p = p->next)
+        n++;
+    if (!n)
+        return -1;
+    struct { void *name; const void *atom; HANDLE data; } *list = calloc((size_t)n, sizeof *list);
+    if (!list)
+        return -1;
+    int i = 0;
+    for (struct aw_prop *p = w->props; p && i < n; p = p->next, i++) {
+        list[i].atom = p->atom ? (const void *)(uintptr_t)p->atom : NULL;
+        list[i].data = p->data;
+        if (list[i].atom)
+            continue;
+        if (unicode) {
+            size_t len = (aw_wcslen(p->name) + 1) * sizeof(WCHAR);
+            if ((list[i].name = malloc(len)))
+                memcpy(list[i].name, p->name, len);
+        } else {
+            list[i].name = aw_w2u(p->name, -1);
+        }
+    }
+    int ret = -1;
+    for (i = 0; i < n; i++) {
+        void *s = list[i].atom ? (void *)list[i].atom : list[i].name;
+        if (!s)
+            continue;
+        ret = ex ? ((PROPENUMPROCEX_)proc)(h, s, list[i].data, lp) : ((PROPENUMPROC_)proc)(h, s, list[i].data);
+        if (!ret)
+            break;
+    }
+    for (i = 0; i < n; i++)
+        free(list[i].name);
+    free(list);
+    return ret;
+}
+
+API(user32, int, EnumPropsA, (HWND h, void *proc)) { return enum_props(h, proc, 0, 0, 0); }
+API(user32, int, EnumPropsW, (HWND h, void *proc)) { return enum_props(h, proc, 0, 0, 1); }
+API(user32, int, EnumPropsExA, (HWND h, void *proc, LPARAM lp)) { return enum_props(h, proc, 1, (ULONG_PTR)lp, 0); }
+API(user32, int, EnumPropsExW, (HWND h, void *proc, LPARAM lp)) { return enum_props(h, proc, 1, (ULONG_PTR)lp, 1); }
 
 /* ------------------------------------------------------------------ lookup and enable */
 static int top_matches(aw_win *w, const void *cls, const WCHAR *title, int cls_unicode, const void *cls_atom)
@@ -1166,6 +1290,36 @@ API(user32, BOOL, EnumWindows, (ENUMWINDOWSPROC proc, LPARAM lp))
         if (!w || !w->used || w->destroyed || w->is_desktop || w->is_message || w->parent)
             continue;
         if (!proc(w->hwnd, lp))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/* ---- EnumThreadWindows ------------------------------------------------------------------- */
+/* The top-level windows the thread created (not children, not message-only windows), listed first
+ * so the callback may create or destroy windows. FALSE when the callback stops the enumeration or
+ * when the thread has no window, as documented. */
+API(user32, BOOL, EnumThreadWindows, (DWORD tid, ENUMWINDOWSPROC proc, LPARAM lp))
+{
+    if (!proc) {
+        aw_set_last_error(ERR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    HWND list[1024];
+    int n = 0;
+    for (int i = 0; i < aw_win_limit && n < 1024; i++) {
+        aw_win *w = aw_win_slot(i);
+        if (!w || !w->used || w->destroyed || w->is_desktop || w->is_message || w->parent || w->tid != tid)
+            continue;
+        list[n++] = w->hwnd;
+    }
+    if (!n)
+        return FALSE;
+    for (int i = 0; i < n; i++) {
+        aw_win *w = aw_win_from_hwnd(list[i]);
+        if (!w || w->destroyed)
+            continue;
+        if (!proc(list[i], lp))
             return FALSE;
     }
     return TRUE;

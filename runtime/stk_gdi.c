@@ -70,6 +70,16 @@ API(gdi32, HBITMAP, CreateDIBSection, (HDC hdc, const void *bmi, UINT usage, voi
     s->mem = mem;
     gdi_obj *o = gdi_alloc_obj(GDI_OBJ_BITMAP);
     o->u.bmp = s;
+    gdi_dibinfo *di = calloc(1, sizeof *di); /* what GetObject reports in DIBSECTION */
+    if (!di)
+        aw_fatal("gdi: out of memory");
+    di->height = hd->biHeight;
+    di->compression = hd->biCompression;
+    if (hd->biCompression == BI_BITFIELDS)
+        memcpy(di->masks, (const uint8_t *)hd + 40, sizeof di->masks);
+    di->section = section;
+    di->offset = offset;
+    o->ext = di;
     if (bits_out)
         *bits_out = mem;
     return (HBITMAP)gdi_obj_handle(o);

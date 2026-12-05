@@ -1,6 +1,8 @@
 # Build anywin and run the whole test suite (tests/run.sh) on every push and pull request.
 # Arch Linux container: it ships ImageMagick 7 (`magick`), MinGW-w64, Xvfb, Mesa's software
-# Vulkan driver (lavapipe) and a static glibc (libc.a), which the tests need.
+# Vulkan driver (lavapipe) and a static glibc (libc.a), which the tests need. The multilib
+# repository adds the 32-bit glibc (lib32-glibc), so make also builds the x86 runtime
+# (libanywin32.o) and the 32-bit tests run; lld provides lld-link for the MSVC-style x86 probes.
 name: CI
 
 on:
@@ -16,9 +18,10 @@ jobs:
     steps:
       - name: Install build and test tools
         run: |
+          sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
           pacman -Syu --noconfirm --needed \
             base-devel git python python-pillow curl \
-            mingw-w64-gcc clang \
+            mingw-w64-gcc clang lld lib32-glibc lib32-gcc-libs \
             xorg-server-xvfb xorg-xprop xdotool metacity imagemagick \
             vulkan-icd-loader vulkan-swrast libxcb \
             ttf-dejavu ttf-liberation
@@ -26,7 +29,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build
-        run: make -j"$(nproc)"
+        run: |
+          make -j"$(nproc)"
+          test -f build/libanywin32.o # the x86 runtime must build in CI
 
       - name: Test
         run: make test

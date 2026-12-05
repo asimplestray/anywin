@@ -1,3 +1,4 @@
+#include <stdint.h>
 // Probe for __RTDynamicCast / __RTCastToVoid / __RTtypeid with real MSVC x64 RTTI.
 //
 // Built by tests/msvcp_rtti.sh with clang for the x86_64-pc-windows-msvc target (the MSVC C++ ABI
@@ -103,8 +104,12 @@ static void *complete_td(void *p)
 {
     void **vft = *(void ***)p;
     const int *col = (const int *)vft[-1];
+#ifdef _M_IX86
+    return (void *)(uintptr_t)(unsigned)col[3]; /* x86 locator: pointers */
+#else
     const char *base = (const char *)col - col[5]; /* x64 locator: pSelf is the last field */
     return (void *)(base + col[3]);
+#endif
 }
 
 extern "C" int entry()

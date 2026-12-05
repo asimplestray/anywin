@@ -23,7 +23,7 @@ typedef struct list_entry {
 
 typedef struct {
     uint16_t Length, MaximumLength;
-    uint32_t pad;
+    AW_PAD64(pad)
     WCHAR *Buffer;
 } UNICODE_STRING_;
 
@@ -36,10 +36,10 @@ typedef struct {
     LIST_ENTRY_ InMemoryOrderModuleList;         /* 0x20 */
     LIST_ENTRY_ InInitializationOrderModuleList; /* 0x30 */
     void *EntryInProgress;                       /* 0x40 */
-    uint8_t ShutdownInProgress, pad2[7];         /* 0x48 */
+    uint8_t ShutdownInProgress, pad2[sizeof(void *) - 1]; /* 0x48 */
     void *ShutdownThreadId;                      /* 0x50 */
 } PEB_LDR_DATA_;
-_Static_assert(sizeof(PEB_LDR_DATA_) == 0x58, "PEB_LDR_DATA layout");
+_Static_assert(sizeof(PEB_LDR_DATA_) == (AW_X86 ? 0x30 : 0x58), "PEB_LDR_DATA layout");
 
 /* LDR_DATA_TABLE_ENTRY (x64, Windows 10): the fields up to ReferenceCount */
 typedef struct {
@@ -48,27 +48,30 @@ typedef struct {
     LIST_ENTRY_ InInitializationOrderLinks; /* 0x20 */
     void *DllBase;                          /* 0x30 */
     void *EntryPoint;                       /* 0x38 */
-    uint32_t SizeOfImage, pad0;             /* 0x40 */
+    uint32_t SizeOfImage;                   /* 0x40 */
+    AW_PAD64(pad0)
     UNICODE_STRING_ FullDllName;            /* 0x48 */
     UNICODE_STRING_ BaseDllName;            /* 0x58 */
     uint32_t Flags;                         /* 0x68 */
     uint16_t ObsoleteLoadCount;             /* 0x6c */
     uint16_t TlsIndex;                      /* 0x6e */
     LIST_ENTRY_ HashLinks;                  /* 0x70 */
-    uint32_t TimeDateStamp, pad1;           /* 0x80 */
-    uint8_t rest1[0xf8 - 0x88];             /* activation context .. MappingInfoIndexNode */
+    uint32_t TimeDateStamp;                 /* 0x80 */
+    AW_PAD64(pad1)
+    uint8_t rest1[AW_X86 ? 0x80 - 0x48 : 0xf8 - 0x88]; /* activation context .. MappingInfoIndexNode */
     void *OriginalBase;                     /* 0xf8 */
-    int64_t LoadTime;                       /* 0x100 */
+    LONGLONG LoadTime;                      /* 0x100 */
     uint32_t BaseNameHashValue;             /* 0x108 */
     uint32_t LoadReason;                    /* 0x10c */
     uint32_t ImplicitPathOptions;           /* 0x110 */
     uint32_t ReferenceCount;                /* 0x114 */
-    uint8_t rest2[0x120 - 0x118];
+    uint8_t rest2[8];
 } LDR_ENTRY_;
-_Static_assert(offsetof(LDR_ENTRY_, DllBase) == 0x30, "LDR_DATA_TABLE_ENTRY.DllBase");
-_Static_assert(offsetof(LDR_ENTRY_, FullDllName) == 0x48, "LDR_DATA_TABLE_ENTRY.FullDllName");
-_Static_assert(offsetof(LDR_ENTRY_, BaseNameHashValue) == 0x108, "LDR_DATA_TABLE_ENTRY.BaseNameHashValue");
-_Static_assert(sizeof(LDR_ENTRY_) == 0x120, "LDR_DATA_TABLE_ENTRY size");
+_Static_assert(offsetof(LDR_ENTRY_, DllBase) == (AW_X86 ? 0x18 : 0x30), "LDR_DATA_TABLE_ENTRY.DllBase");
+_Static_assert(offsetof(LDR_ENTRY_, FullDllName) == (AW_X86 ? 0x24 : 0x48), "LDR_DATA_TABLE_ENTRY.FullDllName");
+_Static_assert(offsetof(LDR_ENTRY_, OriginalBase) == (AW_X86 ? 0x80 : 0xf8), "LDR_DATA_TABLE_ENTRY.OriginalBase");
+_Static_assert(offsetof(LDR_ENTRY_, BaseNameHashValue) == (AW_X86 ? 0x90 : 0x108), "LDR_DATA_TABLE_ENTRY.BaseNameHashValue");
+_Static_assert(sizeof(LDR_ENTRY_) == (AW_X86 ? 0xa8 : 0x120), "LDR_DATA_TABLE_ENTRY size");
 
 #define LDRP_IMAGE_DLL 0x4
 #define LDRP_ENTRY_PROCESSED 0x4000
@@ -156,8 +159,8 @@ static LDR_ENTRY_ *make_entry(void *base, uint32_t size, void *entry, const char
     x->DllBase = base;
     x->EntryPoint = entry;
     x->SizeOfImage = size;
-    x->FullDllName = (UNICODE_STRING_){(uint16_t)(n * 2), (uint16_t)(n * 2 + 2), 0, full};
-    x->BaseDllName = (UNICODE_STRING_){(uint16_t)((n - b) * 2), (uint16_t)((n - b) * 2 + 2), 0, full + b};
+    x->FullDllName = (UNICODE_STRING_){.Length = (uint16_t)(n * 2), .MaximumLength = (uint16_t)(n * 2 + 2), .Buffer = full};
+    x->BaseDllName = (UNICODE_STRING_){.Length = (uint16_t)((n - b) * 2), .MaximumLength = (uint16_t)((n - b) * 2 + 2), .Buffer = full + b};
     x->Flags = LDRP_IMAGE_DLL | LDRP_ENTRY_PROCESSED | LDRP_PROCESS_ATTACH_CALLED;
     x->ObsoleteLoadCount = 0xffff;
     x->ReferenceCount = 1;

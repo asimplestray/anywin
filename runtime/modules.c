@@ -14,8 +14,11 @@
 #include "k32.h"
 #include "modmap.h"
 #include "modules.h"
+#include <fcntl.h>
+#include <link.h>
 #include <pthread.h>
 #include <strings.h>
+#include <sys/auxv.h>
 #include <unistd.h>
 
 #define ERR_INVALID_HANDLE 6
@@ -37,11 +40,12 @@ typedef struct {
     int attached;              /* PROCESS_ATTACH done (the exe: from the start) */
     int seq;                   /* attach order; the exe is 0 */
     int no_thread_calls;       /* DisableThreadLibraryCalls */
+    int detached;              /* detached by a FreeLibrary: a new attach starts from fresh data */
     int has_tls;
     uint32_t tls_index;
     const uint8_t *tls_tmpl;   /* StartAddressOfRawData (absolute) */
     size_t tls_fill, tls_zero;
-    const uint64_t *tls_cbs;   /* AddressOfCallBacks (absolute), NULL when none */
+    const uintptr_t *tls_cbs;  /* AddressOfCallBacks (absolute), NULL when none */
 } modrec;
 
 static modrec *mods;
@@ -61,12 +65,12 @@ static void synth_exe(aw_module *m)
 {
     const uint8_t *base = (const uint8_t *)__aw_image_base;
     const uint8_t *opt = base + rd32(base + 0x3c) + 24;
-    uint32_t ndirs = rd32(opt + 108);
+    uint32_t ndirs = rd32(opt + AW_PE_NDIRS_OFF);
 #define DIR(i, rva, sz)                                  \
     do {                                                 \
         if (ndirs > (i)) {                               \
-            rva = rd32(opt + 112 + 8 * (i));             \
-            sz = rd32(opt + 116 + 8 * (i));              \
+            rva = rd32(opt + AW_PE_DIRS_OFF + 8 * (i));             \
+            sz = rd32(opt + AW_PE_DIRS_OFF + 4 + 8 * (i));              \
         }                                                \
     } while (0)
     memset(m, 0, sizeof *m);
@@ -109,15 +113,14 @@ static void registry_build(void)
             continue;
         const uint8_t *dir = (const uint8_t *)(uintptr_t)m->base + m->tls_rva;
         modrec *r = &mods[i];
-        uint64_t start = rd32(dir) | ((uint64_t)rd32(dir + 4) << 32);
-        uint64_t end = rd32(dir + 8) | ((uint64_t)rd32(dir + 12) << 32);
-        uint64_t idx = rd32(dir + 16) | ((uint64_t)rd32(dir + 20) << 32);
-        uint64_t cbs = rd32(dir + 24) | ((uint64_t)rd32(dir + 28) << 32);
+        /* IMAGE_TLS_DIRECTORY32/64: four pointer-sized VAs, then SizeOfZeroFill */
+        const uintptr_t *va = (const uintptr_t *)dir;
+        uintptr_t start = va[0], end = va[1], idx = va[2], cbs = va[3];
         r->has_tls = 1;
-        r->tls_tmpl = (const uint8_t *)(uintptr_t)start;
+        r->tls_tmpl = (const uint8_t *)start;
         r->tls_fill = end - start;
-        r->tls_zero = rd32(dir + 32);
-        r->tls_cbs = cbs ? (const uint64_t *)(uintptr_t)cbs : NULL;
+        r->tls_zero = rd32(dir + 4 * sizeof(uintptr_t));
+        r->tls_cbs = cbs ? (const uintptr_t *)cbs : NULL;
         r->tls_index = next++;
         if (next > AW_TLS_SLOTS)
             aw_fatal("more than %d modules with thread-local storage", AW_TLS_SLOTS);
@@ -324,7 +327,7 @@ static void run_tls(int i, DWORD reason)
     modrec *r = &mods[i];
     if (!r->tls_cbs)
         return;
-    for (const uint64_t *cb = r->tls_cbs; *cb; cb++)
+    for (const uintptr_t *cb = r->tls_cbs; *cb; cb++)
         ((void(AWCALL *)(void *, DWORD, void *))(uintptr_t)*cb)((void *)(uintptr_t)r->m->base, reason, NULL);
 }
 
@@ -340,6 +343,52 @@ static int call_dllmain(int i, DWORD reason, void *reserved)
     dllmain_fn fn = (dllmain_fn)(uintptr_t)(m->base + m->entry_rva);
     TRACE("DllMain(%s, reason %u)", display_name(i), reason);
     return fn((void *)(uintptr_t)m->base, reason, reserved) != 0;
+}
+
+/* A DLL loaded again after its last FreeLibrary starts from its initial data, as a fresh mapping does
+ * on Windows. The images are part of this ELF, so the initial bytes of every writable section are in
+ * the executable file: they are read back through the program headers (beyond p_filesz: zeros). */
+static void restore_from_exe(uintptr_t va, size_t len, int fd)
+{
+    const ElfW(Phdr) *ph = (const ElfW(Phdr) *)getauxval(AT_PHDR);
+    size_t n = getauxval(AT_PHNUM);
+    for (size_t k = 0; ph && k < n; k++) {
+        if (ph[k].p_type != PT_LOAD)
+            continue;
+        uintptr_t lo = ph[k].p_vaddr, hi = lo + ph[k].p_memsz, fend = lo + ph[k].p_filesz;
+        uintptr_t a = va > lo ? va : lo, b = va + len < hi ? va + len : hi;
+        if (a >= b)
+            continue;
+        uintptr_t fb = b < fend ? b : fend; /* [a, fb) comes from the file, [max(a,fb), b) is zero */
+        if (a < fb && pread(fd, (void *)a, fb - a, (off_t)(ph[k].p_offset + (a - lo))) != (ssize_t)(fb - a))
+            aw_log("FreeLibrary: could not restore the initial data at %p", (void *)a);
+        uintptr_t z = a > fb ? a : fb;
+        if (z < b)
+            memset((void *)z, 0, b - z);
+    }
+}
+
+static void restore_image_data(int i)
+{
+    const modrec *r = &mods[i];
+    const uint8_t *base = (const uint8_t *)(uintptr_t)r->m->base;
+    const uint8_t *nt = base + rd32(base + 0x3c);
+    unsigned nsec = rd16(nt + 6), optsize = rd16(nt + 20);
+    int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    for (unsigned s = 0; s < nsec; s++) {
+        const uint8_t *sh = nt + 24 + optsize + 40 * s;
+        uint32_t vsize = rd32(sh + 8), rva = rd32(sh + 12), ch = rd32(sh + 36);
+        if ((ch & 0x80000000u) && vsize) /* IMAGE_SCN_MEM_WRITE */
+            restore_from_exe((uintptr_t)base + rva, vsize, fd);
+    }
+    close(fd);
+    if (r->has_tls) { /* the index variable lives in the image's data: set it again */
+        const uintptr_t *va = (const uintptr_t *)(base + r->m->tls_rva);
+        if (va[2])
+            *(uint32_t *)va[2] = r->tls_index;
+    }
 }
 
 /* first reference of a DLL: its TLS block and callbacks, then DllMain(PROCESS_ATTACH) */
@@ -381,6 +430,10 @@ static int ref_up(int i)
         r->refs = 0;
         return 0;
     }
+    if (r->detached) {
+        restore_image_data(i);
+        r->detached = 0;
+    }
     if (!attach_one(i)) { /* FALSE at attach: no DETACH for this module, its dependencies are released */
         for (k = 0; k < m->ndeps; k++)
             ref_down(m->deps[k]);
@@ -403,6 +456,7 @@ static void ref_down(int i)
         run_tls(i, 0);
         call_dllmain(i, 0, NULL);
         r->attached = 0;
+        r->detached = 1;
         aw_ldr_remove_module((const void *)(uintptr_t)r->m->base);
     }
     for (uint32_t k = 0; k < r->m->ndeps; k++)
