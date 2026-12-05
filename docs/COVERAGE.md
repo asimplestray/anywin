@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,060 | 18,319 | 11.25% |
-| Windows APIs in started modules | 2,060 | 8,977 | 22.95% |
+| Windows APIs | 2,071 | 18,319 | 11.31% |
+| Windows APIs in started modules | 2,071 | 8,977 | 23.07% |
 | Sample-program imports | 2,038 | 2,038 | 100.00% |
-| Runtime exports (including C runtime) | 3,569 | 3,569 | 100.00% |
+| Runtime exports (including C runtime) | 3,582 | 3,582 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -17,11 +17,11 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 
 | Module | Windows APIs | Implemented | Coverage |
 |---|---:|---:|---:|
-| `kernel32` | 1585 | 551 | 34.8% |
+| `kernel32` | 1585 | 556 | 35.1% |
 | `user32` | 780 | 397 | 50.9% |
 | `opengl32` | 355 | 355 | 100.0% |
 | `gdi32` | 431 | 136 | 31.6% |
-| `advapi32` | 624 | 94 | 15.1% |
+| `advapi32` | 624 | 100 | 16.0% |
 | `gdiplus` | 629 | 91 | 14.5% |
 | `ws2_32` | 160 | 73 | 45.6% |
 | `winmm` | 176 | 68 | 38.6% |
@@ -340,7 +340,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 
 | Module | Exports | Functions |
 |---|---:|---|
-| `advapi32` | 7 | `GetUserNameA.part.0`, `GetUserNameW.part.0`, `RegDeleteKeyA.part.0`, `RegEnumKeyExA.part.0`, `RegEnumValueA.part.0`, `RegSetValueExA.part.0`, `ReportEventW.part.0` |
+| `advapi32` | 9 | `GetUserNameA.part.0`, `GetUserNameW.part.0`, `RegDeleteKeyA.part.0`, `RegEnumKeyExA.part.0`, `RegEnumValueA.part.0`, `RegOpenKeyExA.part.0`, `RegSetValueA.part.0`, `RegSetValueExA.part.0` … (+1) |
 | `bcrypt` | 1 | `BCryptDeriveKey.part.0` |
 | `combase` | 1 | `CoTaskMemFree` |
 | `comdlg32` | 1 | `ChooseColorA.part.0` |
