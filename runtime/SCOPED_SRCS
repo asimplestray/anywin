@@ -66,6 +66,7 @@ runtime/user32_clip.c
 runtime/user32_misc.c
 runtime/controls/treeview.c
 runtime/controls/listbox.c
+runtime/controls/tab.c
 runtime/winspool.c
 # SuperTuxKart bring-up
 runtime/msvcrt2.c

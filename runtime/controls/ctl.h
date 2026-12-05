@@ -1527,24 +1527,37 @@ typedef struct { UINT nSec; UINT nInc; } UDACCEL;
 #define TCM_GETCURSEL (TCM_FIRST + 11)
 #define TCM_SETCURSEL (TCM_FIRST + 12)
 #define TCM_HITTEST (TCM_FIRST + 13)
-#define TCM_SETITEMSIZE (TCM_FIRST + 14)
-#define TCM_REMOVEIMAGE (TCM_FIRST + 15)
-#define TCM_SETPADDING (TCM_FIRST + 16)
-#define TCM_GETROWCOUNT (TCM_FIRST + 20)
-#define TCM_GETTOOLTIPS (TCM_FIRST + 21)
-#define TCM_SETTOOLTIPS (TCM_FIRST + 22)
-#define TCM_GETCURFOCUS (TCM_FIRST + 23)
-#define TCM_SETCURFOCUS (TCM_FIRST + 24)
-#define TCM_SETMINTABWIDTH (TCM_FIRST + 25)
-#define TCM_DESELECTALL (TCM_FIRST + 26)
+#define TCM_SETITEMEXTRA (TCM_FIRST + 14)
+#define TCM_ADJUSTRECT (TCM_FIRST + 40)
+#define TCM_SETITEMSIZE (TCM_FIRST + 41)
+#define TCM_REMOVEIMAGE (TCM_FIRST + 42)
+#define TCM_SETPADDING (TCM_FIRST + 43)
+#define TCM_GETROWCOUNT (TCM_FIRST + 44)
+#define TCM_GETTOOLTIPS (TCM_FIRST + 45)
+#define TCM_SETTOOLTIPS (TCM_FIRST + 46)
+#define TCM_GETCURFOCUS (TCM_FIRST + 47)
+#define TCM_SETCURFOCUS (TCM_FIRST + 48)
+#define TCM_SETMINTABWIDTH (TCM_FIRST + 49)
+#define TCM_DESELECTALL (TCM_FIRST + 50)
+#define TCM_HIGHLIGHTITEM (TCM_FIRST + 51)
+#define TCM_SETEXTENDEDSTYLE (TCM_FIRST + 52)
+#define TCM_GETEXTENDEDSTYLE (TCM_FIRST + 53)
 #define TCM_GETITEMW (TCM_FIRST + 60)
 #define TCM_SETITEMW (TCM_FIRST + 61)
 #define TCM_INSERTITEMW (TCM_FIRST + 62)
-#define TCM_ADJUSTRECT (TCM_FIRST + 40)
 #define TCM_SETIMAGELIST (TCM_FIRST + 3)
 #define TCM_GETIMAGELIST (TCM_FIRST + 2)
-#define TCM_GETEXTENDEDSTYLE (TCM_FIRST + 49)
-#define TCM_SETEXTENDEDSTYLE (TCM_FIRST + 48)
+#define TCIS_BUTTONPRESSED 0x0001
+#define TCIS_HIGHLIGHTED 0x0002
+#define TCHT_NOWHERE 0x0001
+#define TCHT_ONITEMICON 0x0002
+#define TCHT_ONITEMLABEL 0x0004
+#define TCHT_ONITEM (TCHT_ONITEMICON | TCHT_ONITEMLABEL)
+
+typedef struct {
+    POINT pt;
+    UINT flags;
+} TCHITTESTINFO;
 
 #define TCS_SCROLLOPPOSITE 0x0001
 #define TCS_BOTTOM 0x0002
@@ -1600,12 +1613,7 @@ typedef struct {
     LPARAM lParam;
 } TCITEMA;
 
-#define TCHT_NOWHERE 0x0001
-#define TCHT_ONITEMICON 0x0002
-#define TCHT_ONITEMLABEL 0x0004
-#define TCHT_ONITEM (TCHT_ONITEMICON | TCHT_ONITEMLABEL)
 
-typedef struct { POINT pt; UINT flags; int iItem; } TCHITTESTINFO;
 
 /* --------------------------- tooltip ------------------------------- */
 #define TTS_ALWAYSTIP 0x0001
@@ -2164,6 +2172,10 @@ void ctl_get_text_size(HDC hdc, HFONT font, const WCHAR *text, int len, SIZE *sz
 int ctl_text_width(HDC hdc, const WCHAR *text, int len);
 
 LRESULT ctl_send_parent(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+/* user32_wnd.c: the same for a control receiving WM_DESTROY (marked destroyed already) */
+UINT aw_dying_ctrl_id(HWND hwnd);
+LONG_PTR aw_dying_window_ptr(HWND hwnd, int off, int set, LONG_PTR v);
+LRESULT aw_send_parent_dying(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 HBRUSH ctl_ctlcolor(HWND hwnd, UINT msg, HDC hdc);
 void ctl_command(HWND hwnd, UINT code);
 void ctl_notify_simple(HWND hwnd, UINT code);

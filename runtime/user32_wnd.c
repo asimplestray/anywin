@@ -43,6 +43,45 @@ aw_win *aw_win_from_hwnd(HWND h)
     return NULL;
 }
 
+/* A window being destroyed: DestroyWindow marks it before WM_DESTROY, so the public calls no
+ * longer see it, but on Windows a control and its parent are still valid windows while they get
+ * WM_DESTROY. Controls use these to send their parent what Windows sends at that point
+ * (WM_DELETEITEM). */
+static aw_win *win_any(HWND h)
+{
+    uintptr_t v = (uintptr_t)h;
+    if (!v || (v & 0xF) != 8 || ((uint64_t)v >> 32))
+        return NULL;
+    aw_win *w = &g_windows[(v >> 4) & 0xFFF];
+    return w->used && w->hwnd == h ? w : NULL;
+}
+
+UINT aw_dying_ctrl_id(HWND h)
+{
+    aw_win *w = win_any(h);
+    return w && w->parent ? (UINT)w->id : 0;
+}
+
+/* a pointer-sized window extra value of a window, even one being destroyed (set: write v) */
+LONG_PTR aw_dying_window_ptr(HWND h, int off, int set, LONG_PTR v)
+{
+    aw_win *w = win_any(h);
+    if (!w || off < 0 || off + (int)sizeof(LONG_PTR) > w->extra_size)
+        return 0;
+    LONG_PTR old;
+    memcpy(&old, w->extra + off, sizeof old);
+    if (set)
+        memcpy(w->extra + off, &v, sizeof v);
+    return old;
+}
+
+LRESULT aw_send_parent_dying(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    aw_win *w = win_any(h);
+    aw_win *p = w ? win_any(w->parent ? w->parent : w->owner) : NULL;
+    return p ? aw_call_proc(p, msg, wp, lp, 1) : 0;
+}
+
 aw_win *aw_win_from_xwin(uint32_t xwin)
 {
     if (!xwin)
