@@ -101,7 +101,8 @@ DLLs (Direct3D 9 is what most 32-bit games use). Direct3D 11 and 9 through DXVK 
    `GetModuleFileName` see the same files as on Windows.
 2. The runtime (`runtime/`) implements Win32 in C, using the Windows calling convention
    (`ms_abi`) at the boundary. It covers kernel32, msvcrt/UCRT, user32, gdi32, advapi32 (a
-   file-backed registry), ws2_32, shell32, winmm, setupapi, opengl32 (WGL over GLX), vulkan-1,
+   file-backed registry), ws2_32, shell32, winmm, DirectSound (`dsound`), a minimal DirectDraw (`ddraw`: video memory, display
+   mode), setupapi, opengl32 (WGL over GLX), vulkan-1,
    the MSVC C++ standard library (`msvcp140`: iostreams, library exceptions, threads,
    `std::exception_ptr`), structured exception handling, and MSVC C++ exception handling
    (`__CxxFrameHandler3`/`4` catch blocks and destructors, RTTI, `/EHa`, translators), all on x86-64
@@ -114,9 +115,10 @@ DLLs (Direct3D 9 is what most 32-bit games use). Direct3D 11 and 9 through DXVK 
 4. Programs that use OpenGL are the exception: the GPU driver exists only as a shared library,
    so they are linked against the system libc and `dlopen` `libGL`, `libX11` and
    `libpulse-simple` at run time. Everything else is still relinked in at build time;
-   `--static` forces a static link (then OpenGL fails cleanly). Sound (winmm `waveOut` and Core
-   Audio/WASAPI) goes through that `libpulse-simple` and so exists only in a dynamically linked
-   program; a static one sees no audio device.
+   `--static` forces a static link (then OpenGL fails cleanly). Sound (winmm `waveOut`, Core
+   Audio/WASAPI and DirectSound) goes through that `libpulse-simple` and so exists only in a
+   dynamically linked program; a static one sees no audio device (DirectSound then runs silently:
+   play cursors and notifications still advance in real time).
 5. Vulkan is the same kind of exception. The runtime's `vulkan-1.dll` hands every Vulkan command
    to the host's `libvulkan.so.1` through generated thunks (`tools/gen_vk_thunks.py` from the Khronos
    registry). For a 64-bit program Vulkan structures have the same layout on both sides and a thunk
