@@ -236,6 +236,41 @@ static int audio_available(void)
     return ok;
 }
 
+/* ---- the output backend for the rest of the runtime (dsound.c) ------------------------------------
+ * The same libpulse-simple loader as waveOut, offered as a raw S16LE stream: nothing else dlopens a
+ * sound library. aw_audio_available() is 0 in a static program and without a sound server. */
+int aw_audio_available(void) { return audio_available(); }
+
+/* an interleaved signed 16-bit stream of `rate` Hz; `tlength_frames` of it stay queued in the
+ * server, no pre-buffering so an underrun resumes at once. NULL when it cannot be opened. */
+void *aw_audio_open(const char *role, uint32_t rate, int channels, uint32_t tlength_frames)
+{
+    if (!audio_available() || rate < 1000 || channels < 1 || channels > 8)
+        return NULL;
+    pa_sample_spec_ ss = {PA_SAMPLE_S16LE, rate, (uint8_t)channels};
+    pa_buffer_attr_ ba;
+    ba.maxlength = (uint32_t)-1;
+    ba.tlength = tlength_frames ? tlength_frames * (uint32_t)channels * 2 : (uint32_t)-1;
+    ba.prebuf = 0;
+    ba.minreq = (uint32_t)-1;
+    ba.fragsize = (uint32_t)-1;
+    int err = 0;
+    return p_new(NULL, "anywin", PA_STREAM_PLAYBACK, NULL, role ? role : "audio", &ss, NULL, &ba, &err);
+}
+
+/* blocks while the server holds a full queue; 0 on success, -1 when the stream has failed */
+int aw_audio_write(void *s, const void *data, size_t n)
+{
+    int err = 0;
+    return s && p_write((pa_simple *)s, data, n, &err) >= 0 ? 0 : -1;
+}
+
+void aw_audio_close(void *s)
+{
+    if (s)
+        p_free((pa_simple *)s);
+}
+
 /* ======================================================================
  * waveOut
  * ====================================================================== */

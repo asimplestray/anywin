@@ -70,6 +70,12 @@ static const aw_ordinal_entry aw_ordinals[] = {
     {"ws2_32", 56, "getservbyport"}, {"oleaut32", 200, "GetErrorInfo"},
     {"xinput1_4", 2, "XInputGetState"}, {"xinput1_4", 3, "XInputSetState"},
     {"xinput1_3", 2, "XInputGetState"}, {"xinput1_3", 3, "XInputSetState"},
+    {"dsound", 1, "DirectSoundCreate"}, {"dsound", 2, "DirectSoundEnumerateA"},
+    {"dsound", 3, "DirectSoundEnumerateW"}, {"dsound", 4, "DllCanUnloadNow"},
+    {"dsound", 5, "DllGetClassObject"}, {"dsound", 6, "DirectSoundCaptureCreate"},
+    {"dsound", 7, "DirectSoundCaptureEnumerateA"}, {"dsound", 8, "DirectSoundCaptureEnumerateW"},
+    {"dsound", 9, "GetDeviceID"}, {"dsound", 10, "DirectSoundFullDuplexCreate"},
+    {"dsound", 11, "DirectSoundCreate8"}, {"dsound", 12, "DirectSoundCaptureCreate8"},
     {NULL, 0, NULL}};
 
 static inline const char *aw_ordinal_name(const char *module, int ord)

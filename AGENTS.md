@@ -63,9 +63,10 @@ Known work to keep the exception minimal:
 - Find out whether GL programs can be linked against a static libc without a second libc in the
   process, or whether the host libc is unavoidable.
 - Find out whether the X11 and audio dlopens (`libX11`, `libpulse-simple`) can be replaced by the
-  runtime's own X11 wire client and a static audio path. Both audio APIs (winmm `waveOut` and
-  Core Audio/WASAPI in `mmdevapi.c`) share the `libpulse-simple` dlopen and never make a program
-  dynamic by themselves: a static program has no audio device.
+  runtime's own X11 wire client and a static audio path. The audio APIs (winmm `waveOut`, Core
+  Audio/WASAPI in `mmdevapi.c` and DirectSound in `dsound.c`, which uses winmm.c's output) share the
+  `libpulse-simple` dlopen and never make a program dynamic by themselves: a static program has no
+  audio device.
 - Measure GL programs against Wine. No GL benchmark exists yet, so the GL performance goal is
   unverified.
 - Vulkan: the same libc question as for GL (the host's Vulkan drivers link against the host libc).

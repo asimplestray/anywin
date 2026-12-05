@@ -187,3 +187,4 @@ runtime/dinput8.c
 # Name, service, protocol and user lookups without glibc NSS
 runtime/net_resolv.c
 # runtime/steamclient.c is not listed: it is libanywin_steam.o, linked only with --steam (Makefile)
+runtime/dsound.c
