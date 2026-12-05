@@ -935,7 +935,7 @@ static int popen_start(const char *cmd, int want_read, void **stream, const char
     HANDLE child_end = want_read ? wr : rd, parent_end = want_read ? rd : wr;
 
     const char *app = NULL, *rest = cmd;
-    char *tok = first_token(cmd, &rest), *tokpath = tok && *tok ? aw_unix_path(tok) : NULL;
+    char *tok = first_token(cmd, &rest), *tokpath = tok && *tok ? aw_exe_unix_path(tok) : NULL;
     struct sbuf cl = {0}, sh = {0};
     int exe = is_exe_file(tokpath);
     int shell = needs_shell(cmd) || !exe;

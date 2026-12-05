@@ -250,6 +250,7 @@ int aw_invalid_parameter_soft(void);       /* ucrt_rt.c: the installed invalid-p
 
 /* paths */
 char *aw_unix_path(const char *winpath);     /* malloc'd */
+char *aw_exe_unix_path(const char *win);  /* as aw_unix_path; the own exe's Windows name -> this ELF */
 char *aw_unix_pathW(const WCHAR *winpath);
 char *aw_win_path(const char *unixpath);     /* malloc'd */
 

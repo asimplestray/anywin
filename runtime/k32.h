@@ -36,7 +36,6 @@ int aw_apc_run(DWORD tid);                /* run queued APCs; none can be queued
 
 /* ---- kernel32.c services --------------------------------------------- */
 extern char aw_exe_unix[4096], aw_exe_win[4096];
-char *aw_exe_unix_path(const char *win);  /* Unix path to exec; the own exe's Windows name -> aw_exe_unix */
 extern char aw_curdir_win[4096];          /* current directory as a Windows path, taken at startup */
 void aw_init_environment(void);
 HANDLE aw_std_handle(int which);          /* 0 in, 1 out, 2 err */
