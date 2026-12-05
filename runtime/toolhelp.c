@@ -84,6 +84,13 @@ static void read_status(struct procinfo *pi)
 static void read_name(struct procinfo *pi)
 {
     char path[64];
+    if (pi->pid == (DWORD)getpid()) { /* this process: the program's .exe name, as GetModuleFileName has it */
+        const aw_module *m = aw_mod_get(0);
+        if (m && m->name && *m->name) {
+            snprintf(pi->name, sizeof pi->name, "%s", m->name);
+            return;
+        }
+    }
     snprintf(path, sizeof path, "/proc/%u/exe", pi->pid);
     ssize_t n = readlink(path, pi->name, sizeof pi->name - 1);
     if (n > 0) {

@@ -8,6 +8,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <objbase.h>
+#include <tlhelp32.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
@@ -107,6 +108,16 @@ int main(int argc, char **argv)
     void *va = VirtualAlloc(NULL, 1 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     CHECK("VirtualAlloc below 2 GB (x86) / anywhere (x64)", va && (sizeof(void *) == 8 || (uintptr_t)va < 0x80000000u));
     VirtualFree(va, 0, MEM_RELEASE);
+
+    /* Toolhelp: this process appears under the program's .exe name */
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32 pe = {sizeof pe};
+    int self_named = 0;
+    for (BOOL more = Process32First(snap, &pe); more; more = Process32Next(snap, &pe))
+        if (pe.th32ProcessID == GetCurrentProcessId())
+            self_named = !_stricmp(pe.szExeFile, "probe.exe");
+    CloseHandle(snap);
+    CHECK("Process32 names this process by its exe", self_named);
 
     /* paths and wide stdio */
     char sp[MAX_PATH], lp[MAX_PATH];
