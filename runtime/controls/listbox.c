@@ -59,6 +59,7 @@ typedef struct {
     int typelen;
     WCHAR typebuf[64];
     int lbutton_down;
+    int dying;            /* WM_DESTROY: the window is marked destroyed already */
 } lb_t;
 
 static int lb_is_multi(const lb_t *l) { return (l->style & (LBS_MULTIPLESEL | LBS_EXTENDEDSEL)) != 0; }
@@ -263,9 +264,31 @@ static void lb_free_item(lb_item *it)
     it->text = NULL;
 }
 
+/* WM_DELETEITEM to the parent for an item going away: owner-draw lists send it for every item,
+ * others for items with item data (as Windows 95 and later, and Wine, do) */
+static void lb_notify_delete(lb_t *l, int index)
+{
+    if (!l->ownerdraw && !l->items[index].data)
+        return;
+    DELETEITEMSTRUCT dis;
+    memset(&dis, 0, sizeof dis);
+    dis.CtlType = ODT_LISTBOX;
+    dis.CtlID = l->dying ? aw_dying_ctrl_id(l->hwnd) : (UINT)__aw_user32_GetDlgCtrlID(l->hwnd);
+    dis.itemID = (UINT)index;
+    dis.hwndItem = l->hwnd;
+    dis.itemData = (DWORD_PTR)l->items[index].data;
+    if (l->dying)
+        aw_send_parent_dying(l->hwnd, WM_DELETEITEM, dis.CtlID, (LPARAM)&dis);
+    else
+        ctl_send_parent(l->hwnd, WM_DELETEITEM, dis.CtlID, (LPARAM)&dis);
+}
+
 static int lb_delete(lb_t *l, int index)
 {
     if (index < 0 || index >= l->count)
+        return LB_ERR;
+    lb_notify_delete(l, index);
+    if (index >= l->count) /* the parent changed the list meanwhile */
         return LB_ERR;
     lb_free_item(&l->items[index]);
     memmove(&l->items[index], &l->items[index + 1], (size_t)(l->count - index - 1) * sizeof *l->items);
@@ -290,8 +313,13 @@ static int lb_delete(lb_t *l, int index)
     return l->count;
 }
 
-static void lb_reset(lb_t *l)
+/* notify: WM_DELETEITEM for each item, last first (LB_RESETCONTENT, WM_DESTROY) */
+static void lb_reset(lb_t *l, int notify)
 {
+    if (notify)
+        for (int i = l->count - 1; i >= 0; i--)
+            if (i < l->count)
+                lb_notify_delete(l, i);
     for (int i = 0; i < l->count; i++)
         lb_free_item(&l->items[i]);
     l->count = 0;
@@ -647,7 +675,7 @@ static LRESULT lb_msg(lb_t *l, UINT msg, WPARAM wp, LPARAM lp, int *handled)
     case LB_DELETESTRING:
         return lb_delete(l, (int)wp);
     case LB_RESETCONTENT:
-        lb_reset(l);
+        lb_reset(l, 1);
         return 0;
     case LB_GETCOUNT:
         return l->count;
@@ -860,6 +888,7 @@ LRESULT WINAPI aw_listbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             memset(&mi, 0, sizeof mi);
             mi.CtlType = ODT_LISTBOX;
             mi.CtlID = (UINT)__aw_user32_GetDlgCtrlID(hwnd);
+            mi.itemID = (UINT)-1; /* no item yet (as Wine's LISTBOX_Create) */
             mi.itemHeight = (UINT)l->item_h;
             ctl_send_parent(hwnd, WM_MEASUREITEM, mi.CtlID, (LPARAM)&mi);
             if (mi.itemHeight > 0)
@@ -874,8 +903,12 @@ LRESULT WINAPI aw_listbox_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return res;
 
     switch (msg) {
+    case WM_DESTROY: /* the parent still exists: it hears about the items */
+        l->dying = 1;
+        lb_reset(l, 1);
+        return 0;
     case WM_NCDESTROY:
-        lb_reset(l);
+        lb_reset(l, 0);
         free(l->items);
         l->items = NULL;
         ctl_free(hwnd);

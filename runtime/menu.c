@@ -135,6 +135,7 @@ static int item_from_flags(aw_mitem *it, UINT flags, UINT_PTR id, const void *te
     if (flags & MF_POPUP) {
         it->popup = 1;
         it->sub = (HMENU)(uintptr_t)id;
+        it->id = (UINT)id; /* Windows sets wID of a popup appended with MF_POPUP to the submenu handle */
         it->fType = flags & (MFT_MENUBARBREAK | MFT_MENUBREAK | MFT_RIGHTJUSTIFY);
         if (text)
             item_set_text(it, text_is_wide ? (const WCHAR *)text : NULL, -1);
@@ -159,15 +160,49 @@ static int item_from_flags(aw_mitem *it, UINT flags, UINT_PTR id, const void *te
     return 1;
 }
 
-/* Position of an item: MF_BYPOSITION index or MF_BYCOMMAND id (popups never match by id). -1 if none. */
-static int find_item(aw_menu *m, UINT item, UINT flags)
+/* Finds an item as Windows does (MENU_FindItem): by position in hMenu itself, or by command id in
+ * hMenu and, depth first, in its submenus; a popup item whose id matches is the fallback when no
+ * command item has the id. *pm receives the menu holding the item. -1 if none. */
+static int find_item_rec_depth(aw_menu *m, UINT item, UINT flags, aw_menu **pm, int depth)
 {
-    if (flags & MF_BYPOSITION)
+    if (flags & MF_BYPOSITION) {
+        *pm = m;
         return item < (UINT)m->n ? (int)item : -1;
-    for (int i = 0; i < m->n; i++)
-        if (!m->it[i].popup && m->it[i].id == item)
+    }
+    aw_menu *fb = NULL;
+    int fbpos = -1;
+    for (int i = 0; i < m->n; i++) {
+        aw_mitem *it = &m->it[i];
+        if (it->popup) {
+            aw_menu *sm = depth < 32 ? aw_menu_get(it->sub) : NULL;
+            if (sm) {
+                int p = find_item_rec_depth(sm, item, flags, pm, depth + 1);
+                if (p >= 0)
+                    return p;
+            }
+            if (it->id == item && !fb) {
+                fb = m;
+                fbpos = i;
+            }
+        } else if (it->id == item) {
+            *pm = m;
             return i;
-    return -1;
+        }
+    }
+    *pm = fb;
+    return fbpos;
+}
+
+static int find_item_rec(HMENU h, UINT item, UINT flags, aw_menu **pm)
+{
+    aw_menu *m = aw_menu_get(h);
+    *pm = NULL;
+    if (!m)
+        return -1;
+    int pos = find_item_rec_depth(m, item, flags, pm, 0);
+    if (pos < 0)
+        *pm = NULL;
+    return pos;
 }
 
 static HMENU create_menu(int popup)
@@ -216,6 +251,7 @@ static BOOL insert_at(HMENU hMenu, UINT position, UINT flags, UINT_PTR id, LPCST
     if (!m)
         return FALSE;
     int pos;
+    flags &= ~(UINT)MF_END; /* same bit as MF_HILITE in templates; not an item flag */
     if (flags & MF_BYPOSITION) {
         if (position == (UINT)-1) {
             pos = -1;
@@ -225,9 +261,12 @@ static BOOL insert_at(HMENU hMenu, UINT position, UINT flags, UINT_PTR id, LPCST
             pos = (int)position;
         }
     } else {
-        pos = find_item(m, position, 0);
+        aw_menu *hm;
+        pos = find_item_rec(hMenu, position, 0, &hm);
         if (pos < 0)
             pos = -1; /* not found: append */
+        else
+            hMenu = hm->self; /* inserted before the item, in the menu that holds it */
     }
     if (is_wide) {
         return insert_flags(hMenu, pos, flags, id, wide, 1);
@@ -267,45 +306,159 @@ API(user32, BOOL, InsertMenuW, (HMENU hMenu, UINT uPosition, UINT uFlags, UINT_P
     return insert_at(hMenu, uPosition, uFlags, uIDNewItem, NULL, lpNewItem, 1);
 }
 
-/* MENUITEMINFO insertion; text is the already-converted caption (or NULL) */
-static BOOL insert_mii(HMENU hMenu, UINT item, BOOL bypos, const AW_MENUITEMINFOW *mi, const WCHAR *text, int tlen)
+/* ---- MENUITEMINFO ---------------------------------------------------------------------------
+ * The structure is read and written only as far as its cbSize reaches: the current size, or the
+ * size before hbmpItem was added (Windows 98 / NT 4 programs). Both sizes differ between x86 and
+ * x64 (pointer members). Other sizes fail with ERROR_INVALID_PARAMETER, as on Windows. A and W
+ * structures share the layout; only the caption's charset differs. */
+#define MENUITEMINFO_V1_SIZE (offsetof(AW_MENUITEMINFOW, hbmpItem))
+#define ERR_INVALID_PARAMETER_M 87
+#define ERR_MENU_ITEM_NOT_FOUND 1456
+#define IS_STRING_ITEM(t) (!((t) & (MFT_BITMAP | MFT_OWNERDRAW | MFT_SEPARATOR)))
+
+/* copies the caller's structure into a full-size one; validates cbSize */
+static BOOL mii_read(const void *in, AW_MENUITEMINFOW *out)
 {
-    aw_menu *m = aw_menu_get(hMenu);
-    if (!m || !mi)
+    const AW_MENUITEMINFOW *mi = in;
+    if (!mi || (mi->cbSize != sizeof(AW_MENUITEMINFOW) && mi->cbSize != MENUITEMINFO_V1_SIZE)) {
+        aw_set_last_error(ERR_INVALID_PARAMETER_M);
         return FALSE;
-    int pos = bypos ? (int)item : find_item(m, item, 0);
-    if (bypos && item > (UINT)m->n)
+    }
+    memset(out, 0, sizeof *out);
+    memcpy(out, mi, mi->cbSize);
+    return TRUE;
+}
+
+/* MENU_NormalizeMenuItemInfoStruct: rejects invalid fMask combinations and turns the old MIIM_TYPE
+ * into MIIM_FTYPE plus MIIM_STRING or MIIM_BITMAP (the bitmap handle is then in dwTypeData) */
+static BOOL mii_normalize(AW_MENUITEMINFOW *mi)
+{
+    if (((mi->fMask & MIIM_TYPE) && (mi->fMask & (MIIM_STRING | MIIM_FTYPE | MIIM_BITMAP))) ||
+        ((mi->fMask & MIIM_FTYPE) && (mi->fType & MFT_BITMAP))) {
+        aw_set_last_error(ERR_INVALID_PARAMETER_M);
         return FALSE;
-    if (pos < 0)
-        pos = -1;
-    aw_mitem it;
-    memset(&it, 0, sizeof it);
+    }
+    if (mi->fMask & MIIM_TYPE) {
+        mi->fMask |= MIIM_FTYPE;
+        if (IS_STRING_ITEM(mi->fType)) {
+            mi->fMask |= MIIM_STRING;
+        } else if (mi->fType & MFT_BITMAP) {
+            mi->fMask |= MIIM_BITMAP;
+            mi->hbmpItem = (HBITMAP)(uintptr_t)(WORD)(uintptr_t)mi->dwTypeDataW;
+        }
+    }
+    return TRUE;
+}
+
+/* SetMenuItemInfo_common: applies the members fMask names; text is the converted caption */
+static BOOL mii_apply(aw_mitem *it, const AW_MENUITEMINFOW *mi, const WCHAR *text)
+{
     UINT mask = mi->fMask;
-    it.fType = MFT_STRING;
-    if (mask & (MIIM_FTYPE | MIIM_TYPE))
-        it.fType = mi->fType & ITEM_TYPE_MASK;
-    if (mask & MIIM_ID)
-        it.id = mi->wID;
+    if ((mask & MIIM_SUBMENU) && mi->hSubMenu && !aw_menu_get(mi->hSubMenu)) {
+        aw_set_last_error(ERR_INVALID_PARAMETER_M);
+        return FALSE;
+    }
+    if (mask & MIIM_FTYPE)
+        it->fType = (it->fType & ~(UINT)ITEM_TYPE_MASK) | (mi->fType & ITEM_TYPE_MASK & ~(UINT)MFT_BITMAP);
+    if (mask & MIIM_STRING)
+        item_set_text(it, text, -1);
     if (mask & MIIM_STATE)
-        it.fState = mi->fState & ITEM_STATE_MASK;
+        it->fState = mi->fState & ITEM_STATE_MASK;
+    if (mask & MIIM_ID)
+        it->id = mi->wID;
     if (mask & MIIM_SUBMENU) {
-        it.sub = mi->hSubMenu;
-        it.popup = mi->hSubMenu != NULL;
+        it->sub = mi->hSubMenu;
+        it->popup = mi->hSubMenu != NULL;
     }
     if (mask & MIIM_CHECKMARKS) {
-        it.bmpChecked = mi->hbmpChecked;
-        it.bmpUnchecked = mi->hbmpUnchecked;
+        it->bmpChecked = mi->hbmpChecked;
+        it->bmpUnchecked = mi->hbmpUnchecked;
     }
     if (mask & MIIM_DATA)
-        it.data = mi->dwItemData;
+        it->data = mi->dwItemData;
     if (mask & MIIM_BITMAP)
-        it.bmpItem = mi->hbmpItem;
-    if (text && (mask & (MIIM_STRING | MIIM_TYPE)) && !(it.fType & (MFT_BITMAP | MFT_SEPARATOR | MFT_OWNERDRAW)))
-        item_set_text(&it, text, tlen);
-    if (it.popup && !aw_menu_get(it.sub)) {
-        free(it.text);
+        it->bmpItem = mi->hbmpItem;
+    /* a string item with neither text nor bitmap is a separator */
+    if (!it->text && IS_STRING_ITEM(it->fType) && !it->bmpItem && !it->popup)
+        it->fType |= MFT_SEPARATOR;
+    return TRUE;
+}
+
+/* the caption of an A or W structure (MIIM_STRING) as UTF-16; *owned is freed by the caller */
+static const WCHAR *mii_text(const AW_MENUITEMINFOW *mi, int unicode, WCHAR **owned)
+{
+    *owned = NULL;
+    if (!(mi->fMask & MIIM_STRING) || !mi->dwTypeDataW)
+        return NULL;
+    if (unicode)
+        return mi->dwTypeDataW;
+    *owned = aw_u2w((const char *)mi->dwTypeDataW, -1);
+    return *owned;
+}
+
+static BOOL set_item_info(HMENU hMenu, UINT item, BOOL bypos, const void *lpmii, int unicode)
+{
+    AW_MENUITEMINFOW mi;
+    if (!mii_read(lpmii, &mi) || !mii_normalize(&mi))
+        return FALSE;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, item, bypos ? MF_BYPOSITION : 0, &m);
+    if (pos < 0) {
+        aw_set_last_error(ERR_MENU_ITEM_NOT_FOUND);
         return FALSE;
     }
+    if ((mi.fMask & MIIM_SUBMENU) && mi.hSubMenu == m->self) {
+        aw_set_last_error(ERR_INVALID_PARAMETER_M);
+        return FALSE;
+    }
+    WCHAR *owned;
+    const WCHAR *text = mii_text(&mi, unicode, &owned);
+    BOOL ok = mii_apply(&m->it[pos], &mi, text);
+    free(owned);
+    return ok;
+}
+
+API(user32, BOOL, SetMenuItemInfoW, (HMENU hMenu, UINT uItem, BOOL fByPosition, const AW_MENUITEMINFOW *lpmii))
+{
+    return set_item_info(hMenu, uItem, fByPosition, lpmii, 1);
+}
+
+API(user32, BOOL, SetMenuItemInfoA, (HMENU hMenu, UINT uItem, BOOL fByPosition, const AW_MENUITEMINFOA *lpmii))
+{
+    return set_item_info(hMenu, uItem, fByPosition, lpmii, 0);
+}
+
+/* InsertMenuItem: a blank item goes before uItem (appended when there is no such item), then the
+ * structure is applied to it as SetMenuItemInfo would */
+static BOOL insert_item_info(HMENU hMenu, UINT item, BOOL bypos, const void *lpmii, int unicode)
+{
+    AW_MENUITEMINFOW mi;
+    if (!mii_read(lpmii, &mi) || !mii_normalize(&mi))
+        return FALSE;
+    aw_menu *m = aw_menu_get(hMenu);
+    if (!m)
+        return FALSE;
+    int pos;
+    if (bypos) {
+        pos = item >= (UINT)m->n ? -1 : (int)item; /* past the end appends */
+    } else {
+        aw_menu *hm;
+        pos = find_item_rec(hMenu, item, 0, &hm);
+        if (pos >= 0)
+            m = hm;
+    }
+    if ((mi.fMask & MIIM_SUBMENU) && mi.hSubMenu == m->self) {
+        aw_set_last_error(ERR_INVALID_PARAMETER_M);
+        return FALSE;
+    }
+    aw_mitem it;
+    memset(&it, 0, sizeof it);
+    WCHAR *owned;
+    const WCHAR *text = mii_text(&mi, unicode, &owned);
+    BOOL ok = mii_apply(&it, &mi, text);
+    free(owned);
+    if (!ok)
+        return FALSE;
     if (!menu_insert(m, pos, &it)) {
         free(it.text);
         return FALSE;
@@ -315,44 +468,220 @@ static BOOL insert_mii(HMENU hMenu, UINT item, BOOL bypos, const AW_MENUITEMINFO
 
 API(user32, BOOL, InsertMenuItemW, (HMENU hMenu, UINT uItem, BOOL fByPosition, const AW_MENUITEMINFOW *lpmii))
 {
-    if (!lpmii)
-        return FALSE;
-    int tlen = lpmii->cch ? (int)lpmii->cch : -1;
-    return insert_mii(hMenu, uItem, fByPosition, lpmii, lpmii->dwTypeDataW, tlen);
+    return insert_item_info(hMenu, uItem, fByPosition, lpmii, 1);
 }
 
 API(user32, BOOL, InsertMenuItemA, (HMENU hMenu, UINT uItem, BOOL fByPosition, const AW_MENUITEMINFOA *lpmii))
 {
-    if (!lpmii)
+    return insert_item_info(hMenu, uItem, fByPosition, lpmii, 0);
+}
+
+/* GetMenuItemInfo_common */
+static BOOL get_item_info(HMENU hMenu, UINT item, BOOL bypos, void *lpmii, int unicode)
+{
+    AW_MENUITEMINFOW mi;
+    if (!mii_read(lpmii, &mi))
         return FALSE;
-    AW_MENUITEMINFOW w;
-    memset(&w, 0, sizeof w);
-    w.cbSize = lpmii->cbSize;
-    w.fMask = lpmii->fMask;
-    w.fType = lpmii->fType;
-    w.fState = lpmii->fState;
-    w.wID = lpmii->wID;
-    w.hSubMenu = lpmii->hSubMenu;
-    w.hbmpChecked = lpmii->hbmpChecked;
-    w.hbmpUnchecked = lpmii->hbmpUnchecked;
-    w.dwItemData = lpmii->dwItemData;
-    w.cch = lpmii->cch;
-    w.hbmpItem = lpmii->hbmpItem;
-    WCHAR *t = NULL;
-    if (lpmii->dwTypeDataA)
-        t = aw_u2w(lpmii->dwTypeDataA, lpmii->cch ? (int)lpmii->cch : -1);
-    BOOL ok = insert_mii(hMenu, uItem, fByPosition, &w, t, -1);
-    free(t);
-    return ok;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, item, bypos ? MF_BYPOSITION : 0, &m);
+    if (pos < 0) {
+        aw_set_last_error(ERR_MENU_ITEM_NOT_FOUND);
+        return FALSE;
+    }
+    const aw_mitem *it = &m->it[pos];
+    UINT type = it->fType & ITEM_TYPE_MASK;
+    int want_text = (mi.fMask & (MIIM_TYPE | MIIM_STRING)) != 0;
+    if (mi.fMask & MIIM_TYPE) {
+        if (mi.fMask & (MIIM_STRING | MIIM_FTYPE | MIIM_BITMAP)) {
+            aw_set_last_error(ERR_INVALID_PARAMETER_M);
+            return FALSE;
+        }
+        mi.fType = type;
+        if (it->bmpItem && (uintptr_t)it->bmpItem > 11 && it->bmpItem != HBMMENU_CALLBACK)
+            mi.fType |= MFT_BITMAP;
+        mi.hbmpItem = it->bmpItem;
+        if (mi.fType & MFT_BITMAP) {
+            mi.dwTypeDataW = (LPWSTR)it->bmpItem;
+            mi.cch = 0;
+            want_text = 0;
+        } else if (mi.fType & (MFT_OWNERDRAW | MFT_SEPARATOR)) {
+            mi.dwTypeDataW = NULL;
+            mi.cch = 0;
+            want_text = 0;
+        }
+    }
+    if (want_text) {
+        if (!it->text) {
+            if (mi.dwTypeDataW && mi.cch) {
+                if (unicode)
+                    mi.dwTypeDataW[0] = 0;
+                else
+                    ((char *)mi.dwTypeDataW)[0] = 0;
+            }
+            mi.cch = 0;
+        } else {
+            UINT len;
+            if (unicode) {
+                len = (UINT)aw_wcslen(it->text);
+                if (mi.dwTypeDataW && mi.cch) {
+                    UINT n = len < mi.cch - 1 ? len : mi.cch - 1;
+                    memcpy(mi.dwTypeDataW, it->text, (size_t)n * sizeof(WCHAR));
+                    mi.dwTypeDataW[n] = 0;
+                }
+            } else {
+                char *u = aw_w2u(it->text, -1);
+                len = u ? (UINT)strlen(u) : 0;
+                if (mi.dwTypeDataW && mi.cch) {
+                    UINT n = len < mi.cch - 1 ? len : mi.cch - 1;
+                    if (u)
+                        memcpy(mi.dwTypeDataW, u, n);
+                    ((char *)mi.dwTypeDataW)[n] = 0;
+                }
+                free(u);
+            }
+            /* a copied (maybe truncated) caption reports the copied length, otherwise the full one */
+            if (mi.dwTypeDataW && mi.cch)
+                mi.cch = mi.cch <= len + 1 ? mi.cch - 1 : len;
+            else
+                mi.cch = len;
+        }
+    }
+    if (mi.fMask & MIIM_FTYPE)
+        mi.fType = type;
+    if (mi.fMask & MIIM_BITMAP)
+        mi.hbmpItem = it->bmpItem;
+    if (mi.fMask & MIIM_STATE)
+        mi.fState = it->fState & ITEM_STATE_MASK;
+    if (mi.fMask & MIIM_ID)
+        mi.wID = it->id;
+    mi.hSubMenu = (mi.fMask & MIIM_SUBMENU) && it->popup ? it->sub : NULL; /* always written */
+    if (mi.fMask & MIIM_CHECKMARKS) {
+        mi.hbmpChecked = it->bmpChecked;
+        mi.hbmpUnchecked = it->bmpUnchecked;
+    }
+    if (mi.fMask & MIIM_DATA)
+        mi.dwItemData = it->data;
+    memcpy(lpmii, &mi, mi.cbSize);
+    return TRUE;
+}
+
+API(user32, BOOL, GetMenuItemInfoW, (HMENU hMenu, UINT uItem, BOOL fByPosition, AW_MENUITEMINFOW *lpmii))
+{
+    return get_item_info(hMenu, uItem, fByPosition, lpmii, 1);
+}
+
+API(user32, BOOL, GetMenuItemInfoA, (HMENU hMenu, UINT uItem, BOOL fByPosition, AW_MENUITEMINFOA *lpmii))
+{
+    return get_item_info(hMenu, uItem, fByPosition, lpmii, 0);
+}
+
+/* GetMenuString: the caption's length without the terminator; 0 for items without text */
+API(user32, int, GetMenuStringW, (HMENU hMenu, UINT uIDItem, LPWSTR lpString, int cchMax, UINT flags))
+{
+    if (lpString && cchMax > 0)
+        lpString[0] = 0;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, uIDItem, flags, &m);
+    if (pos < 0) {
+        aw_set_last_error(ERR_MENU_ITEM_NOT_FOUND);
+        return 0;
+    }
+    const WCHAR *t = m->it[pos].text;
+    if (!t)
+        return 0;
+    int len = (int)aw_wcslen(t);
+    if (!lpString || cchMax <= 0)
+        return len;
+    int n = len < cchMax - 1 ? len : cchMax - 1;
+    memcpy(lpString, t, (size_t)n * sizeof(WCHAR));
+    lpString[n] = 0;
+    return n;
+}
+
+API(user32, int, GetMenuStringA, (HMENU hMenu, UINT uIDItem, LPSTR lpString, int cchMax, UINT flags))
+{
+    if (lpString && cchMax > 0)
+        lpString[0] = 0;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, uIDItem, flags, &m);
+    if (pos < 0) {
+        aw_set_last_error(ERR_MENU_ITEM_NOT_FOUND);
+        return 0;
+    }
+    const aw_mitem *it = &m->it[pos];
+    if (!IS_STRING_ITEM(it->fType) || !it->text)
+        return 0;
+    char *u = aw_w2u(it->text, -1);
+    if (!u)
+        return 0;
+    int len = (int)strlen(u);
+    if (!lpString || cchMax <= 0) {
+        free(u);
+        return len;
+    }
+    int n = len < cchMax - 1 ? len : cchMax - 1;
+    memcpy(lpString, u, (size_t)n);
+    lpString[n] = 0;
+    free(u);
+    return n;
+}
+
+/* ---- default item ---------------------------------------------------------------------------- */
+static UINT default_item(HMENU hMenu, UINT bypos, UINT flags, int depth)
+{
+    aw_menu *m = aw_menu_get(hMenu);
+    if (!m)
+        return (UINT)-1;
+    int i = 0;
+    while (i < m->n && !(m->it[i].fState & MFS_DEFAULT))
+        i++;
+    if (i >= m->n)
+        return (UINT)-1;
+    const aw_mitem *it = &m->it[i];
+    if (!(flags & GMDI_USEDISABLED) && (it->fState & MFS_DISABLED))
+        return (UINT)-1;
+    if (it->popup && (flags & GMDI_GOINTOPOPUPS) && depth < 32) {
+        UINT r = default_item(it->sub, bypos, flags, depth + 1);
+        if (r != (UINT)-1)
+            return r;
+    }
+    return bypos ? (UINT)i : it->id;
+}
+
+API(user32, UINT, GetMenuDefaultItem, (HMENU hMenu, UINT fByPos, UINT gmdiFlags))
+{
+    return default_item(hMenu, fByPos, gmdiFlags, 0);
+}
+
+/* one item at most is the default: the flag is cleared on the others; uItem -1 clears it */
+API(user32, BOOL, SetMenuDefaultItem, (HMENU hMenu, UINT uItem, UINT fByPos))
+{
+    aw_menu *m = aw_menu_get(hMenu);
+    if (!m)
+        return FALSE;
+    for (int i = 0; i < m->n; i++)
+        m->it[i].fState &= ~(UINT)MFS_DEFAULT;
+    if (uItem == (UINT)-1)
+        return TRUE;
+    if (fByPos) {
+        if (uItem >= (UINT)m->n)
+            return FALSE;
+        m->it[uItem].fState |= MFS_DEFAULT;
+        return TRUE;
+    }
+    for (int i = 0; i < m->n; i++)
+        if (m->it[i].id == uItem) {
+            m->it[i].fState |= MFS_DEFAULT;
+            return TRUE;
+        }
+    return FALSE;
 }
 
 /* ---- modification / removal ------------------------------------------ */
 static BOOL modify_at(HMENU hMenu, UINT position, UINT flags, UINT_PTR id, const void *text, int wide)
 {
-    aw_menu *m = aw_menu_get(hMenu);
-    if (!m)
-        return FALSE;
-    int pos = (flags & MF_BYPOSITION) ? (position < (UINT)m->n ? (int)position : -1) : find_item(m, position, 0);
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, position, flags & MF_BYPOSITION, &m);
     if (pos < 0)
         return FALSE;
     aw_mitem it;
@@ -385,10 +714,8 @@ API(user32, BOOL, ModifyMenuW, (HMENU hMenu, UINT uPosition, UINT uFlags, UINT_P
 
 static BOOL remove_at(HMENU hMenu, UINT position, UINT flags, int destroy_sub)
 {
-    aw_menu *m = aw_menu_get(hMenu);
-    if (!m)
-        return FALSE;
-    int pos = find_item(m, position, flags);
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, position, flags, &m);
     if (pos < 0)
         return FALSE;
     aw_mitem *it = &m->it[pos];
@@ -431,8 +758,8 @@ API(user32, HMENU, GetSubMenu, (HMENU hMenu, int nPos))
 
 API(user32, UINT, GetMenuState, (HMENU hMenu, UINT uId, UINT uFlags))
 {
-    aw_menu *m = aw_menu_get(hMenu);
-    int pos = m ? find_item(m, uId, uFlags) : -1;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, uId, uFlags, &m);
     if (pos < 0)
         return (UINT)-1;
     aw_mitem *it = &m->it[pos];
@@ -451,8 +778,8 @@ API(user32, UINT, GetMenuState, (HMENU hMenu, UINT uId, UINT uFlags))
 /* sets the enable/check bits of an item; returns the previous MF_* state or -1 */
 static UINT set_state_bits(HMENU hMenu, UINT uId, UINT uFlags, UINT bits, int enable_mode)
 {
-    aw_menu *m = aw_menu_get(hMenu);
-    int pos = m ? find_item(m, uId, uFlags) : -1;
+    aw_menu *m;
+    int pos = find_item_rec(hMenu, uId, uFlags, &m);
     if (pos < 0)
         return (UINT)-1;
     aw_mitem *it = &m->it[pos];

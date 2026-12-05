@@ -135,6 +135,7 @@ static int qhead, qcount;
 struct xwin {
     uint32_t id;
     int kind, mapped, w, h, x, y, resizable;
+    int minw, minh, maxw, maxh;           /* WM_NORMAL_HINTS size limits (0: none) */
     int frame_set, decorated, fullscreen; /* last plat_window_set_frame state (frame_set: sent once) */
     uint32_t content_pm;                  /* background pixmap retaining layered content (0 = none) */
     int content_w, content_h;
@@ -485,7 +486,8 @@ static void win_remove(uint32_t id) {
         }
 }
 
-/* WM_NORMAL_HINTS: position + size, and fixed size when not resizable. */
+/* WM_NORMAL_HINTS: position + size, a fixed size when not resizable, otherwise the window's size
+ * limits (WM_GETMINMAXINFO) when it has any. */
 static void write_size_hints(uint32_t win, int x, int y, int w, int h, int resizable) {
     uint32_t v[18];
     memset(v, 0, sizeof v);
@@ -497,6 +499,18 @@ static void write_size_hints(uint32_t win, int x, int y, int w, int h, int resiz
     if (!resizable) {
         v[5] = v[7] = (uint32_t)w;
         v[6] = v[8] = (uint32_t)h;
+    } else {
+        struct xwin *r = win_find(win);
+        if (r && (r->minw > 0 || r->minh > 0)) {
+            v[0] |= 0x10; /* PMinSize */
+            v[5] = (uint32_t)(r->minw > 0 ? r->minw : 1);
+            v[6] = (uint32_t)(r->minh > 0 ? r->minh : 1);
+        }
+        if (r && r->maxw > 0 && r->maxh > 0) {
+            v[0] |= 0x20; /* PMaxSize */
+            v[7] = (uint32_t)r->maxw;
+            v[8] = (uint32_t)r->maxh;
+        }
     }
     prop_write(win, A(A_WM_NORMAL_HINTS), A(A_WM_SIZE_HINTS), 32, v, 18);
 }
@@ -1784,6 +1798,19 @@ void plat_window_set_resizable(uint32_t win, int resizable) {
     struct xwin *r = win_find(win);
     if (!r) return;
     r->resizable = resizable != 0;
+    write_size_hints(win, r->x, r->y, r->w, r->h, r->resizable);
+}
+
+void plat_window_set_size_limits(uint32_t win, int minw, int minh, int maxw, int maxh) {
+    X_GUARD();
+    if (X.state != 2 || !win) return;
+    struct xwin *r = win_find(win);
+    if (!r || r->kind == PLAT_WIN_POPUP) return;
+    if (r->minw == minw && r->minh == minh && r->maxw == maxw && r->maxh == maxh) return;
+    r->minw = minw;
+    r->minh = minh;
+    r->maxw = maxw;
+    r->maxh = maxh;
     write_size_hints(win, r->x, r->y, r->w, r->h, r->resizable);
 }
 

@@ -35027,90 +35027,10 @@
     "strncmp"
    ]
   ],
-  "build/gdi_objects/gdi_objects_x86_64.exe": [
+  "build/controls_items/controls_items.exe": [
    [
-    "gdi32",
-    "CreateCompatibleBitmap"
-   ],
-   [
-    "gdi32",
-    "CreateCompatibleDC"
-   ],
-   [
-    "gdi32",
-    "CreateDIBSection"
-   ],
-   [
-    "gdi32",
-    "CreateFontIndirectA"
-   ],
-   [
-    "gdi32",
-    "CreateFontW"
-   ],
-   [
-    "gdi32",
-    "CreatePalette"
-   ],
-   [
-    "gdi32",
-    "CreatePen"
-   ],
-   [
-    "gdi32",
-    "DeleteDC"
-   ],
-   [
-    "gdi32",
-    "DeleteObject"
-   ],
-   [
-    "gdi32",
-    "EnumFontFamiliesA"
-   ],
-   [
-    "gdi32",
-    "EnumFontFamiliesExA"
-   ],
-   [
-    "gdi32",
-    "EnumFontFamiliesExW"
-   ],
-   [
-    "gdi32",
-    "EnumFontFamiliesW"
-   ],
-   [
-    "gdi32",
-    "EnumFontsA"
-   ],
-   [
-    "gdi32",
-    "GetCurrentObject"
-   ],
-   [
-    "gdi32",
-    "GetObjectA"
-   ],
-   [
-    "gdi32",
-    "GetObjectW"
-   ],
-   [
-    "gdi32",
-    "GetPaletteEntries"
-   ],
-   [
-    "gdi32",
-    "GetStockObject"
-   ],
-   [
-    "gdi32",
-    "RealizePalette"
-   ],
-   [
-    "gdi32",
-    "SelectPalette"
+    "comctl32",
+    "InitCommonControlsEx"
    ],
    [
     "kernel32",
@@ -35150,10 +35070,6 @@
    ],
    [
     "kernel32",
-    "MultiByteToWideChar"
-   ],
-   [
-    "kernel32",
     "SetUnhandledExceptionFilter"
    ],
    [
@@ -35171,14 +35087,6 @@
    [
     "kernel32",
     "VirtualQuery"
-   ],
-   [
-    "kernel32",
-    "WideCharToMultiByte"
-   ],
-   [
-    "kernel32",
-    "lstrcmpW"
    ],
    [
     "msvcrt",
@@ -35215,10 +35123,6 @@
    [
     "msvcrt",
     "__stdio_common_vfprintf"
-   ],
-   [
-    "msvcrt",
-    "__stdio_common_vsprintf"
    ],
    [
     "msvcrt",
@@ -35314,10 +35218,6 @@
    ],
    [
     "msvcrt",
-    "strcpy"
-   ],
-   [
-    "msvcrt",
     "strlen"
    ],
    [
@@ -35325,186 +35225,58 @@
     "strncmp"
    ],
    [
-    "user32",
-    "GetDC"
+    "msvcrt",
+    "wcscmp"
    ],
    [
     "user32",
-    "ReleaseDC"
+    "CreateWindowExA"
+   ],
+   [
+    "user32",
+    "DefWindowProcA"
+   ],
+   [
+    "user32",
+    "DestroyWindow"
+   ],
+   [
+    "user32",
+    "GetClientRect"
+   ],
+   [
+    "user32",
+    "InvalidateRect"
+   ],
+   [
+    "user32",
+    "RegisterClassA"
+   ],
+   [
+    "user32",
+    "SendMessageA"
+   ],
+   [
+    "user32",
+    "SendMessageW"
+   ],
+   [
+    "user32",
+    "UpdateWindow"
    ]
   ],
-  "build/gdi_shapes/gdi_shapes_x86_64.exe": [
+  "build/shell32_fileop/shell32_fileop.exe": [
    [
-    "gdi32",
-    "AbortPath"
+    "kernel32",
+    "CloseHandle"
    ],
    [
-    "gdi32",
-    "BeginPath"
+    "kernel32",
+    "CreateDirectoryA"
    ],
    [
-    "gdi32",
-    "CloseFigure"
-   ],
-   [
-    "gdi32",
-    "CreateCompatibleBitmap"
-   ],
-   [
-    "gdi32",
-    "CreateCompatibleDC"
-   ],
-   [
-    "gdi32",
-    "CreateEllipticRgn"
-   ],
-   [
-    "gdi32",
-    "CreateEllipticRgnIndirect"
-   ],
-   [
-    "gdi32",
-    "CreateHatchBrush"
-   ],
-   [
-    "gdi32",
-    "CreatePolyPolygonRgn"
-   ],
-   [
-    "gdi32",
-    "CreatePolygonRgn"
-   ],
-   [
-    "gdi32",
-    "CreateRoundRectRgn"
-   ],
-   [
-    "gdi32",
-    "CreateSolidBrush"
-   ],
-   [
-    "gdi32",
-    "DeleteObject"
-   ],
-   [
-    "gdi32",
-    "Ellipse"
-   ],
-   [
-    "gdi32",
-    "EndPath"
-   ],
-   [
-    "gdi32",
-    "FillPath"
-   ],
-   [
-    "gdi32",
-    "FillRgn"
-   ],
-   [
-    "gdi32",
-    "FlattenPath"
-   ],
-   [
-    "gdi32",
-    "GetObjectA"
-   ],
-   [
-    "gdi32",
-    "GetPath"
-   ],
-   [
-    "gdi32",
-    "GetPixel"
-   ],
-   [
-    "gdi32",
-    "GetRgnBox"
-   ],
-   [
-    "gdi32",
-    "GetStockObject"
-   ],
-   [
-    "gdi32",
-    "InvertRgn"
-   ],
-   [
-    "gdi32",
-    "LineTo"
-   ],
-   [
-    "gdi32",
-    "MoveToEx"
-   ],
-   [
-    "gdi32",
-    "PaintRgn"
-   ],
-   [
-    "gdi32",
-    "PatBlt"
-   ],
-   [
-    "gdi32",
-    "PathToRegion"
-   ],
-   [
-    "gdi32",
-    "PolyBezier"
-   ],
-   [
-    "gdi32",
-    "Polygon"
-   ],
-   [
-    "gdi32",
-    "Polyline"
-   ],
-   [
-    "gdi32",
-    "PolylineTo"
-   ],
-   [
-    "gdi32",
-    "PtInRegion"
-   ],
-   [
-    "gdi32",
-    "Rectangle"
-   ],
-   [
-    "gdi32",
-    "SelectClipPath"
-   ],
-   [
-    "gdi32",
-    "SelectClipRgn"
-   ],
-   [
-    "gdi32",
-    "SelectObject"
-   ],
-   [
-    "gdi32",
-    "SetBkColor"
-   ],
-   [
-    "gdi32",
-    "SetBkMode"
-   ],
-   [
-    "gdi32",
-    "SetViewportOrgEx"
-   ],
-   [
-    "gdi32",
-    "StrokeAndFillPath"
-   ],
-   [
-    "gdi32",
-    "StrokePath"
+    "kernel32",
+    "CreateFileA"
    ],
    [
     "kernel32",
@@ -35517,6 +35289,236 @@
    [
     "kernel32",
     "FreeLibrary"
+   ],
+   [
+    "kernel32",
+    "GetFileAttributesA"
+   ],
+   [
+    "kernel32",
+    "GetLastError"
+   ],
+   [
+    "kernel32",
+    "GetModuleHandleA"
+   ],
+   [
+    "kernel32",
+    "GetProcAddress"
+   ],
+   [
+    "kernel32",
+    "InitializeCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LeaveCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LoadLibraryA"
+   ],
+   [
+    "kernel32",
+    "ReadFile"
+   ],
+   [
+    "kernel32",
+    "SetLastError"
+   ],
+   [
+    "kernel32",
+    "SetUnhandledExceptionFilter"
+   ],
+   [
+    "kernel32",
+    "Sleep"
+   ],
+   [
+    "kernel32",
+    "TlsGetValue"
+   ],
+   [
+    "kernel32",
+    "VirtualProtect"
+   ],
+   [
+    "kernel32",
+    "VirtualQuery"
+   ],
+   [
+    "kernel32",
+    "WriteFile"
+   ],
+   [
+    "msvcrt",
+    "__C_specific_handler"
+   ],
+   [
+    "msvcrt",
+    "__acrt_iob_func"
+   ],
+   [
+    "msvcrt",
+    "__p___argc"
+   ],
+   [
+    "msvcrt",
+    "__p___argv"
+   ],
+   [
+    "msvcrt",
+    "__p__commode"
+   ],
+   [
+    "msvcrt",
+    "__p__environ"
+   ],
+   [
+    "msvcrt",
+    "__p__fmode"
+   ],
+   [
+    "msvcrt",
+    "__setusermatherr"
+   ],
+   [
+    "msvcrt",
+    "__stdio_common_vfprintf"
+   ],
+   [
+    "msvcrt",
+    "_cexit"
+   ],
+   [
+    "msvcrt",
+    "_configthreadlocale"
+   ],
+   [
+    "msvcrt",
+    "_configure_narrow_argv"
+   ],
+   [
+    "msvcrt",
+    "_crt_atexit"
+   ],
+   [
+    "msvcrt",
+    "_exit"
+   ],
+   [
+    "msvcrt",
+    "_initialize_narrow_environment"
+   ],
+   [
+    "msvcrt",
+    "_initterm"
+   ],
+   [
+    "msvcrt",
+    "_initterm_e"
+   ],
+   [
+    "msvcrt",
+    "_set_app_type"
+   ],
+   [
+    "msvcrt",
+    "_set_invalid_parameter_handler"
+   ],
+   [
+    "msvcrt",
+    "_set_new_mode"
+   ],
+   [
+    "msvcrt",
+    "abort"
+   ],
+   [
+    "msvcrt",
+    "calloc"
+   ],
+   [
+    "msvcrt",
+    "exit"
+   ],
+   [
+    "msvcrt",
+    "fflush"
+   ],
+   [
+    "msvcrt",
+    "free"
+   ],
+   [
+    "msvcrt",
+    "malloc"
+   ],
+   [
+    "msvcrt",
+    "memcpy"
+   ],
+   [
+    "msvcrt",
+    "putchar"
+   ],
+   [
+    "msvcrt",
+    "puts"
+   ],
+   [
+    "msvcrt",
+    "setvbuf"
+   ],
+   [
+    "msvcrt",
+    "signal"
+   ],
+   [
+    "msvcrt",
+    "strcmp"
+   ],
+   [
+    "msvcrt",
+    "strlen"
+   ],
+   [
+    "msvcrt",
+    "strncmp"
+   ],
+   [
+    "shell32",
+    "SHFileOperationA"
+   ],
+   [
+    "shell32",
+    "SHFileOperationW"
+   ],
+   [
+    "shell32",
+    "ShellExecuteExA"
+   ],
+   [
+    "shell32",
+    "ShellExecuteExW"
+   ]
+  ],
+  "build/user32_cbt/user32_cbt.exe": [
+   [
+    "kernel32",
+    "DeleteCriticalSection"
+   ],
+   [
+    "kernel32",
+    "EnterCriticalSection"
+   ],
+   [
+    "kernel32",
+    "FreeLibrary"
+   ],
+   [
+    "kernel32",
+    "GetCurrentThreadId"
    ],
    [
     "kernel32",
@@ -35601,10 +35603,6 @@
    [
     "msvcrt",
     "__stdio_common_vfprintf"
-   ],
-   [
-    "msvcrt",
-    "__stdio_common_vsprintf"
    ],
    [
     "msvcrt",
@@ -35703,91 +35701,99 @@
     "strncmp"
    ],
    [
-    "user32",
-    "EqualRect"
+    "msvcrt",
+    "wcscmp"
    ],
    [
     "user32",
-    "FillRect"
+    "CallNextHookEx"
    ],
    [
     "user32",
-    "GetDC"
+    "CreateWindowExA"
+   ],
+   [
+    "user32",
+    "DefWindowProcA"
+   ],
+   [
+    "user32",
+    "DestroyWindow"
+   ],
+   [
+    "user32",
+    "DispatchMessageA"
+   ],
+   [
+    "user32",
+    "GetActiveWindow"
+   ],
+   [
+    "user32",
+    "GetFocus"
+   ],
+   [
+    "user32",
+    "GetWindowRect"
+   ],
+   [
+    "user32",
+    "IsIconic"
+   ],
+   [
+    "user32",
+    "IsWindow"
+   ],
+   [
+    "user32",
+    "IsWindowVisible"
+   ],
+   [
+    "user32",
+    "PeekMessageA"
+   ],
+   [
+    "user32",
+    "RegisterClassA"
+   ],
+   [
+    "user32",
+    "SendInput"
+   ],
+   [
+    "user32",
+    "SendMessageA"
+   ],
+   [
+    "user32",
+    "SetActiveWindow"
+   ],
+   [
+    "user32",
+    "SetFocus"
+   ],
+   [
+    "user32",
+    "SetWindowsHookExA"
+   ],
+   [
+    "user32",
+    "SetWindowsHookExW"
+   ],
+   [
+    "user32",
+    "ShowWindow"
+   ],
+   [
+    "user32",
+    "TranslateMessage"
+   ],
+   [
+    "user32",
+    "UnhookWindowsHookEx"
    ]
   ],
-  "build/gdi_stretch/gdi_stretch_x86_64.exe": [
-   [
-    "gdi32",
-    "CreateCompatibleBitmap"
-   ],
-   [
-    "gdi32",
-    "CreateCompatibleDC"
-   ],
-   [
-    "gdi32",
-    "CreateDIBitmap"
-   ],
-   [
-    "gdi32",
-    "CreateRectRgn"
-   ],
-   [
-    "gdi32",
-    "CreateSolidBrush"
-   ],
-   [
-    "gdi32",
-    "DeleteObject"
-   ],
-   [
-    "gdi32",
-    "GetDIBits"
-   ],
-   [
-    "gdi32",
-    "GetObjectA"
-   ],
-   [
-    "gdi32",
-    "GetPixel"
-   ],
-   [
-    "gdi32",
-    "GetStretchBltMode"
-   ],
-   [
-    "gdi32",
-    "SelectClipRgn"
-   ],
-   [
-    "gdi32",
-    "SelectObject"
-   ],
-   [
-    "gdi32",
-    "SetDIBits"
-   ],
-   [
-    "gdi32",
-    "SetDIBitsToDevice"
-   ],
-   [
-    "gdi32",
-    "SetPixel"
-   ],
-   [
-    "gdi32",
-    "SetStretchBltMode"
-   ],
-   [
-    "gdi32",
-    "StretchBlt"
-   ],
-   [
-    "gdi32",
-    "StretchDIBits"
-   ],
+  "build/user32_menuinfo/user32_menuinfo.exe": [
    [
     "kernel32",
     "DeleteCriticalSection"
@@ -35795,6 +35801,10 @@
    [
     "kernel32",
     "EnterCriticalSection"
+   ],
+   [
+    "kernel32",
+    "FindResourceA"
    ],
    [
     "kernel32",
@@ -35823,6 +35833,18 @@
    [
     "kernel32",
     "LoadLibraryA"
+   ],
+   [
+    "kernel32",
+    "LoadResource"
+   ],
+   [
+    "kernel32",
+    "LockResource"
+   ],
+   [
+    "kernel32",
+    "SetLastError"
    ],
    [
     "kernel32",
@@ -35879,10 +35901,6 @@
    [
     "msvcrt",
     "__stdio_common_vfprintf"
-   ],
-   [
-    "msvcrt",
-    "__stdio_common_vsprintf"
    ],
    [
     "msvcrt",
@@ -35970,6 +35988,10 @@
    ],
    [
     "msvcrt",
+    "strcmp"
+   ],
+   [
+    "msvcrt",
     "strlen"
    ],
    [
@@ -35977,107 +35999,167 @@
     "strncmp"
    ],
    [
-    "user32",
-    "FillRect"
+    "msvcrt",
+    "wcscmp"
    ],
    [
     "user32",
-    "GetDC"
+    "AppendMenuA"
    ],
    [
     "user32",
-    "LoadBitmapA"
+    "CheckMenuItem"
    ],
    [
     "user32",
-    "LoadBitmapW"
+    "CopyAcceleratorTableA"
    ],
    [
     "user32",
-    "LoadImageA"
+    "CopyAcceleratorTableW"
+   ],
+   [
+    "user32",
+    "CreateAcceleratorTableA"
+   ],
+   [
+    "user32",
+    "CreateAcceleratorTableW"
+   ],
+   [
+    "user32",
+    "CreateMenu"
+   ],
+   [
+    "user32",
+    "CreatePopupMenu"
+   ],
+   [
+    "user32",
+    "CreateWindowExA"
+   ],
+   [
+    "user32",
+    "DefWindowProcA"
+   ],
+   [
+    "user32",
+    "DeleteMenu"
+   ],
+   [
+    "user32",
+    "DestroyAcceleratorTable"
+   ],
+   [
+    "user32",
+    "DestroyMenu"
+   ],
+   [
+    "user32",
+    "DestroyWindow"
+   ],
+   [
+    "user32",
+    "EnableMenuItem"
+   ],
+   [
+    "user32",
+    "GetMenu"
+   ],
+   [
+    "user32",
+    "GetMenuDefaultItem"
+   ],
+   [
+    "user32",
+    "GetMenuItemCount"
+   ],
+   [
+    "user32",
+    "GetMenuItemID"
+   ],
+   [
+    "user32",
+    "GetMenuItemInfoA"
+   ],
+   [
+    "user32",
+    "GetMenuItemInfoW"
+   ],
+   [
+    "user32",
+    "GetMenuState"
+   ],
+   [
+    "user32",
+    "GetMenuStringA"
+   ],
+   [
+    "user32",
+    "GetMenuStringW"
+   ],
+   [
+    "user32",
+    "GetSubMenu"
+   ],
+   [
+    "user32",
+    "InsertMenuItemA"
+   ],
+   [
+    "user32",
+    "InsertMenuItemW"
+   ],
+   [
+    "user32",
+    "LoadAcceleratorsA"
+   ],
+   [
+    "user32",
+    "LoadAcceleratorsW"
+   ],
+   [
+    "user32",
+    "LoadMenuA"
+   ],
+   [
+    "user32",
+    "LoadMenuIndirectA"
+   ],
+   [
+    "user32",
+    "LoadMenuIndirectW"
+   ],
+   [
+    "user32",
+    "LoadMenuW"
+   ],
+   [
+    "user32",
+    "RegisterClassA"
+   ],
+   [
+    "user32",
+    "SetMenuDefaultItem"
+   ],
+   [
+    "user32",
+    "SetMenuItemInfoA"
+   ],
+   [
+    "user32",
+    "SetMenuItemInfoW"
+   ],
+   [
+    "user32",
+    "TranslateAcceleratorA"
+   ],
+   [
+    "user32",
+    "TranslateAcceleratorW"
    ]
   ],
-  "build/stk_user/stk_user_probe.exe": [
-   [
-    "gdi32",
-    "BitBlt"
-   ],
-   [
-    "gdi32",
-    "CreateBitmap"
-   ],
-   [
-    "gdi32",
-    "CreateCompatibleDC"
-   ],
-   [
-    "gdi32",
-    "CreateDCW"
-   ],
-   [
-    "gdi32",
-    "CreateDIBSection"
-   ],
-   [
-    "gdi32",
-    "CreateSolidBrush"
-   ],
-   [
-    "gdi32",
-    "DeleteDC"
-   ],
-   [
-    "gdi32",
-    "DeleteObject"
-   ],
-   [
-    "gdi32",
-    "GetDeviceCaps"
-   ],
-   [
-    "gdi32",
-    "GetDeviceGammaRamp"
-   ],
-   [
-    "gdi32",
-    "GetICMProfileW"
-   ],
-   [
-    "gdi32",
-    "GetPixel"
-   ],
-   [
-    "gdi32",
-    "SelectObject"
-   ],
-   [
-    "gdi32",
-    "SetDeviceGammaRamp"
-   ],
-   [
-    "gdi32",
-    "SetPixel"
-   ],
-   [
-    "hid",
-    "HidD_GetAttributes"
-   ],
-   [
-    "hid",
-    "HidD_GetHidGuid"
-   ],
-   [
-    "imm32",
-    "ImmAssociateContext"
-   ],
-   [
-    "imm32",
-    "ImmGetCandidateListW"
-   ],
-   [
-    "imm32",
-    "ImmNotifyIME"
-   ],
+  "build/user32_minmax/user32_minmax.exe": [
    [
     "kernel32",
     "DeleteCriticalSection"
@@ -36092,10 +36174,6 @@
    ],
    [
     "kernel32",
-    "GetCurrentThreadId"
-   ],
-   [
-    "kernel32",
     "GetLastError"
    ],
    [
@@ -36104,11 +36182,11 @@
    ],
    [
     "kernel32",
-    "GetModuleHandleW"
+    "GetProcAddress"
    ],
    [
     "kernel32",
-    "GetProcAddress"
+    "GetTickCount"
    ],
    [
     "kernel32",
@@ -36252,7 +36330,11 @@
    ],
    [
     "msvcrt",
-    "memset"
+    "putchar"
+   ],
+   [
+    "msvcrt",
+    "puts"
    ],
    [
     "msvcrt",
@@ -36272,75 +36354,15 @@
    ],
    [
     "msvcrt",
-    "wcscmp"
-   ],
-   [
-    "setupapi",
-    "SetupDiDestroyDeviceInfoList"
-   ],
-   [
-    "setupapi",
-    "SetupDiEnumDeviceInfo"
-   ],
-   [
-    "setupapi",
-    "SetupDiEnumDeviceInterfaces"
-   ],
-   [
-    "setupapi",
-    "SetupDiGetClassDevsA"
-   ],
-   [
-    "shell32",
-    "DragAcceptFiles"
-   ],
-   [
-    "shell32",
-    "DragFinish"
-   ],
-   [
-    "shell32",
-    "DragQueryFileW"
+    "system"
    ],
    [
     "user32",
-    "AttachThreadInput"
+    "CreateWindowExA"
    ],
    [
     "user32",
-    "CallNextHookEx"
-   ],
-   [
-    "user32",
-    "ClientToScreen"
-   ],
-   [
-    "user32",
-    "ClipCursor"
-   ],
-   [
-    "user32",
-    "CloseClipboard"
-   ],
-   [
-    "user32",
-    "CopyImage"
-   ],
-   [
-    "user32",
-    "CreateIconIndirect"
-   ],
-   [
-    "user32",
-    "CreateWindowExW"
-   ],
-   [
-    "user32",
-    "DefWindowProcW"
-   ],
-   [
-    "user32",
-    "DestroyIcon"
+    "DefWindowProcA"
    ],
    [
     "user32",
@@ -36348,27 +36370,7 @@
    ],
    [
     "user32",
-    "DispatchMessageW"
-   ],
-   [
-    "user32",
-    "EmptyClipboard"
-   ],
-   [
-    "user32",
-    "EnumDisplayDevicesW"
-   ],
-   [
-    "user32",
-    "EnumDisplayMonitors"
-   ],
-   [
-    "user32",
-    "EnumDisplaySettingsW"
-   ],
-   [
-    "user32",
-    "FillRect"
+    "DispatchMessageA"
    ],
    [
     "user32",
@@ -36376,91 +36378,23 @@
    ],
    [
     "user32",
-    "GetClipCursor"
-   ],
-   [
-    "user32",
-    "GetClipboardSequenceNumber"
-   ],
-   [
-    "user32",
-    "GetCursorPos"
-   ],
-   [
-    "user32",
-    "GetDC"
-   ],
-   [
-    "user32",
-    "GetMenu"
-   ],
-   [
-    "user32",
-    "GetMonitorInfoW"
-   ],
-   [
-    "user32",
-    "GetRawInputData"
-   ],
-   [
-    "user32",
-    "GetRawInputDeviceList"
-   ],
-   [
-    "user32",
     "GetSystemMetrics"
    ],
    [
     "user32",
-    "GetWindowLongW"
+    "GetWindowRect"
    ],
    [
     "user32",
-    "LoadCursorA"
+    "MoveWindow"
    ],
    [
     "user32",
-    "MonitorFromPoint"
+    "PeekMessageA"
    ],
    [
     "user32",
-    "OpenClipboard"
-   ],
-   [
-    "user32",
-    "PeekMessageW"
-   ],
-   [
-    "user32",
-    "RegisterClassExW"
-   ],
-   [
-    "user32",
-    "RegisterDeviceNotificationW"
-   ],
-   [
-    "user32",
-    "RegisterRawInputDevices"
-   ],
-   [
-    "user32",
-    "ReleaseDC"
-   ],
-   [
-    "user32",
-    "SetCursor"
-   ],
-   [
-    "user32",
-    "SetCursorPos"
-   ],
-   [
-    "user32",
-    "SetLayeredWindowAttributes"
-   ],
-   [
-    "user32",
-    "SetWindowLongW"
+    "RegisterClassA"
    ],
    [
     "user32",
@@ -36468,25 +36402,33 @@
    ],
    [
     "user32",
-    "SetWindowRgn"
-   ],
-   [
-    "user32",
-    "SetWindowsHookExW"
-   ],
-   [
-    "user32",
-    "UnhookWindowsHookEx"
-   ],
-   [
-    "user32",
-    "UnregisterDeviceNotification"
+    "ShowWindow"
    ]
   ],
-  "build/stk_user/stk_wav_probe.exe": [
+  "build/user32_wndenum/user32_wndenum.exe": [
+   [
+    "gdi32",
+    "CombineRgn"
+   ],
+   [
+    "gdi32",
+    "CreateRectRgn"
+   ],
+   [
+    "gdi32",
+    "DeleteObject"
+   ],
+   [
+    "gdi32",
+    "GetRgnBox"
+   ],
    [
     "kernel32",
-    "CreateEventW"
+    "CreateEventA"
+   ],
+   [
+    "kernel32",
+    "CreateThread"
    ],
    [
     "kernel32",
@@ -36499,6 +36441,10 @@
    [
     "kernel32",
     "FreeLibrary"
+   ],
+   [
+    "kernel32",
+    "GetCurrentThreadId"
    ],
    [
     "kernel32",
@@ -36523,6 +36469,10 @@
    [
     "kernel32",
     "LoadLibraryA"
+   ],
+   [
+    "kernel32",
+    "SetEvent"
    ],
    [
     "kernel32",
@@ -36658,7 +36608,543 @@
    ],
    [
     "msvcrt",
-    "puts"
+    "putchar"
+   ],
+   [
+    "msvcrt",
+    "setvbuf"
+   ],
+   [
+    "msvcrt",
+    "signal"
+   ],
+   [
+    "msvcrt",
+    "strcmp"
+   ],
+   [
+    "msvcrt",
+    "strlen"
+   ],
+   [
+    "msvcrt",
+    "strncmp"
+   ],
+   [
+    "msvcrt",
+    "wcscmp"
+   ],
+   [
+    "user32",
+    "CreateWindowExA"
+   ],
+   [
+    "user32",
+    "DestroyWindow"
+   ],
+   [
+    "user32",
+    "DispatchMessageA"
+   ],
+   [
+    "user32",
+    "EnumPropsA"
+   ],
+   [
+    "user32",
+    "EnumPropsExA"
+   ],
+   [
+    "user32",
+    "EnumPropsExW"
+   ],
+   [
+    "user32",
+    "EnumPropsW"
+   ],
+   [
+    "user32",
+    "EnumThreadWindows"
+   ],
+   [
+    "user32",
+    "GetMessageA"
+   ],
+   [
+    "user32",
+    "GetPropA"
+   ],
+   [
+    "user32",
+    "GetPropW"
+   ],
+   [
+    "user32",
+    "GetWindowRgn"
+   ],
+   [
+    "user32",
+    "GetWindowRgnBox"
+   ],
+   [
+    "user32",
+    "PostThreadMessageA"
+   ],
+   [
+    "user32",
+    "RemovePropW"
+   ],
+   [
+    "user32",
+    "SetPropA"
+   ],
+   [
+    "user32",
+    "SetPropW"
+   ],
+   [
+    "user32",
+    "SetWindowRgn"
+   ]
+  ],
+  "build/version_info/version_info.exe": [
+   [
+    "kernel32",
+    "DeleteCriticalSection"
+   ],
+   [
+    "kernel32",
+    "EnterCriticalSection"
+   ],
+   [
+    "kernel32",
+    "FreeLibrary"
+   ],
+   [
+    "kernel32",
+    "GetLastError"
+   ],
+   [
+    "kernel32",
+    "GetModuleFileNameA"
+   ],
+   [
+    "kernel32",
+    "GetModuleFileNameW"
+   ],
+   [
+    "kernel32",
+    "GetModuleHandleA"
+   ],
+   [
+    "kernel32",
+    "GetProcAddress"
+   ],
+   [
+    "kernel32",
+    "InitializeCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LeaveCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LoadLibraryA"
+   ],
+   [
+    "kernel32",
+    "SetLastError"
+   ],
+   [
+    "kernel32",
+    "SetUnhandledExceptionFilter"
+   ],
+   [
+    "kernel32",
+    "Sleep"
+   ],
+   [
+    "kernel32",
+    "TlsGetValue"
+   ],
+   [
+    "kernel32",
+    "VirtualProtect"
+   ],
+   [
+    "kernel32",
+    "VirtualQuery"
+   ],
+   [
+    "msvcrt",
+    "__C_specific_handler"
+   ],
+   [
+    "msvcrt",
+    "__acrt_iob_func"
+   ],
+   [
+    "msvcrt",
+    "__p___argc"
+   ],
+   [
+    "msvcrt",
+    "__p___argv"
+   ],
+   [
+    "msvcrt",
+    "__p__commode"
+   ],
+   [
+    "msvcrt",
+    "__p__environ"
+   ],
+   [
+    "msvcrt",
+    "__p__fmode"
+   ],
+   [
+    "msvcrt",
+    "__setusermatherr"
+   ],
+   [
+    "msvcrt",
+    "__stdio_common_vfprintf"
+   ],
+   [
+    "msvcrt",
+    "__stdio_common_vsprintf"
+   ],
+   [
+    "msvcrt",
+    "_cexit"
+   ],
+   [
+    "msvcrt",
+    "_configthreadlocale"
+   ],
+   [
+    "msvcrt",
+    "_configure_narrow_argv"
+   ],
+   [
+    "msvcrt",
+    "_crt_atexit"
+   ],
+   [
+    "msvcrt",
+    "_execute_onexit_table"
+   ],
+   [
+    "msvcrt",
+    "_exit"
+   ],
+   [
+    "msvcrt",
+    "_initialize_narrow_environment"
+   ],
+   [
+    "msvcrt",
+    "_initialize_onexit_table"
+   ],
+   [
+    "msvcrt",
+    "_initterm"
+   ],
+   [
+    "msvcrt",
+    "_initterm_e"
+   ],
+   [
+    "msvcrt",
+    "_register_onexit_function"
+   ],
+   [
+    "msvcrt",
+    "_set_app_type"
+   ],
+   [
+    "msvcrt",
+    "_set_invalid_parameter_handler"
+   ],
+   [
+    "msvcrt",
+    "_set_new_mode"
+   ],
+   [
+    "msvcrt",
+    "abort"
+   ],
+   [
+    "msvcrt",
+    "calloc"
+   ],
+   [
+    "msvcrt",
+    "exit"
+   ],
+   [
+    "msvcrt",
+    "fflush"
+   ],
+   [
+    "msvcrt",
+    "free"
+   ],
+   [
+    "msvcrt",
+    "malloc"
+   ],
+   [
+    "msvcrt",
+    "memcpy"
+   ],
+   [
+    "msvcrt",
+    "memset"
+   ],
+   [
+    "msvcrt",
+    "putchar"
+   ],
+   [
+    "msvcrt",
+    "setvbuf"
+   ],
+   [
+    "msvcrt",
+    "signal"
+   ],
+   [
+    "msvcrt",
+    "strcmp"
+   ],
+   [
+    "msvcrt",
+    "strlen"
+   ],
+   [
+    "msvcrt",
+    "strncmp"
+   ],
+   [
+    "msvcrt",
+    "wcscmp"
+   ],
+   [
+    "version",
+    "GetFileVersionInfoA"
+   ],
+   [
+    "version",
+    "GetFileVersionInfoSizeA"
+   ],
+   [
+    "version",
+    "GetFileVersionInfoSizeW"
+   ],
+   [
+    "version",
+    "GetFileVersionInfoW"
+   ],
+   [
+    "version",
+    "VerQueryValueA"
+   ],
+   [
+    "version",
+    "VerQueryValueW"
+   ]
+  ],
+  "build/winmm_playsound/winmm_playsound.exe": [
+   [
+    "kernel32",
+    "CloseHandle"
+   ],
+   [
+    "kernel32",
+    "CreateFileA"
+   ],
+   [
+    "kernel32",
+    "DeleteCriticalSection"
+   ],
+   [
+    "kernel32",
+    "EnterCriticalSection"
+   ],
+   [
+    "kernel32",
+    "FreeLibrary"
+   ],
+   [
+    "kernel32",
+    "GetLastError"
+   ],
+   [
+    "kernel32",
+    "GetModuleHandleA"
+   ],
+   [
+    "kernel32",
+    "GetProcAddress"
+   ],
+   [
+    "kernel32",
+    "GetTickCount"
+   ],
+   [
+    "kernel32",
+    "InitializeCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LeaveCriticalSection"
+   ],
+   [
+    "kernel32",
+    "LoadLibraryA"
+   ],
+   [
+    "kernel32",
+    "SetUnhandledExceptionFilter"
+   ],
+   [
+    "kernel32",
+    "Sleep"
+   ],
+   [
+    "kernel32",
+    "TlsGetValue"
+   ],
+   [
+    "kernel32",
+    "VirtualProtect"
+   ],
+   [
+    "kernel32",
+    "VirtualQuery"
+   ],
+   [
+    "kernel32",
+    "WriteFile"
+   ],
+   [
+    "msvcrt",
+    "__C_specific_handler"
+   ],
+   [
+    "msvcrt",
+    "__acrt_iob_func"
+   ],
+   [
+    "msvcrt",
+    "__p___argc"
+   ],
+   [
+    "msvcrt",
+    "__p___argv"
+   ],
+   [
+    "msvcrt",
+    "__p__commode"
+   ],
+   [
+    "msvcrt",
+    "__p__environ"
+   ],
+   [
+    "msvcrt",
+    "__p__fmode"
+   ],
+   [
+    "msvcrt",
+    "__setusermatherr"
+   ],
+   [
+    "msvcrt",
+    "__stdio_common_vfprintf"
+   ],
+   [
+    "msvcrt",
+    "_cexit"
+   ],
+   [
+    "msvcrt",
+    "_configthreadlocale"
+   ],
+   [
+    "msvcrt",
+    "_configure_narrow_argv"
+   ],
+   [
+    "msvcrt",
+    "_crt_atexit"
+   ],
+   [
+    "msvcrt",
+    "_exit"
+   ],
+   [
+    "msvcrt",
+    "_initialize_narrow_environment"
+   ],
+   [
+    "msvcrt",
+    "_initterm"
+   ],
+   [
+    "msvcrt",
+    "_initterm_e"
+   ],
+   [
+    "msvcrt",
+    "_set_app_type"
+   ],
+   [
+    "msvcrt",
+    "_set_invalid_parameter_handler"
+   ],
+   [
+    "msvcrt",
+    "_set_new_mode"
+   ],
+   [
+    "msvcrt",
+    "abort"
+   ],
+   [
+    "msvcrt",
+    "calloc"
+   ],
+   [
+    "msvcrt",
+    "exit"
+   ],
+   [
+    "msvcrt",
+    "fflush"
+   ],
+   [
+    "msvcrt",
+    "free"
+   ],
+   [
+    "msvcrt",
+    "malloc"
+   ],
+   [
+    "msvcrt",
+    "memcpy"
+   ],
+   [
+    "msvcrt",
+    "memset"
+   ],
+   [
+    "msvcrt",
+    "putchar"
    ],
    [
     "msvcrt",
@@ -36678,55 +37164,19 @@
    ],
    [
     "winmm",
-    "timeBeginPeriod"
+    "PlaySoundA"
    ],
    [
     "winmm",
-    "timeGetTime"
+    "PlaySoundW"
    ],
    [
     "winmm",
-    "waveInGetNumDevs"
-   ],
-   [
-    "winmm",
-    "waveOutClose"
-   ],
-   [
-    "winmm",
-    "waveOutGetDevCapsW"
-   ],
-   [
-    "winmm",
-    "waveOutGetErrorTextW"
+    "sndPlaySoundA"
    ],
    [
     "winmm",
     "waveOutGetNumDevs"
-   ],
-   [
-    "winmm",
-    "waveOutGetPosition"
-   ],
-   [
-    "winmm",
-    "waveOutOpen"
-   ],
-   [
-    "winmm",
-    "waveOutPrepareHeader"
-   ],
-   [
-    "winmm",
-    "waveOutReset"
-   ],
-   [
-    "winmm",
-    "waveOutUnprepareHeader"
-   ],
-   [
-    "winmm",
-    "waveOutWrite"
    ]
   ]
  }

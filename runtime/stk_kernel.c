@@ -1591,35 +1591,6 @@ API(kernel32, BOOL, VerifyVersionInfoW, (void *vi, DWORD types, ULONGLONG mask))
     return TRUE;
 }
 
-/* ---- VERSION.dll (ANSI): modules carry no readable version resources here ---- */
-API(version, DWORD, GetFileVersionInfoSizeA, (const char *file, DWORD *handle))
-{
-    (void)file;
-    if (handle)
-        *handle = 0;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND);
-}
-
-API(version, BOOL, GetFileVersionInfoA, (const char *file, DWORD handle, DWORD len, void *data))
-{
-    (void)file;
-    (void)handle;
-    (void)len;
-    (void)data;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-}
-
-API(version, BOOL, VerQueryValueA, (const void *block, const char *sub, void **out, UINT *len))
-{
-    (void)block;
-    (void)sub;
-    if (out)
-        *out = NULL;
-    if (len)
-        *len = 0;
-    return fail(ERR_RESOURCE_DATA_NOT_FOUND), FALSE;
-}
-
 /* ===================================================================== */
 /* ole32 / RPCRT4                                                         */
 /* ===================================================================== */

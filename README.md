@@ -16,9 +16,7 @@ Experimental, and growing one program at a time. It runs real programs, games in
 [What it runs](#what-it-runs)), but most Windows programs will still stop at a Win32 function that
 is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COVERAGE.md)).
 
-- **64-bit (x86-64) and 32-bit (x86) programs.** A 32-bit exe and its 32-bit DLLs become a 32-bit
-  (i386) Linux ELF linked with the x86 runtime. Vulkan/DXVK and the MSVC C++ standard library
-  (`msvcp140`) are not ported to 32-bit yet.
+- **64-bit (x86-64) programs only.** 32-bit programs are not supported yet.
 - **One relink per program.** The output contains the program's own code, so it is for your own
   use: a relinked commercial program cannot be shared any more than the original can.
 
@@ -28,9 +26,6 @@ is not implemented yet: about 10% of the Win32 API is there ([coverage](docs/COV
 - To build anywin and relink programs: a C compiler (gcc; `CC` selects another), GNU make,
   binutils, and the static C library (`libc.a`: part of `glibc` on Arch, `libc6-dev` on
   Debian/Ubuntu, `glibc-static` on Fedora).
-- For 32-bit programs, also the 32-bit static C library: `lib32-glibc` (Arch, multilib),
-  `libc6-dev-i386` with `gcc-multilib` (Debian/Ubuntu), `glibc-static.i686` (Fedora). `make` builds
-  the x86 runtime (`build/libanywin32.o`) when it finds it, and the relinker picks it for a PE32 exe.
 - To run a relinked program: nothing for an ordinary program, which is a static ELF. Programs that
   use OpenGL, Vulkan (including Direct3D through DXVK) or sound load the host's `libGL`,
   `libvulkan`, `libX11` / `libxcb` and `libpulse-simple` (see [How it works](#how-it-works)).
@@ -136,8 +131,8 @@ single-player), Geometry Dash 2.2 (OpenGL, FMOD), SuperTuxKart 1.5 (OpenGL), Fog
 this repository. Per-program status, setup notes, known blockers and the commit each was last
 verified at are in **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-Not there yet: anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10 through DXVK (only D3D11
-is tested), MSVC C++ catch blocks; on 32-bit also Vulkan/DXVK and `msvcp140`.
+Not there yet: 32-bit programs (planned), anti-cheat, game controllers, XAudio2, IME, Direct3D 9/10
+through DXVK (only D3D11 is tested), MSVC C++ catch blocks.
 
 Steam is opt-in at relink time: `build/anywin --steam game.exe`. The game keeps its own
 `steam_api64.dll`, and the runtime provides the `steamclient64.dll` that DLL loads, which forwards
@@ -169,15 +164,15 @@ copy of the program with function names for the exe and DLLs, taken from their P
 
 ## Progress
 
-[![Windows APIs implemented](docs/img/badge-api-d7596df223.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-d7596df223.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-d7596df223.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-d7596df223.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-94daa77be0.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-94daa77be0.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-94daa77be0.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-94daa77be0.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-d7596df223.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-94daa77be0.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 2,004 / 18,319 (10.94%).** Started modules: 2,004 / 8,977 (22.32%). Sample-program imports: 1,981 / 1,981 (100.00%). Runtime exports: 3,537.
+**Windows APIs implemented: 1,999 / 18,319 (10.91%).** Started modules: 1,999 / 8,977 (22.27%). Sample-program imports: 1,976 / 1,976 (100.00%). Runtime exports: 3,534.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata

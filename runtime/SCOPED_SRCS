@@ -67,6 +67,7 @@ runtime/user32_clip.c
 runtime/user32_misc.c
 runtime/controls/treeview.c
 runtime/controls/listbox.c
+runtime/controls/tab.c
 runtime/winspool.c
 # SuperTuxKart bring-up
 runtime/msvcrt2.c
@@ -104,6 +105,7 @@ runtime/k32_nls.c
 runtime/advapi32_more.c
 runtime/misc_dlls.c
 runtime/winmm_midi.c
+runtime/winmm_playsound.c
 runtime/user32_winsta.c
 runtime/iphlpapi_if.c
 runtime/ws2_sock.c
@@ -141,6 +143,9 @@ runtime/shlwapi.c
 runtime/user32_hook.c
 runtime/user32_string.c
 runtime/user32_layered.c
+runtime/user32_menures.c
+runtime/user32_accel.c
+runtime/user32_wndrgn.c
 runtime/winmm_volume.c
 # UCRT / msvcrt.dll gap closing (locale, undecorator, C++ support, stdlib extras)
 runtime/ucrt_locale.c

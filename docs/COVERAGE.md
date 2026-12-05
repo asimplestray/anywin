@@ -6,10 +6,10 @@ Inventory: **Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview** ([release](ht
 
 | Metric | Implemented | Total | Coverage |
 |---|---:|---:|---:|
-| Windows APIs | 2,004 | 18,319 | 10.94% |
-| Windows APIs in started modules | 2,004 | 8,977 | 22.32% |
-| Sample-program imports | 1,981 | 1,981 | 100.00% |
-| Runtime exports (including C runtime) | 3,537 | 3,537 | 100.00% |
+| Windows APIs | 1,999 | 18,319 | 10.91% |
+| Windows APIs in started modules | 1,999 | 8,977 | 22.27% |
+| Sample-program imports | 1,976 | 1,976 | 100.00% |
+| Runtime exports (including C runtime) | 3,534 | 3,534 | 100.00% |
 
 The first map section is the full Win32 inventory. The second zooms in on the modules where anywin has started. Green means an implementation exists in the runtime; grey means the function is known but not implemented. The third section is the union of imports across the sample programs, so it answers a different question: whether those particular programs can resolve everything they import.
 
@@ -18,30 +18,30 @@ The first map section is the full Win32 inventory. The second zooms in on the mo
 | Module | Windows APIs | Implemented | Coverage |
 |---|---:|---:|---:|
 | `kernel32` | 1585 | 531 | 33.5% |
-| `user32` | 780 | 372 | 47.7% |
+| `user32` | 780 | 395 | 50.6% |
 | `opengl32` | 355 | 355 | 100.0% |
-| `gdi32` | 431 | 136 | 31.6% |
+| `gdi32` | 431 | 98 | 22.7% |
 | `advapi32` | 624 | 94 | 15.1% |
 | `gdiplus` | 629 | 91 | 14.5% |
 | `ws2_32` | 160 | 73 | 45.6% |
-| `winmm` | 176 | 64 | 36.4% |
+| `winmm` | 176 | 68 | 38.6% |
 | `crypt32` | 229 | 30 | 13.1% |
 | `secur32` | 89 | 26 | 29.2% |
 | `bcrypt` | 59 | 25 | 42.4% |
 | `hid` | 45 | 22 | 48.9% |
 | `ole32` | 319 | 20 | 6.3% |
-| `shell32` | 257 | 18 | 7.0% |
+| `shell32` | 257 | 20 | 7.8% |
 | `iphlpapi` | 207 | 18 | 8.7% |
 | `setupapi` | 334 | 16 | 4.8% |
 | `winspool` | 172 | 13 | 7.6% |
 | `imm32` | 82 | 13 | 15.8% |
 | `dbghelp` | 217 | 10 | 4.6% |
+| `version` | 14 | 10 | 71.4% |
 | `psapi` | 27 | 9 | 33.3% |
 | `rpcrt4` | 447 | 8 | 1.8% |
 | `oleaut32` | 405 | 8 | 2.0% |
 | `dwmapi` | 31 | 7 | 22.6% |
 | `comdlg32` | 21 | 7 | 33.3% |
-| `version` | 14 | 6 | 42.9% |
 | `xinput1_4` | 7 | 6 | 85.7% |
 | `comctl32` | 115 | 5 | 4.3% |
 | `winhttp` | 59 | 4 | 6.8% |
@@ -360,10 +360,10 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `shcore` | 3 | `GetDpiForMonitor`, `GetProcessDpiAwareness`, `SetProcessDpiAwareness` |
 | `shlwapi` | 2 | `PathCanonicalizeA.part.0`, `PathCanonicalizeW.part.0` |
 | `steamclient64` | 12 | `Breakpad_SteamMiniDumpInit`, `Breakpad_SteamSetAppID`, `Breakpad_SteamSetSteamID`, `Breakpad_SteamWriteMiniDumpSetComment`, `Breakpad_SteamWriteMiniDumpUsingExceptionInfoWithBuildId`, `CreateInterface`, `Steam_BGetCallback`, `Steam_FreeLastCallback` … (+4) |
-| `user32` | 3 | `EnumChildWindows.part.0`, `EnumDisplayDevicesA.part.0`, `TranslateMessage.part.0` |
+| `user32` | 4 | `EnumChildWindows.part.0`, `EnumDisplayDevicesA.part.0`, `EnumThreadWindows.part.0`, `TranslateMessage.part.0` |
 | `userenv` | 1 | `GetUserProfileDirectoryW.part.0` |
 | `vulkan_1` | 258 | `vkAcquireNextImage2KHR`, `vkAcquireNextImageKHR`, `vkAllocateCommandBuffers`, `vkAllocateDescriptorSets`, `vkAllocateMemory`, `vkBeginCommandBuffer`, `vkBindBufferMemory`, `vkBindBufferMemory2` … (+250) |
-| `winmm` | 1 | `name` |
+| `winmm` | 2 | `PlaySound`, `name` |
 | `ws2_32` | 4 | `InetNtopA`, `InetPtonA`, `htonll`, `ntohll` |
 | `xinput1_3` | 6 | `XInputEnable`, `XInputGetBatteryInformation`, `XInputGetCapabilities`, `XInputGetKeystroke`, `XInputGetState`, `XInputSetState` |
 | `xinput9_1_0` | 3 | `XInputGetCapabilities`, `XInputGetState`, `XInputSetState` |
@@ -379,6 +379,7 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/advapi32_crypt_probe.exe` | 63 | 63 | 100.0% |
 | `build/bcrypt_probe.exe` | 74 | 74 | 100.0% |
 | `build/bench_cpu.exe` | 48 | 48 | 100.0% |
+| `build/controls_items/controls_items.exe` | 59 | 59 | 100.0% |
 | `build/core_clip_probe.exe` | 78 | 78 | 100.0% |
 | `build/core_combo.exe` | 73 | 73 | 100.0% |
 | `build/core_console_io_probe.exe` | 58 | 58 | 100.0% |
@@ -419,9 +420,6 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/dll_wrong_arch/game_mix/app.exe` | 45 | 45 | 100.0% |
 | `build/dll_wrong_arch/game_ok/app.exe` | 48 | 48 | 100.0% |
 | `build/exitprobe/p.exe` | 57 | 57 | 100.0% |
-| `build/gdi_objects/gdi_objects_x86_64.exe` | 76 | 76 | 100.0% |
-| `build/gdi_shapes/gdi_shapes_x86_64.exe` | 95 | 95 | 100.0% |
-| `build/gdi_stretch/gdi_stretch_x86_64.exe` | 70 | 70 | 100.0% |
 | `build/gdiplus_probe.exe` | 148 | 148 | 100.0% |
 | `build/hello_console.exe` | 46 | 46 | 100.0% |
 | `build/hello_gui.exe` | 68 | 68 | 100.0% |
@@ -440,24 +438,29 @@ These runtime exports are either C runtime names or functions that Microsoft's m
 | `build/perf_sync.exe` | 68 | 68 | 100.0% |
 | `build/putty.exe` | 348 | 348 | 100.0% |
 | `build/schannel/schannel_probe.exe` | 57 | 57 | 100.0% |
+| `build/shell32_fileop/shell32_fileop.exe` | 59 | 59 | 100.0% |
 | `build/steam_api/game/probe.exe` | 60 | 60 | 100.0% |
 | `build/stk_gl_sdl.d/probe.exe` | 380 | 380 | 100.0% |
-| `build/stk_user/stk_user_probe.exe` | 121 | 121 | 100.0% |
-| `build/stk_user/stk_wav_probe.exe` | 61 | 61 | 100.0% |
 | `build/tuxkart/build-x86_64/bin/supertuxkart.exe` | 618 | 618 | 100.0% |
 | `build/ucrt_extras_probe.exe` | 70 | 70 | 100.0% |
 | `build/ucrt_io_probe.exe` | 122 | 122 | 100.0% |
 | `build/ucrt_math_probe.exe` | 103 | 103 | 100.0% |
 | `build/ucrt_more_probe.exe` | 99 | 99 | 100.0% |
+| `build/user32_cbt/user32_cbt.exe` | 72 | 72 | 100.0% |
 | `build/user32_fullscreen_probe.exe` | 75 | 75 | 100.0% |
 | `build/user32_hook_probe.exe` | 74 | 74 | 100.0% |
+| `build/user32_menuinfo/user32_menuinfo.exe` | 91 | 91 | 100.0% |
+| `build/user32_minmax/user32_minmax.exe` | 61 | 61 | 100.0% |
 | `build/user32_rawinput_probe.exe` | 67 | 67 | 100.0% |
+| `build/user32_wndenum/user32_wndenum.exe` | 75 | 75 | 100.0% |
+| `build/version_info/version_info.exe` | 62 | 62 | 100.0% |
 | `build/vulkan_1/vulkan_1.exe` | 57 | 57 | 100.0% |
 | `build/win32_dll_gaps_probe.exe` | 150 | 150 | 100.0% |
 | `build/win32_gaps2_probe.exe` | 83 | 83 | 100.0% |
 | `build/win32_gaps3_probe.exe` | 69 | 69 | 100.0% |
 | `build/win32_misc_more_probe.exe` | 101 | 101 | 100.0% |
 | `build/win32_remaining_probe.exe` | 123 | 123 | 100.0% |
+| `build/winmm_playsound/winmm_playsound.exe` | 55 | 55 | 100.0% |
 | `build/winsock_probe.exe` | 72 | 72 | 100.0% |
 | `build/winsocktest.exe` | 56 | 56 | 100.0% |
 | `fogocruzado/main.exe` | 611 | 611 | 100.0% |
