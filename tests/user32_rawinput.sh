@@ -31,6 +31,7 @@ xvfb-run -a -s "-screen 0 800x600x24" bash -c '
     xdotool mousemove 100 100; sleep 0.2
     xdotool click 1; sleep 0.3
     xdotool key a; sleep 0.3
+    xdotool key v; sleep 0.3
     xdotool mousemove 150 120; sleep 0.2
     xdotool key c; sleep 0.4
     xdotool mousemove 300 250; sleep 0.4
@@ -50,6 +51,8 @@ grep -q '^raw mouse buttons=0x2 ' "$log" && ok "raw left button up" || bad "raw 
 grep -q '^legacy click 100 100$' "$log" && ok "legacy WM_LBUTTONDOWN kept" || bad "legacy WM_LBUTTONDOWN missing"
 grep -q '^raw key make=0x1e vk=0x41 flags=0 msg=0x100$' "$log" && ok "raw key down (A)" || bad "raw key down"
 grep -q '^raw key make=0x1e vk=0x41 flags=1 msg=0x101$' "$log" && ok "raw key up (A)" || bad "raw key up"
+grep -q '^buffer drained ' "$log" && ok "GetRawInputBuffer drains queued records" || bad "GetRawInputBuffer drain"
+grep -q '^ok GetRawInputBuffer rejects a tiny buffer$' "$log" && ok "GetRawInputBuffer insufficient buffer" || bad "GetRawInputBuffer insufficient buffer"
 grep -q '^legacy key' "$log" && bad "legacy key messages despite RIDEV_NOLEGACY" || ok "RIDEV_NOLEGACY stops WM_KEYDOWN / WM_CHAR"
 grep -q '^clip sum 150 130 cursor 20[01] 15[01]$' "$log" && ok "relative motion under a tiny ClipCursor rectangle" ||
     bad "clipped relative motion: $(grep '^clip sum' "$log")"

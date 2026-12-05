@@ -158,6 +158,8 @@ API(user32, BOOL, RegisterRawInputDevices, (const RAWINPUTDEVICE_L *devs, UINT n
     int mouse_was = g_reg[0].on;
     for (UINT i = 0; i < n; i++) {
         int s = reg_slot(devs[i].page, devs[i].usage);
+        ITRACE("rawinput: register page=%u usage=%u flags=%#x target=%p", devs[i].page, devs[i].usage,
+               devs[i].flags, (void *)devs[i].target);
         if (s < 0)
             continue; /* other HID devices (game controllers): accepted, nothing arrives */
         if (devs[i].flags & RIDEV_REMOVE) {
@@ -250,6 +252,7 @@ int aw_rawinput_event(const aw_plat_event *ev)
                 ev->type == PEV_WHEEL || ev->type == PEV_RAWMOTION;
     if (!kbd && !mouse)
         return 0;
+    ITRACE("rawinput: event type=%d vk=%d", ev->type, ev->vk);
     int s = kbd ? 1 : 0;
     RAWINPUT_L ri;
     memset(&ri, 0, sizeof ri);
@@ -314,6 +317,8 @@ int aw_rawinput_event(const aw_plat_event *ev)
             target = top;
     }
     int deliver = target && (foreground || (flags & (RIDEV_INPUTSINK | RIDEV_EXINPUTSINK)));
+    ITRACE("rawinput: kbd=%d on=%d flags=%#x fg=%d target=%p deliver=%d", kbd, on, flags, foreground,
+           (void *)target_h, deliver);
 
     if (kbd) {
         int down = ev->type == PEV_KEYDOWN;
@@ -351,7 +356,8 @@ int aw_rawinput_event(const aw_plat_event *ev)
             ri.data.mouse.button_flags = bits[b][down ? 0 : 1];
         }
     }
-    ri.header.size = sizeof ri;
+    ri.header.size = kbd ? (UINT)(sizeof(RAWINPUTHEADER_L) + sizeof(RAWKEYBOARD_L))
+                         : (UINT)(sizeof(RAWINPUTHEADER_L) + sizeof(RAWMOUSE_L)); /* like Windows */
     ri.header.wparam = foreground ? RIM_INPUT : RIM_INPUTSINK;
 
     if (deliver) {
@@ -412,6 +418,7 @@ static int record_of(HANDLE h, RAWINPUT_L *out)
 
 API(user32, UINT, GetRawInputData, (HANDLE h, UINT cmd, void *data, UINT *size, UINT hdr))
 {
+    ITRACE("rawinput: GetData h=%p cmd=%#x size_in=%u", (void *)h, cmd, size ? *size : 0);
     if (!size || hdr != sizeof(RAWINPUTHEADER_L) || (cmd != RID_INPUT && cmd != RID_HEADER)) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return (UINT)-1;
@@ -421,7 +428,7 @@ API(user32, UINT, GetRawInputData, (HANDLE h, UINT cmd, void *data, UINT *size, 
         aw_set_last_error(ERR_INVALID_HANDLE);
         return (UINT)-1;
     }
-    UINT need = cmd == RID_HEADER ? (UINT)sizeof(RAWINPUTHEADER_L) : (UINT)sizeof(RAWINPUT_L);
+    UINT need = cmd == RID_HEADER ? (UINT)sizeof(RAWINPUTHEADER_L) : ri.header.size;
     if (!data) {
         *size = need;
         return 0;
@@ -436,6 +443,7 @@ API(user32, UINT, GetRawInputData, (HANDLE h, UINT cmd, void *data, UINT *size, 
 
 API(user32, UINT, GetRawInputDeviceList, (RAWINPUTDEVICELIST_L *list, UINT *num, UINT size))
 {
+    ITRACE("rawinput: DeviceList list=%p num_in=%u", (void *)list, num ? *num : 0);
     if (!num || size != sizeof(RAWINPUTDEVICELIST_L)) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return (UINT)-1;
@@ -481,6 +489,7 @@ static UINT device_info(HANDLE dev, uint32_t *out)
 
 static UINT device_query(HANDLE dev, UINT cmd, void *data, UINT *size, int wide)
 {
+    ITRACE("rawinput: DeviceInfo dev=%p cmd=%#x wide=%d", (void *)dev, cmd, wide);
     if (!size) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return (UINT)-1;
@@ -546,26 +555,45 @@ API(user32, UINT, GetRawInputDeviceInfoW, (HANDLE dev, UINT cmd, void *data, UIN
  * records copied out, as many as fit (RAWINPUT is already 8-byte aligned, NEXTRAWINPUTBLOCK's step). */
 API(user32, UINT, GetRawInputBuffer, (RAWINPUT_L *data, UINT *size, UINT hdr))
 {
+    ITRACE("rawinput: Buffer data=%p size_in=%u", (void *)data, size ? *size : 0);
     if (!size || hdr != sizeof(RAWINPUTHEADER_L)) {
         aw_set_last_error(ERR_INVALID_PARAMETER);
         return (UINT)-1;
     }
     aw_queue *q = aw_queue_current();
     MSG m;
-    if (!data) { /* the size of the first waiting record */
-        *size = aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 0, 0) ? (UINT)sizeof(RAWINPUT_L) : 0;
+    if (!data) { /* the size of the first waiting record (Windows reports the needed size) */
+        *size = 0;
+        if (aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 0, 0)) {
+            RAWINPUT_L ri;
+            if (record_of((HANDLE)m.lParam, &ri))
+                *size = ri.header.size;
+        }
         return 0;
     }
-    UINT n = 0, cap = *size / (UINT)sizeof(RAWINPUT_L);
-    while (n < cap && aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 0, 0)) {
+    UINT n = 0, used = 0;
+    for (;;) {
+        if (!aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 0, 0))
+            break;
+        RAWINPUT_L ri;
+        if (!record_of((HANDLE)m.lParam, &ri)) {
+            ITRACE("rawinput: Buffer stale handle %p", (void *)m.lParam);
+            aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 1, 0); /* stale: drop */
+            continue;
+        }
+        if (used + ri.header.size > *size) {
+            if (!n) { /* nothing fitted: the Windows error */
+                aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
+                return (UINT)-1;
+            }
+            break; /* leave the rest queued */
+        }
         aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 1, 0);
-        if (record_of((HANDLE)m.lParam, &data[n]))
-            n++;
+        memcpy((char *)data + used, &ri, ri.header.size);
+        used += (ri.header.size + (UINT)sizeof(void *) - 1) & ~((UINT)sizeof(void *) - 1);
+        n++;
     }
-    if (!n && cap == 0 && aw_get_message(q, &m, NULL, WM_INPUT, WM_INPUT, 0, 0)) {
-        aw_set_last_error(ERR_INSUFFICIENT_BUFFER);
-        return (UINT)-1;
-    }
+    ITRACE("rawinput: Buffer drained n=%u used=%u", n, used);
     return n;
 }
 
