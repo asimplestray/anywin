@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T18:43:31Z",
+ "generated": "2026-12-05T21:16:11Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,40 +10,40 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2171,
+  "implemented": 2255,
   "total": 18319,
-  "pct": 11.85
+  "pct": 12.31
  },
  "started_modules": {
-  "implemented": 2171,
+  "implemented": 2255,
   "total": 9082,
-  "pct": 23.9
+  "pct": 24.83
  },
  "runtime": {
-  "exports": 3884,
+  "exports": 3984,
   "modules": 50,
-  "matched": 2171,
-  "outside_inventory": 1713
+  "matched": 2255,
+  "outside_inventory": 1729
  },
  "sample_imports": {
-  "covered": 2289,
-  "total": 2289,
+  "covered": 2389,
+  "total": 2389,
   "pct": 100.0
  },
- "sample_programs": 144,
+ "sample_programs": 160,
  "module_rows": [
   {
    "module": "kernel32",
    "apis": 1585,
-   "implemented": 599,
-   "pct": 37.79,
+   "implemented": 638,
+   "pct": 40.25,
    "started": true
   },
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 407,
-   "pct": 52.18,
+   "implemented": 415,
+   "pct": 53.21,
    "started": true
   },
   {
@@ -63,8 +63,8 @@
   {
    "module": "advapi32",
    "apis": 624,
-   "implemented": 110,
-   "pct": 17.63,
+   "implemented": 123,
+   "pct": 19.71,
    "started": true
   },
   {
@@ -96,6 +96,20 @@
    "started": true
   },
   {
+   "module": "ole32",
+   "apis": 319,
+   "implemented": 28,
+   "pct": 8.78,
+   "started": true
+  },
+  {
+   "module": "oleaut32",
+   "apis": 405,
+   "implemented": 26,
+   "pct": 6.42,
+   "started": true
+  },
+  {
    "module": "secur32",
    "apis": 89,
    "implemented": 26,
@@ -114,13 +128,6 @@
    "apis": 45,
    "implemented": 22,
    "pct": 48.89,
-   "started": true
-  },
-  {
-   "module": "ole32",
-   "apis": 319,
-   "implemented": 21,
-   "pct": 6.58,
    "started": true
   },
   {
@@ -159,17 +166,17 @@
    "started": true
   },
   {
-   "module": "oleaut32",
-   "apis": 405,
-   "implemented": 10,
-   "pct": 2.47,
-   "started": true
-  },
-  {
    "module": "dbghelp",
    "apis": 217,
    "implemented": 10,
    "pct": 4.61,
+   "started": true
+  },
+  {
+   "module": "psapi",
+   "apis": 27,
+   "implemented": 10,
+   "pct": 37.04,
    "started": true
   },
   {
@@ -191,13 +198,6 @@
    "apis": 115,
    "implemented": 9,
    "pct": 7.83,
-   "started": true
-  },
-  {
-   "module": "psapi",
-   "apis": 27,
-   "implemented": 9,
-   "pct": 33.33,
    "started": true
   },
   {
@@ -2289,6 +2289,18 @@
    "pct": 100.0
   },
   {
+   "program": "build/clr_host_apis/x86_64/probe.exe",
+   "imports": 65,
+   "covered": 65,
+   "pct": 100.0
+  },
+  {
+   "program": "build/clr_nls_probe.exe",
+   "imports": 11,
+   "covered": 11,
+   "pct": 100.0
+  },
+  {
    "program": "build/comctl32_subclass_work/ord.exe",
    "imports": 54,
    "covered": 54,
@@ -2332,8 +2344,8 @@
   },
   {
    "program": "build/core_console_io_probe.exe",
-   "imports": 58,
-   "covered": 58,
+   "imports": 60,
+   "covered": 60,
    "pct": 100.0
   },
   {
@@ -2362,8 +2374,8 @@
   },
   {
    "program": "build/core_iocp_probe.exe",
-   "imports": 85,
-   "covered": 85,
+   "imports": 86,
+   "covered": 86,
    "pct": 100.0
   },
   {
@@ -2571,6 +2583,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/dll_tls_late/x86_64/late.exe",
+   "imports": 53,
+   "covered": 53,
+   "pct": 100.0
+  },
+  {
    "program": "build/dll_wrong_arch/app.exe",
    "imports": 48,
    "covered": 48,
@@ -2655,6 +2673,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_cpu_info/x86_64/probe.exe",
+   "imports": 79,
+   "covered": 79,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_dll_reload/x86_64/probe.exe",
    "imports": 48,
    "covered": 48,
@@ -2679,15 +2703,45 @@
    "pct": 100.0
   },
   {
+   "program": "build/k32_mapimage/probe.exe",
+   "imports": 63,
+   "covered": 63,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_misc_gaps/x86_64/probe.exe",
+   "imports": 66,
+   "covered": 66,
+   "pct": 100.0
+  },
+  {
    "program": "build/k32_more_probe.exe",
-   "imports": 155,
-   "covered": 155,
+   "imports": 157,
+   "covered": 157,
    "pct": 100.0
   },
   {
    "program": "build/k32_paths_x86_64/probe.exe",
    "imports": 57,
    "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_pipe_overlapped/probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_suspend_waits_x86_64/probe.exe",
+   "imports": 55,
+   "covered": 55,
+   "pct": 100.0
+  },
+  {
+   "program": "build/k32_sys_extras_x86_64/probe.exe",
+   "imports": 72,
+   "covered": 72,
    "pct": 100.0
   },
   {
@@ -2706,6 +2760,12 @@
    "program": "build/k32_threadpool_probe.exe",
    "imports": 56,
    "covered": 56,
+   "pct": 100.0
+  },
+  {
+   "program": "build/managed_pinvoke/host.exe",
+   "imports": 45,
+   "covered": 45,
    "pct": 100.0
   },
   {
@@ -2793,15 +2853,33 @@
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_file_x86_64/probe.exe",
+   "imports": 62,
+   "covered": 62,
+   "pct": 100.0
+  },
+  {
    "program": "build/ntdll_ldr_probe.exe",
    "imports": 9,
    "covered": 9,
    "pct": 100.0
   },
   {
+   "program": "build/ntdll_sysinfo/x86_64/probe.exe",
+   "imports": 51,
+   "covered": 51,
+   "pct": 100.0
+  },
+  {
    "program": "build/ntdll_time_x86_64/probe.exe",
    "imports": 49,
    "covered": 49,
+   "pct": 100.0
+  },
+  {
+   "program": "build/ole32_context_x86_64/probe.exe",
+   "imports": 64,
+   "covered": 64,
    "pct": 100.0
   },
   {
@@ -2850,6 +2928,12 @@
    "program": "build/schannel/schannel_probe.exe",
    "imports": 57,
    "covered": 57,
+   "pct": 100.0
+  },
+  {
+   "program": "build/seh_dispatch/probe.exe",
+   "imports": 58,
+   "covered": 58,
    "pct": 100.0
   },
   {
@@ -2904,6 +2988,12 @@
    "program": "build/stk_user/stk_wav_probe.exe",
    "imports": 383,
    "covered": 383,
+   "pct": 100.0
+  },
+  {
+   "program": "build/tests/wayland/wayland_gl.exe",
+   "imports": 63,
+   "covered": 63,
    "pct": 100.0
   },
   {
@@ -2992,8 +3082,8 @@
   },
   {
    "program": "build/user32_rawinput_probe.exe",
-   "imports": 67,
-   "covered": 67,
+   "imports": 68,
+   "covered": 68,
    "pct": 100.0
   },
   {
@@ -3063,6 +3153,12 @@
    "pct": 100.0
   },
   {
+   "program": "build/win32_import_gaps/x86_64/probe.exe",
+   "imports": 102,
+   "covered": 102,
+   "pct": 100.0
+  },
+  {
    "program": "build/win32_misc_more_probe.exe",
    "imports": 101,
    "covered": 101,
@@ -3121,13 +3217,23 @@
    "RegOpenKeyExA.part.0",
    "RegSetValueA.part.0",
    "RegSetValueExA.part.0",
-   "ReportEventW.part.0"
+   "ReportEventW.part.0",
+   "SetEntriesInAclA.part.0"
   ],
   "bcrypt": [
    "BCryptDeriveKey.part.0"
   ],
   "combase": [
-   "CoTaskMemFree"
+   "CoGetApartmentType",
+   "CoGetContextToken",
+   "CoGetObjectContext",
+   "CoRegisterInitializeSpy",
+   "CoRevokeInitializeSpy",
+   "CoTaskMemFree",
+   "CoTaskMemRealloc",
+   "CoWaitForMultipleHandles",
+   "RoInitialize",
+   "RoUninitialize"
   ],
   "comdlg32": [
    "ChooseColorA.part.0"
@@ -4516,7 +4622,11 @@
    "LdrRegisterDllNotification",
    "LdrUnregisterDllNotification",
    "NtContinue",
+   "NtCreateFile",
    "NtDelayExecution",
+   "NtOpenFile",
+   "NtQueryDirectoryFile",
+   "NtQueryInformationFile",
    "NtQueryPerformanceCounter",
    "NtQuerySystemInformation",
    "NtQueryTimerResolution",
@@ -4601,6 +4711,10 @@
   ],
   "userenv": [
    "GetUserProfileDirectoryW.part.0"
+  ],
+  "version": [
+   "VerLanguageNameA",
+   "VerLanguageNameW"
   ],
   "vulkan_1": [
    "vkAcquireNextImage2KHR",

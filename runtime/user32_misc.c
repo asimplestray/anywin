@@ -13,6 +13,7 @@ extern BOOL WINAPI __aw_user32_PeekMessageW(MSG *m, HWND h, UINT min, UINT max, 
 #define AW_INFINITE 0xFFFFFFFFu
 #endif
 #define AW_ERROR_INVALID_PARAMETER 87
+#define AW_ERROR_INVALID_HANDLE 6
 #define AW_WAIT_OBJECT_0 0u
 #define AW_WAIT_TIMEOUT 258u
 #define AW_MWMO_WAITALL 0x1u
@@ -838,4 +839,67 @@ API(user32, BOOL, SetWindowPlacement, (HWND h, const WINDOWPLACEMENT *wp))
         __aw_user32_SetWindowPos(h, NULL, r->left, r->top, w, hgt, AW_SWP_NOZORDER | AW_SWP_NOACTIVATE);
     }
     return TRUE;
+}
+
+/* ---------------------------------------------------------------------- */
+/* process input idle, touch input, accessibility events                    */
+/* ---------------------------------------------------------------------- */
+
+/* WaitForInputIdle: the caller waits until a freshly started GUI process is idle for input. There is
+ * no cross-process input state to observe, so a process is taken as idle at once (0): waiting out
+ * the timeout instead would hang a caller that passes INFINITE, which is the common use. */
+API(user32, DWORD, WaitForInputIdle, (HANDLE process, DWORD ms))
+{
+    (void)ms;
+    if (process != (HANDLE)(intptr_t)-1 && !aw_handle_object(process)) {
+        aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+        return 0xFFFFFFFFu; /* WAIT_FAILED */
+    }
+    return 0;
+}
+
+/* Touch input: no source of touch input exists, so a window registers fine, never receives
+ * WM_TOUCH, and no touch input handle is ever valid. */
+API(user32, BOOL, RegisterTouchWindow, (HWND h, DWORD flags))
+{
+    (void)flags;
+    if (!aw_win_from_hwnd(h)) {
+        aw_set_last_error(1400); /* ERROR_INVALID_WINDOW_HANDLE */
+        return FALSE;
+    }
+    return TRUE;
+}
+
+API(user32, BOOL, UnregisterTouchWindow, (HWND h))
+{
+    if (!aw_win_from_hwnd(h)) {
+        aw_set_last_error(1400);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+API(user32, BOOL, CloseTouchInputHandle, (HANDLE h))
+{
+    (void)h;
+    aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+    return FALSE;
+}
+
+API(user32, BOOL, GetTouchInputInfo, (HANDLE h, UINT count, void *inputs, int cb))
+{
+    (void)h;
+    (void)count;
+    (void)inputs;
+    (void)cb;
+    aw_set_last_error(AW_ERROR_INVALID_HANDLE);
+    return FALSE;
+}
+
+API(user32, void, NotifyWinEvent, (DWORD event, HWND h, LONG object, LONG child))
+{
+    (void)event;
+    (void)h;
+    (void)object;
+    (void)child;
 }

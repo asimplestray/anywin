@@ -278,8 +278,8 @@ typedef struct {
 } OVERLAPPED_ENTRY_L;
 _Static_assert(sizeof(OVERLAPPED_ENTRY_L) == (AW_X86 ? 16 : 32), "OVERLAPPED_ENTRY layout");
 
-/* The batch form of GetQueuedCompletionStatus: it removes up to ulCount packets and returns as soon
- * as one is available. There is no APC queue for I/O completion, so fAlertable waits like a plain
+/* The batch form of GetQueuedCompletionStatus: it removes up to count packets and returns as soon
+ * as one is available. There is no APC queue for I/O completion, so alertable waits like a plain
  * wait (the runtime has no queued APCs to run for this call). */
 API(kernel32, BOOL, GetQueuedCompletionStatusEx,
     (HANDLE port, OVERLAPPED_ENTRY_L *entries, ULONG count, ULONG *removed, DWORD timeout, BOOL alertable))

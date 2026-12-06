@@ -390,7 +390,7 @@ API(winmm, UINT, timeKillEvent, (UINT id))
 /* ===================================================================== */
 /* thread pool                                                            */
 /* ===================================================================== */
-enum { T_WORK = 1, T_TIMER, T_WAIT, T_QTIMER, T_RWAIT };
+enum { T_WORK = 1, T_TIMER, T_WAIT, T_QTIMER, T_RWAIT, T_SIMPLE };
 
 struct qtimer;
 struct tq {
@@ -474,6 +474,9 @@ static DWORD AWCALL pool_worker(void *arg)
             ((void(AWCALL *)(void *, int))o->cb)(o->ctx, result == 258);
             rwait_rearm((struct rwait *)o);
             break;
+        case T_SIMPLE: /* PTP_SIMPLE_CALLBACK(instance, ctx) */
+            ((void(AWCALL *)(void *, void *))o->cb)(&inst, o->ctx);
+            break;
         default:
             ((void(AWCALL *)(void *, void *, void *))o->cb)(&inst, o->ctx, o);
         }
@@ -496,11 +499,11 @@ static DWORD AWCALL pool_worker(void *arg)
     return 0;
 }
 
-static void pool_enqueue(struct tp_obj *o, DWORD result)
+static int pool_enqueue(struct tp_obj *o, DWORD result)
 {
     struct tp_item *it = calloc(1, sizeof *it);
     if (!it)
-        return;
+        return 0;
     it->o = o;
     it->result = result;
     pthread_mutex_lock(&pool_lock);
@@ -524,6 +527,7 @@ static void pool_enqueue(struct tp_obj *o, DWORD result)
         }
     }
     pthread_mutex_unlock(&pool_lock);
+    return 1;
 }
 
 /* drop queued, not yet started callbacks of o; pool_lock held */
@@ -594,6 +598,24 @@ API(kernel32, void *, CreateThreadpoolWork, (void *cb, void *ctx, void *env))
 API(kernel32, void, SubmitThreadpoolWork, (void *work)) { pool_enqueue(work, 0); }
 API(kernel32, void, WaitForThreadpoolWorkCallbacks, (void *work, BOOL cancel)) { pool_wait_obj(work, cancel); }
 API(kernel32, void, CloseThreadpoolWork, (void *work)) { pool_close_obj(work); }
+
+/* TrySubmitThreadpoolCallback: a one-shot object for a PTP_SIMPLE_CALLBACK (two arguments, not the
+ * work callback's three), created closing so the worker frees it when the callback returns */
+API(kernel32, BOOL, TrySubmitThreadpoolCallback, (void *cb, void *ctx, void *env))
+{
+    (void)env;
+    if (!cb)
+        return fail(ERR_INVALID_PARAMETER), FALSE;
+    struct tp_obj *o = new_obj(T_SIMPLE, sizeof(struct tp_obj), cb, ctx);
+    if (!o)
+        return FALSE;
+    o->closing = 1;
+    if (!pool_enqueue(o, 0)) {
+        free(o);
+        return fail(ERR_NOT_ENOUGH_MEMORY), FALSE;
+    }
+    return TRUE;
+}
 
 /* ---- timers ---- */
 static void tp_enqueue_timer(void *tpt)

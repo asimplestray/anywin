@@ -135,46 +135,68 @@ API(kernel32, DWORD, GetLongPathNameW, (const WCHAR *path, WCHAR *buf, DWORD cch
     return r;
 }
 
-API(kernel32, DWORD, GetFinalPathNameByHandleW, (HANDLE h, WCHAR *buf, DWORD cch, DWORD flags))
+/* the final path of an open handle in the form the flags ask for, as UTF-8 in out; 0 on failure */
+static int final_path(HANDLE h, DWORD flags, char *out, size_t size)
 {
     int fd = aw_handle_fd(h);
     if (fd < 0) {
         if ((intptr_t)h == -1 || !aw_handle_object(h))
-            return fail(ERR_INVALID_HANDLE);
-        return fail(ERR_INVALID_HANDLE);
+            return fail(ERR_INVALID_HANDLE), 0;
+        return fail(ERR_INVALID_HANDLE), 0;
     }
     char proc[64], target[4096];
     snprintf(proc, sizeof proc, "/proc/self/fd/%d", fd);
     ssize_t n = readlink(proc, target, sizeof target - 1);
     if (n <= 0 || target[0] != '/')
-        return fail(ERR_INVALID_HANDLE);
+        return fail(ERR_INVALID_HANDLE), 0;
     target[n] = 0;
     char *sfx = strstr(target, " (deleted)");
     if (sfx && sfx[10] == 0)
         *sfx = 0;
     char *w = aw_win_path(target); /* "X:\dir\file" */
-    char out[4400];
     switch (flags & 0xf) {
     case 0: /* VOLUME_NAME_DOS */
-        snprintf(out, sizeof out, "\\\\?\\%s", w);
+        snprintf(out, size, "\\\\?\\%s", w);
         break;
     case 4: /* VOLUME_NAME_NONE */
-        snprintf(out, sizeof out, "%s", w + 2);
+        snprintf(out, size, "%s", w + 2);
         break;
     case 1: { /* VOLUME_NAME_GUID */
         int idx = (w[0] | 32) - 'a';
-        snprintf(out, sizeof out, "\\\\?\\Volume{0e8f2a00-0000-0000-0000-0000000000%02x}%s", idx & 0xff, w + 2);
+        snprintf(out, size, "\\\\?\\Volume{0e8f2a00-0000-0000-0000-0000000000%02x}%s", idx & 0xff, w + 2);
         break;
     }
     case 2: /* VOLUME_NAME_NT */
-        snprintf(out, sizeof out, "\\Device\\HarddiskVolume%d%s", (w[0] | 32) - 'a' + 1, w + 2);
+        snprintf(out, size, "\\Device\\HarddiskVolume%d%s", (w[0] | 32) - 'a' + 1, w + 2);
         break;
     default:
         free(w);
-        return fail(ERR_INVALID_PARAMETER);
+        return fail(ERR_INVALID_PARAMETER), 0;
     }
     free(w);
+    return 1;
+}
+
+API(kernel32, DWORD, GetFinalPathNameByHandleW, (HANDLE h, WCHAR *buf, DWORD cch, DWORD flags))
+{
+    char out[4400];
+    if (!final_path(h, flags, out, sizeof out))
+        return 0;
     return put_wide(out, buf, cch);
+}
+
+/* the A form: the same path, with the W form's length convention (chars without the NUL, or the
+ * size needed with the NUL when the buffer is too small) */
+API(kernel32, DWORD, GetFinalPathNameByHandleA, (HANDLE h, char *buf, DWORD cch, DWORD flags))
+{
+    char out[4400];
+    if (!final_path(h, flags, out, sizeof out))
+        return 0;
+    DWORD n = (DWORD)strlen(out);
+    if (!buf || cch <= n)
+        return n + 1;
+    memcpy(buf, out, n + 1);
+    return n;
 }
 
 /* ---- attributes, copy, links ---- */

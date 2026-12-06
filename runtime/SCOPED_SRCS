@@ -110,6 +110,8 @@ runtime/ucrt_io.c
 runtime/msvcrt_time_abi.c
 runtime/k32_fs.c
 runtime/k32_fileinfo.c
+runtime/ntdll_file.c
+runtime/ole32_context.c
 runtime/ucrt_rt.c
 runtime/k32_procx.c
 runtime/k32_pipex.c

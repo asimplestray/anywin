@@ -17,8 +17,10 @@ the game's `.exe`. It tells you, before you relink:
   its deps.json names (a `SDL2.dll` that MonoGame calls through P/Invoke, say), with the
   `--bundle FILE` or `--bundle-all` that adds them.
 - which Windows functions the game imports that anywin does not implement yet, on a **function map**:
-  one square per function, grouped by DLL. Filled green comes from anywin, grey from the game's own
-  DLLs, outlined red is missing. Hover a square for its name, click a DLL to list its functions.
+  one square per function, grouped by DLL. It holds the game's own imports and the P/Invoke calls of
+  its .NET assemblies (listed under the assembly's name). Filled green comes from anywin, grey from
+  the game's own DLLs, outlined red is missing. Hover a square for its name, click a DLL to list its
+  functions.
 
 It changes nothing in the game folder unless you press one of the DXVK buttons, and even then a
 file it replaces is kept as `<name>.orig`. Downloaded releases are kept in
@@ -54,7 +56,8 @@ checks again.
   does: which DLLs get embedded, and how each imported function is bound (anywin's runtime, one of
   the game's DLLs, or a stub). The function map shows this output as it is. When the checks suggest
   options, preflight runs `--list` again with those options, so the map and the counts match the
-  command it gives you.
+  command it gives you. For a .NET program, `--list` also reads the P/Invoke methods of the managed
+  assemblies in the game folder (ECMA-335 ImplMap rows): one `pinv` line each, `ok` or `MISS`.
 - **The runtime object.** Which DLLs anywin implements at all is read from the symbols of
   `libanywin.o` / `libanywin32.o`. This is how it tells "a function anywin lacks" from "a DLL that
   is not there".

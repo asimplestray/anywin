@@ -1,6 +1,6 @@
 /* Probe for the console output and synthetic-input calls on a real terminal: title, cursor
- * info/position, FillConsoleOutput*, WriteConsoleInputW/ReadConsoleInputW and the pending event
- * count. It is run on a pseudo-terminal by core_console_io.sh; without a console every call would
+ * info/position, FillConsoleOutput*, WriteConsoleInputW, PeekConsoleInputA/W, ReadConsoleInputW and
+ * the pending event count. It is run on a pseudo-terminal by core_console_io.sh; without a console every call would
  * fail with ERROR_INVALID_HANDLE (which the non-console probes check). */
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0A00
@@ -65,6 +65,19 @@ int main(void)
     CHECK(GetNumberOfConsoleInputEvents(hin, &pending) && pending >= 2, "GetNumberOfConsoleInputEvents");
     INPUT_RECORD got[4];
     DWORD gotn = 0;
+    /* a peek shows the records without consuming them: the count stays, a second peek and the read
+     * return the same records */
+    memset(got, 0, sizeof got);
+    CHECK(PeekConsoleInputW(hin, got, 4, &gotn) && gotn == 2 && got[0].Event.KeyEvent.bKeyDown &&
+              got[0].Event.KeyEvent.wVirtualKeyCode == 'Q' && !got[1].Event.KeyEvent.bKeyDown,
+          "PeekConsoleInputW");
+    gotn = 0;
+    CHECK(PeekConsoleInputA(hin, got, 1, &gotn) && gotn == 1 && got[0].Event.KeyEvent.bKeyDown,
+          "PeekConsoleInputA one record");
+    pending = 0;
+    CHECK(GetNumberOfConsoleInputEvents(hin, &pending) && pending >= 2, "peeked records still pending");
+    gotn = 0;
+    memset(got, 0, sizeof got);
     CHECK(ReadConsoleInputW(hin, got, 4, &gotn) && gotn == 2, "ReadConsoleInputW");
     CHECK(got[0].EventType == KEY_EVENT && got[0].Event.KeyEvent.bKeyDown &&
               got[0].Event.KeyEvent.wVirtualKeyCode == 'Q' && got[0].Event.KeyEvent.uChar.UnicodeChar == L'q',

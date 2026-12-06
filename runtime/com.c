@@ -21,6 +21,17 @@ API(ole32, HRESULT, CoInitializeEx, (void *reserved, DWORD coinit))
 
 API(ole32, void, CoUninitialize, (void)) { }
 
+/* Windows Runtime initialization (combase; api-ms-win-core-winrt-l1-1-0 maps to kernel32). It sets up the
+ * thread's COM apartment like CoInitializeEx; no WinRT class is activatable here. */
+API(combase, HRESULT, RoInitialize, (DWORD type))
+{
+    (void)type;
+    return S_OK;
+}
+API(combase, void, RoUninitialize, (void)) { }
+ALIAS(kernel32, RoInitialize, __aw_combase_RoInitialize);
+ALIAS(kernel32, RoUninitialize, __aw_combase_RoUninitialize);
+
 HRESULT aw_mmdevapi_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 HRESULT aw_dsound_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
 HRESULT aw_ddraw_create(const void *clsid, void *outer, DWORD ctx, const void *iid, void **out);
@@ -57,6 +68,16 @@ API(ole32, HRESULT, CoCreateGuid, (void *out))
 }
 
 API(ole32, void *, CoTaskMemAlloc, (SIZE_T n)) { return malloc(n ? n : 1); }
+/* a size of 0 frees the block and gives NULL */
+API(ole32, void *, CoTaskMemRealloc, (void *p, SIZE_T n))
+{
+    if (p && !n) {
+        free(p);
+        return NULL;
+    }
+    return realloc(p, n ? n : 1);
+}
+ALIAS(combase, CoTaskMemRealloc, __aw_ole32_CoTaskMemRealloc);
 
 API(oleaut32, WCHAR *, SysAllocStringLen, (const WCHAR *s, UINT n))
 {
@@ -73,6 +94,22 @@ API(oleaut32, WCHAR *, SysAllocStringLen, (const WCHAR *s, UINT n))
     return chars;
 }
 
+/* a BSTR holding len bytes (copied from s when given) and a 16-bit terminator */
+API(oleaut32, WCHAR *, SysAllocStringByteLen, (const char *s, UINT len))
+{
+    uint32_t *p = malloc(sizeof(uint32_t) + (size_t)len + sizeof(WCHAR) + 1);
+    if (!p)
+        return NULL;
+    *p = len;
+    char *bytes = (char *)(p + 1);
+    if (s)
+        memcpy(bytes, s, len);
+    else
+        memset(bytes, 0, len);
+    bytes[len] = bytes[len + 1] = bytes[len + 2] = 0;
+    return (WCHAR *)bytes;
+}
+
 API(oleaut32, WCHAR *, SysAllocString, (const WCHAR *s))
 {
     return __aw_oleaut32_SysAllocStringLen(s, s ? (UINT)aw_wcslen(s) : 0);
@@ -83,6 +120,8 @@ API(oleaut32, void, SysFreeString, (WCHAR *bstr))
     if (bstr)
         free((uint32_t *)bstr - 1);
 }
+
+API(oleaut32, UINT, SysStringByteLen, (WCHAR *bstr)) { return bstr ? *((uint32_t *)bstr - 1) : 0; }
 
 API(oleaut32, UINT, SysStringLen, (WCHAR *bstr))
 {
