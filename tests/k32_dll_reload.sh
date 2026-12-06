@@ -1,6 +1,7 @@
 #!/bin/bash
-# LoadLibrary after the last FreeLibrary: the DLL's data is restored to its initial values (modules.c
-# reads the writable sections back from the executable). Built for x86-64 and, when the toolchain and
+# LoadLibrary after the last FreeLibrary, or after a DllMain that refused PROCESS_ATTACH: the DLL starts
+# from a fresh image (modules.c reads its pages back from the executable and resets their protection):
+# data, DllMain state, and a PE header the DLL changed through VirtualProtect. Built for x86-64 and, when the toolchain and
 # libanywin32.o exist, for x86.
 # Usage: tests/k32_dll_reload.sh [build-dir]
 set -u
@@ -18,8 +19,9 @@ run() { # run ARCH-PREFIX RUNTIME
     local cc=$1-w64-mingw32-gcc rt=$2 d=$work/$1
     mkdir -p "$d"
     $cc -O2 -shared -o "$d/k32_dll_reload_lib.dll" "$root/tests/k32_dll_reload_lib.c" || return 1
+    $cc -O2 -shared -o "$d/k32_dll_reload_refuse.dll" "$root/tests/k32_dll_reload_refuse.c" || return 1
     $cc -O2 -o "$d/probe.exe" "$root/tests/k32_dll_reload_probe.c" || return 1
-    "$bin" "$d/probe.exe" --bundle "$d/k32_dll_reload_lib.dll" -o "$d/probe" -r "$rt" >"$d/relink.log" 2>&1 \
+    "$bin" "$d/probe.exe" --bundle "$d/k32_dll_reload_lib.dll" --bundle "$d/k32_dll_reload_refuse.dll" -o "$d/probe" -r "$rt" >"$d/relink.log" 2>&1 \
         || { cat "$d/relink.log"; return 1; }
     (cd "$d" && timeout 60 ./probe) >"$d/run.log" 2>&1
     local rc=$?

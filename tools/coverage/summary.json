@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-05T21:16:11Z",
+ "generated": "2026-12-06T02:22:23Z",
  "inventory": {
   "source": "Microsoft.Windows.SDK.Win32Metadata",
   "version": "71.0.45-preview",
@@ -10,27 +10,27 @@
   "functions": 18319
  },
  "win32_coverage": {
-  "implemented": 2255,
+  "implemented": 2269,
   "total": 18319,
-  "pct": 12.31
+  "pct": 12.39
  },
  "started_modules": {
-  "implemented": 2255,
+  "implemented": 2269,
   "total": 9082,
-  "pct": 24.83
+  "pct": 24.98
  },
  "runtime": {
-  "exports": 3984,
+  "exports": 3998,
   "modules": 50,
-  "matched": 2255,
+  "matched": 2269,
   "outside_inventory": 1729
  },
  "sample_imports": {
-  "covered": 2389,
-  "total": 2389,
+  "covered": 2403,
+  "total": 2403,
   "pct": 100.0
  },
- "sample_programs": 160,
+ "sample_programs": 161,
  "module_rows": [
   {
    "module": "kernel32",
@@ -42,8 +42,8 @@
   {
    "module": "user32",
    "apis": 780,
-   "implemented": 415,
-   "pct": 53.21,
+   "implemented": 416,
+   "pct": 53.33,
    "started": true
   },
   {
@@ -89,17 +89,17 @@
    "started": true
   },
   {
+   "module": "ole32",
+   "apis": 319,
+   "implemented": 33,
+   "pct": 10.34,
+   "started": true
+  },
+  {
    "module": "crypt32",
    "apis": 229,
    "implemented": 32,
    "pct": 13.97,
-   "started": true
-  },
-  {
-   "module": "ole32",
-   "apis": 319,
-   "implemented": 28,
-   "pct": 8.78,
    "started": true
   },
   {
@@ -152,6 +152,13 @@
    "started": true
   },
   {
+   "module": "imm32",
+   "apis": 82,
+   "implemented": 15,
+   "pct": 18.29,
+   "started": true
+  },
+  {
    "module": "winspool",
    "apis": 172,
    "implemented": 13,
@@ -159,10 +166,10 @@
    "started": true
   },
   {
-   "module": "imm32",
-   "apis": 82,
-   "implemented": 13,
-   "pct": 15.85,
+   "module": "shlwapi",
+   "apis": 360,
+   "implemented": 12,
+   "pct": 3.33,
    "started": true
   },
   {
@@ -226,13 +233,6 @@
    "apis": 7,
    "implemented": 7,
    "pct": 100.0,
-   "started": true
-  },
-  {
-   "module": "shlwapi",
-   "apis": 360,
-   "implemented": 6,
-   "pct": 1.67,
    "started": true
   },
   {
@@ -2680,8 +2680,8 @@
   },
   {
    "program": "build/k32_dll_reload/x86_64/probe.exe",
-   "imports": 48,
-   "covered": 48,
+   "imports": 55,
+   "covered": 55,
    "pct": 100.0
   },
   {
@@ -3168,6 +3168,12 @@
    "program": "build/win32_remaining_probe.exe",
    "imports": 123,
    "covered": 123,
+   "pct": 100.0
+  },
+  {
+   "program": "build/win32_shell_ole/x86_64/probe.exe",
+   "imports": 83,
+   "covered": 83,
    "pct": 100.0
   },
   {

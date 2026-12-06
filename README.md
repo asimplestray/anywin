@@ -17,7 +17,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
 ([numbers](#performance)).
 
 > **Experimental.** The games below run, but most Windows programs will still stop at a Win32 function
-> that is not implemented yet. About 11% of the Win32 API is there ([coverage](#api-coverage)).
+> that is not implemented yet. About 12% of the Win32 API is there ([coverage](#api-coverage)).
 
 ## What runs
 
@@ -27,7 +27,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
 | **Grand Theft Auto: San Andreas** (Steam) | Playable | 32-bit, Direct3D 9 through DXVK, keyboard and mouse, new game and gameplay |
 | **Geometry Dash 2.2** | Playable | OpenGL, FMOD sound, online levels |
 | **Stardew Valley 1.6** | Playable | .NET 6 (CoreCLR) with MonoGame, SDL2 and OpenGL; fullscreen and borderless fullscreen |
-| **ULTRAKILL** (Unity) | Runs | 64-bit, Direct3D 11 through DXVK, menu with sound and raw input. Reported by the contributor who wrote the code to run it; not tested by the maintainers, gameplay not reported yet |
+| **ULTRAKILL** (Unity) | Playable | 64-bit, Direct3D 11 through DXVK, sound, raw input; menu and gameplay tested by the maintainers |
 | **Fogo Cruzado** | Playable | Nuitka/pygame, sound |
 | **SuperTuxKart 1.5** | Partial | OpenGL; no game controllers |
 | **PuTTY** | Partial | Config dialog and SSH sessions |
@@ -141,15 +141,15 @@ Wayland, anti-cheat) are in the [FAQ](FAQ.md).
 
 ## API coverage
 
-[![Windows APIs implemented](docs/img/badge-api-54d47f8413.svg)](docs/COVERAGE.md)
-[![sample imports](docs/img/badge-imports-54d47f8413.svg)](docs/COVERAGE.md)
-[![sample programs](docs/img/badge-programs-54d47f8413.svg)](docs/COVERAGE.md)
-[![runtime exports](docs/img/badge-apis-54d47f8413.svg)](docs/COVERAGE.md)
+[![Windows APIs implemented](docs/img/badge-api-417d422ebd.svg)](docs/COVERAGE.md)
+[![sample imports](docs/img/badge-imports-417d422ebd.svg)](docs/COVERAGE.md)
+[![sample programs](docs/img/badge-programs-417d422ebd.svg)](docs/COVERAGE.md)
+[![runtime exports](docs/img/badge-apis-417d422ebd.svg)](docs/COVERAGE.md)
 
-[![coverage map](docs/img/progress-54d47f8413.svg)](docs/COVERAGE.md)
+[![coverage map](docs/img/progress-417d422ebd.svg)](docs/COVERAGE.md)
 
 <!-- coverage-text:start -->
-**Windows APIs implemented: 2,255 / 18,319 (12.31%).** Started modules: 2,255 / 9,082 (24.83%). Sample-program imports: 2,389 / 2,389 (100.00%). Runtime exports: 3,984.
+**Windows APIs implemented: 2,269 / 18,319 (12.39%).** Started modules: 2,269 / 9,082 (24.98%). Sample-program imports: 2,403 / 2,403 (100.00%). Runtime exports: 3,998.
 <!-- coverage-text:end -->
 
 <sub>One square per API. The denominator is Microsoft's Win32 metadata

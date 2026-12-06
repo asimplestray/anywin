@@ -19,6 +19,7 @@
 #include <pthread.h>
 #include <strings.h>
 #include <sys/auxv.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #define ERR_INVALID_HANDLE 6
@@ -397,43 +398,71 @@ static int call_dllmain(int i, DWORD reason, void *reserved)
     return fn((void *)(uintptr_t)m->base, reason, reserved) != 0;
 }
 
-/* A DLL loaded again after its last FreeLibrary starts from its initial data, as a fresh mapping does
- * on Windows. The images are part of this ELF, so the initial bytes of every writable section are in
- * the executable file: they are read back through the program headers (beyond p_filesz: zeros). */
-static void restore_from_exe(uintptr_t va, size_t len, int fd)
+/* A DLL loaded again after its last FreeLibrary, or after its DllMain refused PROCESS_ATTACH, starts
+ * from a fresh image, as a new mapping does on Windows (the old one is unmapped in both cases). The
+ * images are part of this ELF, so the initial bytes of every page are in the executable file, and
+ * each page's initial protection is its segment's. Self-unpacking DLLs depend on this: their entry
+ * stub decompresses the image over its own compressed input and fixes up the section headers with
+ * VirtualProtect, so a second attach on the old bytes runs the decompressor on garbage. */
+static int seg_prot(uint32_t f)
 {
-    const ElfW(Phdr) *ph = (const ElfW(Phdr) *)getauxval(AT_PHDR);
-    size_t n = getauxval(AT_PHNUM);
-    for (size_t k = 0; ph && k < n; k++) {
-        if (ph[k].p_type != PT_LOAD)
-            continue;
-        uintptr_t lo = ph[k].p_vaddr, hi = lo + ph[k].p_memsz, fend = lo + ph[k].p_filesz;
-        uintptr_t a = va > lo ? va : lo, b = va + len < hi ? va + len : hi;
-        if (a >= b)
-            continue;
-        uintptr_t fb = b < fend ? b : fend; /* [a, fb) comes from the file, [max(a,fb), b) is zero */
-        if (a < fb && pread(fd, (void *)a, fb - a, (off_t)(ph[k].p_offset + (a - lo))) != (ssize_t)(fb - a))
-            aw_log("FreeLibrary: could not restore the initial data at %p", (void *)a);
-        uintptr_t z = a > fb ? a : fb;
-        if (z < b)
-            memset((void *)z, 0, b - z);
+    return (f & PF_R ? PROT_READ : 0) | (f & PF_W ? PROT_WRITE : 0) | (f & PF_X ? PROT_EXEC : 0);
+}
+
+/* [a, b) of segment ph back to the file's bytes (beyond p_filesz: zeros), with its own protection.
+ * A writable segment is read back whole; in a read-only one only the pages that differ from the
+ * file are rewritten, so code the DLL never changed stays a clean shared mapping. */
+static void restore_range(const ElfW(Phdr) *ph, uintptr_t a, uintptr_t b, int fd)
+{
+    int prot = seg_prot(ph->p_flags);
+    uintptr_t lo = ph->p_vaddr, fend = lo + ph->p_filesz;
+    size_t pgsz = (size_t)getpagesize();
+    uintptr_t pa = a & ~(uintptr_t)(pgsz - 1), pb = (b + pgsz - 1) & ~(uintptr_t)(pgsz - 1);
+    if (mprotect((void *)pa, pb - pa, prot | PROT_READ | ((ph->p_flags & PF_W) ? PROT_WRITE : 0)) != 0)
+        return;
+    static uint8_t page[65536];
+    for (uintptr_t p = a; p < b;) {
+        size_t n = b - p < sizeof page ? b - p : sizeof page;
+        size_t f = p < fend ? (fend - p < n ? fend - p : n) : 0; /* bytes from the file */
+        if (f && pread(fd, page, f, (off_t)(ph->p_offset + (p - lo))) != (ssize_t)f) {
+            aw_log("LoadLibrary: could not restore the initial image data at %p", (void *)p);
+            break;
+        }
+        memset(page + f, 0, n - f);
+        if (ph->p_flags & PF_W)
+            memcpy((void *)p, page, n);
+        else
+            for (size_t o = 0; o < n; o += pgsz) {
+                size_t len = n - o < pgsz ? n - o : pgsz;
+                if (memcmp((void *)(p + o), page + o, len) == 0)
+                    continue;
+                uintptr_t pg = (p + o) & ~(uintptr_t)(pgsz - 1);
+                if (mprotect((void *)pg, pgsz, prot | PROT_READ | PROT_WRITE) == 0) {
+                    memcpy((void *)(p + o), page + o, len);
+                    mprotect((void *)pg, pgsz, prot | PROT_READ);
+                }
+            }
+        p += n;
     }
+    mprotect((void *)pa, pb - pa, prot);
 }
 
 static void restore_image_data(int i)
 {
     const modrec *r = &mods[i];
-    const uint8_t *base = (const uint8_t *)(uintptr_t)r->m->base;
-    const uint8_t *nt = base + rd32(base + 0x3c);
-    unsigned nsec = rd16(nt + 6), optsize = rd16(nt + 20);
+    uintptr_t base = (uintptr_t)r->m->base, end = base + r->m->size;
+    const ElfW(Phdr) *ph = (const ElfW(Phdr) *)getauxval(AT_PHDR);
+    size_t n = getauxval(AT_PHNUM);
     int fd = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
     if (fd < 0)
         return;
-    for (unsigned s = 0; s < nsec; s++) {
-        const uint8_t *sh = nt + 24 + optsize + 40 * s;
-        uint32_t vsize = rd32(sh + 8), rva = rd32(sh + 12), ch = rd32(sh + 36);
-        if ((ch & 0x80000000u) && vsize) /* IMAGE_SCN_MEM_WRITE */
-            restore_from_exe((uintptr_t)base + rva, vsize, fd);
+    for (size_t k = 0; ph && k < n; k++) {
+        if (ph[k].p_type != PT_LOAD)
+            continue;
+        uintptr_t lo = ph[k].p_vaddr, hi = lo + ph[k].p_memsz;
+        uintptr_t a = base > lo ? base : lo, b = end < hi ? end : hi;
+        if (a < b)
+            restore_range(&ph[k], a, b, fd);
     }
     close(fd);
     if (r->has_tls) { /* the index variable lives in the image's data: set it again */
@@ -490,6 +519,7 @@ static int ref_up(int i)
         for (k = 0; k < m->ndeps; k++)
             ref_down(m->deps[k]);
         r->refs = 0;
+        r->detached = 1; /* Windows unmaps it: the next load maps a fresh image */
         return 0;
     }
     r->attached = 1;

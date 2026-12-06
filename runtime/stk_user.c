@@ -377,7 +377,7 @@ API(user32, BOOL, ClipCursor, (const RECT *r))
             plat_confine_pointer(1, 0);
         return TRUE;
     }
-    if (r->left >= r->right || r->top >= r->bottom) {
+    if (r->left > r->right || r->top > r->bottom) {
         aw_set_last_error(E_INVALID_PARAMETER);
         return FALSE;
     }
@@ -554,9 +554,8 @@ API(user32, HICON, CreateIconIndirect, (ICONINFO *ii))
     return (HICON)ic;
 }
 
-API(user32, HICON, CreateIconFromResource, (BYTE *bits, DWORD size, BOOL icon, DWORD ver))
+static HICON icon_from_resource(BYTE *bits, DWORD size, BOOL icon)
 {
-    (void)ver;
     if (!bits || size < 4 + 40) {
         aw_set_last_error(E_INVALID_PARAMETER);
         return NULL;
@@ -583,6 +582,39 @@ API(user32, HICON, CreateIconFromResource, (BYTE *bits, DWORD size, BOOL icon, D
 #define IMAGE_BITMAP 0
 #define IMAGE_ICON 1
 #define IMAGE_CURSOR 2
+
+API(user32, HICON, CreateIconFromResource, (BYTE *bits, DWORD size, BOOL icon, DWORD ver))
+{
+    (void)ver;
+    return icon_from_resource(bits, size, icon);
+}
+
+extern BOOL WINAPI __aw_user32_DestroyIcon(HICON h);
+extern HANDLE WINAPI __aw_user32_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT flags);
+
+/* The image is decoded at its own size; a requested size (cx, cy, or the system icon or cursor size
+ * with LR_DEFAULTSIZE when they are 0) gives a scaled copy. */
+API(user32, HICON, CreateIconFromResourceEx, (BYTE *bits, DWORD size, BOOL icon, DWORD ver, int cx, int cy, UINT flags))
+{
+    (void)ver;
+    HICON h = icon_from_resource(bits, size, icon);
+    if (!h)
+        return NULL;
+    if (flags & LR_DEFAULTSIZE) {
+        if (!cx)
+            cx = __aw_user32_GetSystemMetrics(icon ? 11 : 13); /* SM_CXICON / SM_CXCURSOR */
+        if (!cy)
+            cy = __aw_user32_GetSystemMetrics(icon ? 12 : 14); /* SM_CYICON / SM_CYCURSOR */
+    }
+    aw_icon *ic = aw_icon_from_handle(h);
+    if (!ic || (!cx && !cy) || ((!cx || cx == ic->w) && (!cy || cy == ic->h)))
+        return h;
+    HICON scaled = (HICON)__aw_user32_CopyImage(h, icon ? IMAGE_ICON : IMAGE_CURSOR, cx ? cx : ic->w, cy ? cy : ic->h, 0);
+    if (!scaled)
+        return h;
+    __aw_user32_DestroyIcon(h);
+    return scaled;
+}
 
 static void scale_argb(const uint32_t *src, int sw, int sh, uint32_t *dst, int dw, int dh)
 {

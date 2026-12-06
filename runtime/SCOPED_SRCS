@@ -147,6 +147,7 @@ runtime/bcrypt.c
 runtime/crypt32_msg.c
 runtime/ws2_addr.c
 runtime/ole32_stream.c
+runtime/ole32_ole.c
 runtime/shell32_misc.c
 runtime/shlwapi.c
 runtime/user32_hook.c

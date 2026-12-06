@@ -34,6 +34,21 @@ API(imm32, BOOL, ImmSetCompositionFontA, (HANDLE himc, LOGFONTA *lf))
     return FALSE;
 }
 
+/* No input context exists, so there is no composition font to report. */
+API(imm32, BOOL, ImmGetCompositionFontW, (HANDLE himc, LOGFONTW *lf))
+{
+    (void)himc;
+    (void)lf;
+    return FALSE;
+}
+
+API(imm32, BOOL, ImmGetCompositionFontA, (HANDLE himc, LOGFONTA *lf))
+{
+    (void)himc;
+    (void)lf;
+    return FALSE;
+}
+
 API(imm32, BOOL, ImmSetCompositionWindow, (HANDLE himc, void *cf))
 {
     (void)himc;

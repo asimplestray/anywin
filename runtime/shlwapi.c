@@ -1,4 +1,5 @@
-/* anywin runtime - shlwapi path helpers: PathCanonicalizeW / A.
+/* anywin runtime - shlwapi path helpers: PathCanonicalizeW / A (and, below, PathFindFileName,
+ * PathRemoveFileSpec, PathFileExists, StrStr, PathIsURL and SHDeleteKey).
  *
  * Pure string work on Windows-style paths, as on Windows: '/' becomes '\', "." and empty
  * components disappear, ".." removes the component before it (and is dropped at a root, which it
@@ -261,4 +262,67 @@ API(shlwapi, BOOL, PathIsURLA, (const char *path))
         p++;
     }
     return p - path >= 2 && *p == ':';
+}
+
+/* ---- PathFindFileName / PathRemoveFileSpec / PathFileExists -------------------------------
+ * PathFindFileName gives the character after the last '\', '/' or ':' that is followed by a
+ * component (a trailing separator does not start one); with none, the whole string. A NULL path
+ * gives NULL. PathRemoveFileSpec cuts the last component and the '\' before it, keeping the root
+ * ("C:\", "\", "\\" of a UNC path); only '\' separates components there, as on Windows. It
+ * returns whether the string changed. The ANSI forms work on bytes: '\', '/' and ':' never occur
+ * inside a multi-byte UTF-8 character. */
+
+#define PATH_FIND_FILE_NAME(T, p)                                                                         \
+    do {                                                                                              \
+        const T *last = (p);                                                                          \
+        for (const T *q = (p); q && *q; q++)                                                          \
+            if ((*q == '\\' || *q == '/' || *q == ':') && q[1] && q[1] != '\\' && q[1] != '/')        \
+                last = q + 1;                                                                         \
+        return (T *)last;                                                                             \
+    } while (0)
+
+API(shlwapi, WCHAR *, PathFindFileNameW, (const WCHAR *path)) { PATH_FIND_FILE_NAME(WCHAR, path); }
+API(shlwapi, char *, PathFindFileNameA, (const char *path)) { PATH_FIND_FILE_NAME(char, path); }
+
+#define PATH_REMOVE_FILE_SPEC(T, path)                                                                    \
+    do {                                                                                              \
+        if (!(path))                                                                                  \
+            return FALSE;                                                                             \
+        T *p = (path), *spec = (path);                                                                \
+        if (*p == '\\')                                                                               \
+            spec = ++p;                                                                               \
+        if (*p == '\\')                                                                               \
+            spec = ++p;                                                                               \
+        while (*p) {                                                                                  \
+            if (*p == '\\')                                                                           \
+                spec = p;                                                                             \
+            else if (*p == ':') {                                                                     \
+                spec = ++p;                                                                           \
+                if (*p == '\\')                                                                       \
+                    spec++;                                                                           \
+                if (!*p)                                                                              \
+                    break;                                                                            \
+            }                                                                                         \
+            p++;                                                                                      \
+        }                                                                                             \
+        if (!*spec)                                                                                   \
+            return FALSE;                                                                             \
+        *spec = 0;                                                                                    \
+        return TRUE;                                                                                  \
+    } while (0)
+
+API(shlwapi, BOOL, PathRemoveFileSpecW, (WCHAR *path)) { PATH_REMOVE_FILE_SPEC(WCHAR, path); }
+API(shlwapi, BOOL, PathRemoveFileSpecA, (char *path)) { PATH_REMOVE_FILE_SPEC(char, path); }
+
+extern DWORD WINAPI __aw_kernel32_GetFileAttributesW(const WCHAR *name);
+extern DWORD WINAPI __aw_kernel32_GetFileAttributesA(const char *name);
+
+API(shlwapi, BOOL, PathFileExistsW, (const WCHAR *path))
+{
+    return path && __aw_kernel32_GetFileAttributesW(path) != 0xFFFFFFFFu;
+}
+
+API(shlwapi, BOOL, PathFileExistsA, (const char *path))
+{
+    return path && __aw_kernel32_GetFileAttributesA(path) != 0xFFFFFFFFu;
 }
