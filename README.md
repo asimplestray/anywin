@@ -38,8 +38,7 @@ the memory, ran as one process instead of nine, and took 17 MB on disk instead o
   Debian/Ubuntu, `glibc-static` on Fedora).
 - To run a relinked program: nothing for an ordinary program, which is a static ELF. Programs that
   use OpenGL, Vulkan (including Direct3D through DXVK) or sound load the host's `libGL`,
-  `libvulkan`, `libX11` / `libxcb` and `libpulse-simple`; a GUI program on a Wayland session loads
-  the host's `libxkbcommon`, for the compositor's own keymap (see [How it works](#how-it-works)).
+  `libvulkan`, `libX11` / `libxcb` and `libpulse-simple`.
 - To run the tests: MinGW-w64 (`x86_64-w64-mingw32-gcc`), Xvfb and xdotool; some tests also use
   clang, ImageMagick 7 (`magick`), metacity and Mesa's lavapipe. A test whose tools are missing is
   skipped.
@@ -163,8 +162,9 @@ disk.
    so ordinary programs need no X11, Wayland or font libraries and the output is a static ELF. The
    backend is chosen at run time: Wayland when a compositor answers, X11 otherwise, and
    `ANYWIN_BACKEND=x11` or `ANYWIN_BACKEND=wayland` forces one. On Wayland the X11 client is not
-   involved at all; the only host library it opens is `libxkbcommon`, which compiles the
-   compositor's own keymap. Input reaches programs as window messages, raw input
+   involved at all: the compositor's own XKB keymap text is compiled by the runtime's static keymap
+   parser (`runtime/wayland_xkb.c`), so a Wayland GUI program opens no host library. Input reaches
+   programs as window messages, raw input
    (`WM_INPUT`) and DirectInput 8; relative mouse motion is the device's own (XInput 2 raw motion),
    so mouse look works when a game recenters the pointer every frame.
 4. Programs that use OpenGL are the exception: the GPU driver exists only as a shared library,

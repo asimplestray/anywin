@@ -19,6 +19,18 @@ static const aw_backend *g_be;
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 static char g_name[16] = "";
 
+/* A GL or Vulkan program presents through the host GPU driver, which needs an X drawable (GLX, or the
+ * child window the Vulkan path makes); Wayland offers neither, so a compositor answering must not
+ * take priority over the X server that keeps the program working.  The relinker defines
+ * __aw_gpu_needs_x11 for exactly those images; without it (static link, plain program) there is
+ * nothing to see. */
+extern char __aw_gpu_needs_x11[] __attribute__((weak));
+
+static int gpu_needs_x11(void) {
+    const char *flag = __aw_gpu_needs_x11;
+    return flag && *flag;
+}
+
 /* backend probe results are cached: plat_init() is called from every user32 entry point */
 static void choose(void)
 {
@@ -32,6 +44,11 @@ static void choose(void)
             fprintf(stderr, "anywin: ANYWIN_BACKEND=%s: expected x11 or wayland, using X11\n", force);
             g_be = &aw_backend_x11;
         }
+        return;
+    }
+    const char *xdisplay = getenv("DISPLAY");
+    if (gpu_needs_x11() && xdisplay && *xdisplay) {
+        g_be = &aw_backend_x11;
         return;
     }
     g_be = aw_backend_wayland_try() ? &aw_backend_wayland : &aw_backend_x11;

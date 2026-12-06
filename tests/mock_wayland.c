@@ -363,6 +363,17 @@ static void surface_commit(struct wl_client *c, struct wl_resource *r) {
     (void)c;
     struct surface *s = wl_resource_get_user_data(r);
     S.commits++;
+    /* A surface with an xdg role must not attach a buffer before it has acknowledged a configure
+     * (that includes the very first one); a real compositor raises a protocol error there, and the
+     * check has to see the attachment before the promotion block below clears it.  A plain surface
+     * with no role may commit buffers freely. */
+    int had_buffer = s && s->pending_attach && s->pending_buffer != NULL;
+    if (had_buffer && s->xdg && !s->acked) {
+        fprintf(stderr, "mock: buffer committed before ack_configure on surface %p\n", (void *)s->res);
+        wl_resource_post_error(s->res, 2 /* invalid_surface_state */,
+                               "buffer attached before ack_configure");
+        return;
+    }
     if (s && s->pending_attach) {
         /* A compositor releases a buffer once it has finished reading it.  Doing that here (instead of
          * never) is what lets the client recycle buffers, and it is also the only way the test can see
@@ -395,13 +406,6 @@ static void surface_commit(struct wl_client *c, struct wl_resource *r) {
         S.configures++;
         xdg_surface_send_configure(s->xdg, next_serial());
         wl_display_flush_clients(S.dpy);
-    } else if (s && s->configured && !s->acked && s->pending_attach) {
-        /* a buffer committed before the configure was acknowledged: a real compositor raises a
-         * protocol error here, and the test wants to see that instead of a silently accepted commit */
-        fprintf(stderr, "mock: buffer committed before ack_configure on surface %p\n", (void *)s->res);
-        wl_resource_post_error(s->res, 2 /* invalid_surface_state */,
-                               "buffer attached before ack_configure");
-        return;
     }
 }
 

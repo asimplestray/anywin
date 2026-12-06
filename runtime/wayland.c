@@ -47,62 +47,14 @@
 #include "wayland_proto.h"
 
 /* ======================================================================
- * libxkbcommon, dlopen'd
+ * The keymap
  *
- * The only library this backend loads.  The compositor sends its keymap as XKB text and xkbcommon
- * compiles it into the tables a key event is translated with; the keymap is runtime data, so there
- * is nothing to generate for it at build time.  Everything else -- the connection, the wire format
- * and the protocol itself -- is the runtime's own (runtime/wayland-client.c and the generated
- * runtime/wayland_proto.c), as the X11 backend talks X11 directly.
+ * The compositor sends its keymap as XKB text; the runtime compiles it into the tables a key event
+ * is translated with (runtime/wayland_xkb.c).  Everything else -- the connection, the wire format
+ * and the protocol itself -- is the runtime's own too (runtime/wayland-client.c and the generated
+ * runtime/wayland_proto.c), as the X11 backend talks X11 directly.  No dlopen, no library.
  * ====================================================================== */
-#define XKB_FUNCS(X) \
-    X(void *, context_new, (int flags)) \
-    X(void, context_unref, (void *ctx)) \
-    X(void *, keymap_new_from_string, (void *ctx, const char *s, int fmt, int flags)) \
-    X(void, keymap_unref, (void *km)) \
-    X(void *, state_new, (void *km)) \
-    X(void, state_unref, (void *st)) \
-    X(uint32_t, state_update_mask, (void *st, uint32_t depressed, uint32_t latched, uint32_t locked, \
-                                   uint32_t depressed_layout, uint32_t latched_layout, uint32_t locked_layout)) \
-    X(uint32_t, state_key_get_one_sym, (void *st, uint32_t key)) \
-    X(int, state_key_get_utf8, (void *st, uint32_t key, char *buf, size_t size)) \
-    X(uint32_t, keymap_mod_get_index, (void *km, const char *name)) \
-    X(int, state_mod_name_is_active, (void *st, const char *name, int type)) \
-    X(uint32_t, keysym_to_utf32, (uint32_t keysym))
-
-#define DECL(ret, name, args) static ret(*lib_##name) args;
-XKB_FUNCS(DECL)
-#undef DECL
-
-static int g_xkb_ok;
-
-/* plat_init() runs on whichever thread first asks for a window, and several may ask at once, so the
- * symbols are resolved exactly once under pthread_once: a half-filled table would be read as a set of
- * NULL function pointers by the thread that arrived while the first one was still inside dlsym(). */
-static void load_xkb_once(void) {
-    void *hx = dlopen("libxkbcommon.so.0", RTLD_NOW | RTLD_LOCAL);
-    if (!hx) hx = dlopen("libxkbcommon.so", RTLD_NOW | RTLD_LOCAL);
-    if (!hx) return; /* optional: keys still work by evdev position (aw_vk_from_evdev) */
-    int xok = 1;
-#define LOADX(ret, name, args)                                     \
-    lib_##name = (ret(*) args)dlsym(hx, "xkb_" #name);              \
-    if (!lib_##name) xok = 0;
-    XKB_FUNCS(LOADX)
-#undef LOADX
-    if (!xok) {
-        TRACE("wayland: xkbcommon incomplete, keys by position only\n");
-        g_xkb_ok = 0;
-    } else {
-        g_xkb_ok = 1;
-    }
-}
-
-static pthread_once_t g_xkb_once = PTHREAD_ONCE_INIT;
-
-static int load_libs(void) {
-    pthread_once(&g_xkb_once, load_xkb_once);
-    return 1;
-}
+#include "wayland_xkb.h"
 
 /* ======================================================================
  * State
@@ -197,12 +149,18 @@ static struct {
      * Confinement keeps normal motion and only stops the pointer leaving the surface. */
     struct zwp_confined_pointer_v1 *confined_pointer;
     struct wl_surface *confined_surface; /* which surface the confinement belongs to */
-    uint32_t serial;         /* last input serial (popups, clipboard, activation) */
+    uint32_t serial;         /* last dnd serial (data device) */
+    /* Serials are per purpose and must not overwrite each other: wl_pointer.set_cursor and the
+     * cursor-shape request ignore any serial that is not the latest wl_pointer.enter's, while
+     * xdg_popup.grab and set_selection need one from a button or key event -- a serial from a
+     * keyboard enter or a modifiers event makes a compositor dismiss the popup at once. */
+    uint32_t pointer_serial; /* last wl_pointer.enter serial: cursor requests only */
+    uint32_t input_serial;   /* last button/key serial: grabs and selection ownership */
     int screen_w, screen_h;
     int have_pointer, have_keyboard;
 
     /* keyboard state */
-    void *xkb_ctx, *xkb_keymap, *xkb_state;
+    void *xkb_keymap, *xkb_state;
     uint32_t mods_depressed, mods_latched, mods_locked, group;
     uint32_t mod_shift, mod_ctrl, mod_alt, mod_logo, mod_caps, mod_num, mod_altgr;
 
@@ -225,6 +183,7 @@ static struct {
     uint8_t key_held[768];    /* evdev code -> currently down (wl_keyboard.enter reports the set) */
     int last_pointer_x, last_pointer_y;
     int pointer_buttons;      /* AW_MOD_* button bits currently held */
+    double wheel_acc[2];      /* fractional wheel movement pending per axis (vertical, horizontal) */
 
     /* Synthetic auto-repeat.  Unlike X11, a Wayland compositor does not send repeated key events: it
      * sends repeat_info (rate + delay) once and leaves the client to synthesize them.  The held key's
@@ -504,6 +463,7 @@ static struct wlbuf *win_get_buffer_ex(struct wlwin *w, int width, int height, c
     for (int i = 0; i < w->nbufs; i++) {
         if (w->bufs[i].busy || &w->bufs[i] == w->front || &w->bufs[i] == keep) continue;
         buf_free(&w->bufs[i]);
+        w->bufs[i].win = w; /* buf_free zeroed the record; the release path still needs the owner */
         if (buf_alloc(&w->bufs[i], width, height)) return &w->bufs[i];
         return NULL;
     }
@@ -571,6 +531,7 @@ static struct {
     int32_t x, y, w, h;   /* w, h: the *hardware* mode, unrotated */
     int32_t scale;        /* wl_output.scale: logical pixels = physical / scale */
     int32_t transform;    /* wl_output.transform: 1/3/5/7 are quarter turns */
+    uint32_t reg_name;    /* the registry name this output was bound from, for hot-unplug */
 } g_out_geom[MAX_OUTPUTS];
 static int g_noutputs;
 
@@ -594,7 +555,10 @@ static void screen_recompute(void) {
             mw = g_out_geom[i].h;
             mh = g_out_geom[i].w;
         }
-        int32_t ox = g_out_geom[i].x / sc, oy = g_out_geom[i].y / sc;
+        /* wl_output.geometry's x/y are already in the compositor's global space, which is logical
+         * coordinates; only the mode is physical and needs the division (two 2880-wide outputs at
+         * scale 2 report x = 0 and x = 1440, and the desktop is 2880 wide, not 2160). */
+        int32_t ox = g_out_geom[i].x, oy = g_out_geom[i].y;
         int32_t ow = mw / sc, oh = mh / sc;
         if (ox + ow > right) right = ox + ow;
         if (oy + oh > bottom) bottom = oy + oh;
@@ -738,6 +702,7 @@ static void registry_global(void *data, struct wl_registry *reg, uint32_t name, 
         g_outputs[g_noutputs] = o;
         memset(&g_out_geom[g_noutputs], 0, sizeof g_out_geom[0]);
         g_out_geom[g_noutputs].scale = 1;
+        g_out_geom[g_noutputs].reg_name = name;
         g_noutputs++;
         wl_output_add_listener(o, &output_listener, NULL);
     } else if (!strcmp(iface, wl_data_device_manager_interface.name)) {
@@ -751,7 +716,21 @@ static void registry_global(void *data, struct wl_registry *reg, uint32_t name, 
 static void registry_global_remove(void *data, struct wl_registry *reg, uint32_t name) {
     (void)data;
     (void)reg;
-    (void)name;
+    /* A monitor that was unplugged keeps its slot alive otherwise: its area stays in the screen
+     * bounds (GetSystemMetrics reports a desktop wider than the remaining monitors) and its proxy
+     * would fire events for an output that no longer exists.  Find it by the registry name it was
+     * bound from, drop it and recompute. */
+    for (int i = 0; i < g_noutputs; i++) {
+        if (g_out_geom[i].reg_name != name) continue;
+        wl_output_destroy(g_outputs[i]);
+        for (int k = i + 1; k < g_noutputs; k++) {
+            g_outputs[k - 1] = g_outputs[k];
+            g_out_geom[k - 1] = g_out_geom[k];
+        }
+        g_noutputs--;
+        screen_recompute();
+        return;
+    }
 }
 static const struct wl_registry_listener registry_listener = {.global = registry_global,
                                                              .global_remove = registry_global_remove};
@@ -897,11 +876,14 @@ static const struct xdg_popup_listener popup_listener = {
 static uint32_t pointer_mods(void) {
     uint32_t m = W.pointer_buttons;
     if (W.xkb_state) {
-        if (lib_state_mod_name_is_active && lib_state_mod_name_is_active(W.xkb_state, "Shift", 1)) m |= AW_MOD_SHIFT;
-        if (lib_state_mod_name_is_active && lib_state_mod_name_is_active(W.xkb_state, "Control", 1)) m |= AW_MOD_CTRL;
-        if (lib_state_mod_name_is_active && lib_state_mod_name_is_active(W.xkb_state, "Mod1", 1)) m |= AW_MOD_ALT;
-        if (lib_state_mod_name_is_active && lib_state_mod_name_is_active(W.xkb_state, "Lock", 1)) m |= AW_MOD_CAPSLOCK;
-        if (lib_state_mod_name_is_active && lib_state_mod_name_is_active(W.xkb_state, "Mod2", 1)) m |= AW_MOD_NUMLOCK;
+        /* effective, not depressed: a locked (Caps/Num Lock) or latched modifier is on for the
+         * program that asks what the keyboard is doing, whether or not the key is still held; the
+         * X11 backend reports its server state the same way */
+        if (aw_xkb_state_mod_name_is_active(W.xkb_state, "Shift", AW_XKB_STATE_MODS_EFFECTIVE)) m |= AW_MOD_SHIFT;
+        if (aw_xkb_state_mod_name_is_active(W.xkb_state, "Control", AW_XKB_STATE_MODS_EFFECTIVE)) m |= AW_MOD_CTRL;
+        if (aw_xkb_state_mod_name_is_active(W.xkb_state, "Mod1", AW_XKB_STATE_MODS_EFFECTIVE)) m |= AW_MOD_ALT;
+        if (aw_xkb_state_mod_name_is_active(W.xkb_state, "Lock", AW_XKB_STATE_MODS_EFFECTIVE)) m |= AW_MOD_CAPSLOCK;
+        if (aw_xkb_state_mod_name_is_active(W.xkb_state, "Mod2", AW_XKB_STATE_MODS_EFFECTIVE)) m |= AW_MOD_NUMLOCK;
     }
     return m;
 }
@@ -909,7 +891,7 @@ static uint32_t pointer_mods(void) {
 static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial, struct wl_surface *surface,
                           wl_fixed_t sx, wl_fixed_t sy) {
     (void)data;
-    W.serial = serial;
+    W.pointer_serial = serial;
     struct wlwin *w = win_by_surface(surface);
     if (!w) return;
     W.last_pointer_win = (int)w->id;
@@ -969,7 +951,7 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time, wl_f
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial, uint32_t time, uint32_t button,
                            uint32_t state) {
     (void)data; (void)p;
-    W.serial = serial;
+    W.input_serial = serial;
     struct wlwin *w = win_by_id((uint32_t)W.last_pointer_win);
     if (!w) return;
     int btn = 0;
@@ -1007,6 +989,15 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time, uint32
     struct wlwin *w = win_by_id((uint32_t)W.last_pointer_win);
     if (!w) return;
     double v = wl_fixed_to_double(value);
+    if (!v) return; /* a zero delta is not a scroll */
+    /* A touchpad sends many axis events, each well below a notch: rounding every one up to a full
+     * 120 makes two-finger scrolling many times too fast.  Keep a fractional remainder per axis and
+     * emit a wheel event only when it adds up to a whole notch. */
+    double *acc = &W.wheel_acc[axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL];
+    *acc += -v;
+    int notches = (int)(*acc / 15.0);
+    if (!notches) return;
+    *acc -= (double)notches * 15.0;
     aw_plat_event e;
     memset(&e, 0, sizeof e);
     e.type = PEV_WHEEL;
@@ -1014,8 +1005,6 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time, uint32
     e.wheel_horizontal = axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL;
     /* Wayland: positive = content moves down/right (user scrolls up/left); Windows wants +120 per notch
      * away from the user. */
-    int notches = (int)(-v / 15.0);
-    if (!notches) notches = v < 0 ? 1 : -1;
     e.wheel_delta = notches * 120;
     e.x = W.last_pointer_x;
     e.y = W.last_pointer_y;
@@ -1067,21 +1056,24 @@ static void keyboard_keymap(void *data, struct wl_keyboard *kb, uint32_t format,
     char *map = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (map == MAP_FAILED) return;
-    if (g_xkb_ok && lib_keymap_new_from_string) {
-        void *km = lib_keymap_new_from_string(W.xkb_ctx ? W.xkb_ctx : (W.xkb_ctx = lib_context_new(0)), map, 1 /* XKB_KEYMAP_FORMAT_TEXT_V1 */, 0);
-        if (km) {
-            if (W.xkb_keymap && lib_keymap_unref) lib_keymap_unref(W.xkb_keymap);
-            if (W.xkb_state && lib_state_unref) lib_state_unref(W.xkb_state);
-            W.xkb_keymap = km;
-            W.xkb_state = lib_state_new(km);
-        }
+    void *km = aw_xkb_keymap_new_from_string(NULL, map, 1 /* XKB_KEYMAP_FORMAT_TEXT_V1 */, 0);
+    if (km) {
+        if (W.xkb_keymap) aw_xkb_keymap_unref(W.xkb_keymap);
+        if (W.xkb_state) aw_xkb_state_unref(W.xkb_state);
+        W.xkb_keymap = km;
+        W.xkb_state = aw_xkb_state_new(km);
+        /* the compositor's modifier state predates the new keymap: reapply it */
+        aw_xkb_state_update_mask(W.xkb_state, W.mods_depressed, W.mods_latched, W.mods_locked, 0, 0,
+                                 W.group);
+    } else {
+        TRACE("wayland: the compositor's keymap did not parse; keys by position only\n");
     }
     munmap(map, size);
 }
 static void keyboard_enter(void *data, struct wl_keyboard *kb, uint32_t serial, struct wl_surface *surface,
                            struct wl_array *keys) {
     (void)data; (void)kb;
-    W.serial = serial;
+    (void)serial;
     /* The compositor reports the keys already held when focus arrives.  Keep the set: a focus change
      * means any release may have gone to another client (the window manager's Alt+Tab grab, for
      * instance), and user32 asks for it with plat_keymap_held(). */
@@ -1103,7 +1095,7 @@ static void keyboard_enter(void *data, struct wl_keyboard *kb, uint32_t serial, 
 }
 static void keyboard_leave(void *data, struct wl_keyboard *kb, uint32_t serial, struct wl_surface *surface) {
     (void)data; (void)kb;
-    W.serial = serial;
+    (void)serial;
     struct wlwin *w = win_by_surface(surface);
     if (!w) return;
     aw_plat_event e;
@@ -1127,8 +1119,7 @@ static void key_build(aw_plat_event *e, uint32_t key, int down) {
      * code, so keep both. */
     unsigned ev = key;
     uint32_t kc = key + AW_EVDEV_X_OFFSET;
-    uint32_t ks = 0;
-    if (W.xkb_state && lib_state_key_get_one_sym) ks = lib_state_key_get_one_sym(W.xkb_state, kc);
+    uint32_t ks = W.xkb_state ? aw_xkb_state_key_get_one_sym(W.xkb_state, kc) : 0;
     int ext = 0;
     e->vk = ks ? aw_vk_of_keysym(ks, &ext) : 0;
     e->scancode = aw_scancode_of_evdev(ev);
@@ -1137,12 +1128,11 @@ static void key_build(aw_plat_event *e, uint32_t key, int down) {
     e->type = down ? PEV_KEYDOWN : PEV_KEYUP;
     e->text[0] = 0;
     if (!down) return;
-    int ctrl = 0;
-    if (W.xkb_state && lib_state_mod_name_is_active)
-        ctrl = lib_state_mod_name_is_active(W.xkb_state, "Control", 1);
-    if (W.xkb_state && lib_state_key_get_utf8 && !ctrl) {
+    int ctrl = W.xkb_state &&
+        aw_xkb_state_mod_name_is_active(W.xkb_state, "Control", AW_XKB_STATE_MODS_EFFECTIVE);
+    if (W.xkb_state && !ctrl) {
         char buf[8] = {0};
-        int n = lib_state_key_get_utf8(W.xkb_state, kc, buf, sizeof buf);
+        int n = aw_xkb_state_key_get_utf8(W.xkb_state, kc, buf, sizeof buf);
         if (n > 0) {
             memcpy(e->text, buf, (size_t)n < sizeof e->text - 1 ? (size_t)n : sizeof e->text - 1);
             e->text[sizeof e->text - 1] = 0;
@@ -1160,7 +1150,7 @@ static void key_build(aw_plat_event *e, uint32_t key, int down) {
 static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial, uint32_t time, uint32_t key,
                          uint32_t state) {
     (void)data; (void)kb;
-    W.serial = serial;
+    W.input_serial = serial;
     struct wlwin *w = win_by_id((uint32_t)W.last_keyboard_win);
     if (!w) return;
     int down = state == WL_KEYBOARD_KEY_STATE_PRESSED;
@@ -1190,18 +1180,18 @@ static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial, ui
 static void keyboard_modifiers(void *data, struct wl_keyboard *kb, uint32_t serial, uint32_t depressed,
                                uint32_t latched, uint32_t locked, uint32_t group) {
     (void)data; (void)kb;
-    W.serial = serial;
+    (void)serial;
     W.mods_depressed = depressed;
     W.mods_latched = latched;
     W.mods_locked = locked;
     W.group = group;
-    /* xkb_state_update_mask() takes three layout indices after the three modifier masks.  The active
-     * group goes in *locked_layout*: a compositor's `group` is the layout the seat is locked to, and
-     * leaving it out (or passing it in a slot the ABI does not use) keeps the first layout, so a
-     * second layout -- Cyrillic, ABNT2, anything behind a layout switch -- would never produce its
-     * characters.  depressed/latched layouts stay 0 because Wayland does not report them separately. */
-    if (W.xkb_state && lib_state_update_mask)
-        lib_state_update_mask(W.xkb_state, depressed, latched, locked, 0, 0, group);
+    /* update_mask() takes three layout indices after the three modifier masks.  The active group
+     * goes in *locked_layout*: a compositor's `group` is the layout the seat is locked to, and
+     * leaving it out keeps the first layout, so a second layout -- Cyrillic, ABNT2, anything behind
+     * a layout switch -- would never produce its characters.  depressed/latched layouts stay 0
+     * because Wayland does not report them separately. */
+    if (W.xkb_state)
+        aw_xkb_state_update_mask(W.xkb_state, depressed, latched, locked, 0, 0, group);
 }
 static void keyboard_repeat(void *data, struct wl_keyboard *kb, int32_t rate, int32_t delay) {
     (void)data; (void)kb;
@@ -1498,7 +1488,6 @@ static void w_teardown(void) {
 }
 
 static int w_setup(void) {
-    if (!load_libs()) return 0;
     W.dpy = wl_display_connect(NULL);
     if (!W.dpy) return 0;
     /* The output buffer grows on demand in runtime/wayland-client.c, so a 4K frame still goes out
@@ -1602,21 +1591,22 @@ static void drain(void) {
  * Window creation / destruction
  * ====================================================================== */
 static struct xdg_positioner *make_positioner(struct wlwin *parent, int x, int y, int w, int h) {
+    (void)parent;
     if (!W.wm_base) return NULL;
     struct xdg_positioner *p = xdg_wm_base_create_positioner(W.wm_base);
     if (!p) return NULL;
     xdg_positioner_set_size(p, w, h);
-    int pw = parent ? parent->w : W.screen_w;
-    int ph = parent ? parent->h : W.screen_h;
-    /* the anchor rect is relative to the parent surface; constrain so a menu near an edge flips */
+    /* The anchor rect is in the parent surface's coordinates.  A 1x1 rect with a top-left anchor and
+     * bottom-right gravity puts the popup's top-left corner exactly on the requested point: with a
+     * bottom-right anchor the corner sits one pixel right and below it. */
     xdg_positioner_set_anchor_rect(p, x, y, 1, 1);
-    xdg_positioner_set_anchor(p, XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT);
+    xdg_positioner_set_anchor(p, XDG_POSITIONER_ANCHOR_TOP_LEFT);
     xdg_positioner_set_gravity(p, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+    /* flip or slide so a menu near an edge stays on screen */
     xdg_positioner_set_constraint_adjustment(p, XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X |
                                                     XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y |
                                                     XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X |
                                                     XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y);
-    (void)pw; (void)ph;
     return p;
 }
 
@@ -1669,7 +1659,7 @@ static struct wlwin *win_new(int x, int y, int w, int h, int kind, struct wlwin 
         if (win->popup) {
             /* without a listener libwayland kills the connection on the first popup event */
             xdg_popup_add_listener(win->popup, &popup_listener, win);
-            if (W.seat) xdg_popup_grab(win->popup, W.seat, W.serial);
+            if (W.seat) xdg_popup_grab(win->popup, W.seat, W.input_serial);
         }
     } else {
         win->toplevel = xdg_surface_get_toplevel(win->xdg);
@@ -1689,6 +1679,15 @@ uint32_t wlplat_window_create(int x, int y, int w, int h, int kind, uint32_t own
      * dialog still points at it, and win_origin() then walks freed memory.  A dialog with no owner is
      * an independent top-level, which is also what Windows does with one. */
     struct wlwin *parent = owner ? win_by_id(owner) : NULL;
+    /* A popup's position is stored parent-relative: the positioner works in the parent's coordinates
+     * and win_origin() adds the parent chain on top, so reports stay screen coordinates like the
+     * X11 backend's.  user32 passes screen positions (as it does for X11), so convert here. */
+    if (parent && kind == PLAT_WIN_POPUP) {
+        int pxx, pyy;
+        win_origin(parent, &pxx, &pyy);
+        x -= pxx;
+        y -= pyy;
+    }
     struct wlwin *win = win_new(x, y, w, h, kind, parent);
     return win ? win->id : 0;
 }
@@ -1781,6 +1780,13 @@ void wlplat_window_move(uint32_t win, int x, int y, int w, int h) {
     int newh = h < 1 ? 1 : h;
     int moved = win_rec->x != x || win_rec->y != y;
     int resized = win_rec->w != neww || win_rec->h != newh;
+    /* same parent-relative convention as wlplat_window_create, for the same reason */
+    if (win_rec->kind == PLAT_WIN_POPUP && win_rec->parent) {
+        int pxx, pyy;
+        win_origin(win_rec->parent, &pxx, &pyy);
+        x -= pxx;
+        y -= pyy;
+    }
     win_rec->x = x;
     win_rec->y = y;
     win_rec->w = neww;
@@ -1820,7 +1826,7 @@ void wlplat_window_move(uint32_t win, int x, int y, int w, int h) {
                     xdg_positioner_destroy(pos);
                     if (win_rec->popup) {
                         xdg_popup_add_listener(win_rec->popup, &popup_listener, win_rec);
-                        if (W.seat) xdg_popup_grab(win_rec->popup, W.seat, W.serial);
+                        if (W.seat) xdg_popup_grab(win_rec->popup, W.seat, W.input_serial);
                     }
                 }
                 /* oldfront stays protected: `oldpx` is read below, so the allocator must not
@@ -2147,7 +2153,10 @@ int wlplat_poll(aw_plat_event *ev, int timeout_ms) {
     for (;;) {
         {
             W_GUARD();
-            if (q_need_reconcile && qcount < QCAP) {
+            /* The reconcile must not overtake queued events: with [other, pressX] still queued and the
+             * release of X dropped, keymap_sync() would see X as not held while user32 has not yet
+             * marked it down, do nothing, and the queued press would stick down for good. */
+            if (q_need_reconcile && !qcount) {
                 q_need_reconcile = 0;
                 memset(ev, 0, sizeof *ev);
                 ev->type = PEV_KEYMAP;
@@ -2156,7 +2165,7 @@ int wlplat_poll(aw_plat_event *ev, int timeout_ms) {
             }
             if (q_pop(ev)) return 1;
             drain();
-            if (q_need_reconcile && qcount < QCAP) {
+            if (q_need_reconcile && !qcount) {
                 q_need_reconcile = 0;
                 memset(ev, 0, sizeof *ev);
                 ev->type = PEV_KEYMAP;
@@ -2276,7 +2285,7 @@ static void set_shape(struct wlwin *w, int shape) {
     if (!W.pointer || !W.cursor_mgr) return;
     if (!W.cursor_dev)
         W.cursor_dev = wp_cursor_shape_manager_v1_get_pointer(W.cursor_mgr, W.pointer);
-    if (W.cursor_dev) wp_cursor_shape_device_v1_set_shape(W.cursor_dev, W.serial, (uint32_t)shape);
+    if (W.cursor_dev) wp_cursor_shape_device_v1_set_shape(W.cursor_dev, W.pointer_serial, (uint32_t)shape);
 }
 
 /* With no cursor-shape protocol there is no portable way to set a cursor from raw pixels in the core
@@ -2293,7 +2302,7 @@ void wlplat_set_cursor(uint32_t win, int idc) {
         if (W.pointer) {
             if (!W.blank_cursor && W.compositor)
                 W.blank_cursor = wl_compositor_create_surface(W.compositor);
-            wl_pointer_set_cursor(W.pointer, W.serial, W.blank_cursor, 0, 0);
+            wl_pointer_set_cursor(W.pointer, W.pointer_serial, W.blank_cursor, 0, 0);
         }
         return;
     }
@@ -2379,9 +2388,9 @@ static const struct zwp_confined_pointer_v1_listener confined_listener = {
 int wlplat_confine_pointer(uint32_t win, int on) {
     W_GUARD();
     if (W.state != 2) return 0;
-    struct wlwin *w = win_by_id(win);
-    if (!w) return 0;
-    if (!on) {
+    /* Releasing needs no live window (the X11 backend has the same contract): a call with the id of
+     * a window that is already gone must still drop the confinement, or the pointer stays trapped. */
+    if (!on || !win) {
         if (W.confined_pointer) {
             zwp_confined_pointer_v1_destroy(W.confined_pointer);
             W.confined_pointer = NULL;
@@ -2389,6 +2398,8 @@ int wlplat_confine_pointer(uint32_t win, int on) {
         }
         return 1;
     }
+    struct wlwin *w = win_by_id(win);
+    if (!w) return 0;
     if (!W.pointer_constraints || !W.pointer) return 0;
     /* A confinement belongs to one surface.  Asking for another window while the first one is confined
      * must not report success for a lock that sits on the other window. */
@@ -2446,7 +2457,7 @@ void wlplat_clipboard_set(const char *utf8) {
          * there is nothing to hand out, so clear our own copies first. */
         for (size_t i = 0; i < sizeof W.clip_srcs / sizeof W.clip_srcs[0]; i++) {
             if (!W.clip_srcs[i].src) continue;
-            if (W.data_device) wl_data_device_set_selection(W.data_device, NULL, W.serial);
+            if (W.data_device) wl_data_device_set_selection(W.data_device, NULL, W.input_serial);
             clip_src_free(&W.clip_srcs[i]);
             W.clip_current = -1;
         }
@@ -2475,7 +2486,7 @@ void wlplat_clipboard_set(const char *utf8) {
     cs->text = strdup(utf8);
     wl_data_source_add_listener(cs->src, &source_listener, NULL);
     for (int i = 0; clip_text_mimes[i]; i++) wl_data_source_offer(cs->src, clip_text_mimes[i]);
-    wl_data_device_set_selection(W.data_device, cs->src, W.serial);
+    wl_data_device_set_selection(W.data_device, cs->src, W.input_serial);
     W.clip_current = (int)(cs - W.clip_srcs);
     wlplat_flush();
 }
@@ -2496,7 +2507,7 @@ char *wlplat_clipboard_get(void) {
     if (!mime) return NULL;
     int p[2];
     if (pipe2(p, O_CLOEXEC) != 0) return NULL;
-    wl_data_offer_accept(W.clip_offer, W.serial, mime);
+    wl_data_offer_accept(W.clip_offer, W.input_serial, mime);
     wl_data_offer_receive(W.clip_offer, mime, p[1]);
     close(p[1]);
     wlplat_flush();
