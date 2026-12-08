@@ -5,9 +5,11 @@ The ring-0 counterpart of [`docs/COVERAGE.md`](COVERAGE.md): what the
 `--sys-to-ko` translation accepts from a real driver, against what a
 Windows 11 24H2 kernel actually exports.
 
-Denominator: the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). The name lists are
-committed as `data/*.exports.txt`; a `.lib` in `data/` is preferred
-when present (the extraction is reproducible, see the provenance).
+Denominator: the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). Extracted on demand at generation time; the repository carries no Microsoft-derived data, only this provenance record.. Nothing Microsoft-derived is
+committed: the generator downloads the pinned official package (hash
+checked) and caches the extracted name lists in `data/`, which is
+gitignored. Re-run `python3 tools/kcoverage/gen.py --refresh` to move
+the pinned package to a newer kernel build.
 
 | Metric | Provided | Total | Coverage |
 |---|---:|---:|---:|
@@ -16,8 +18,9 @@ when present (the extraction is reproducible, see the provenance).
 | `ntoskrnl.exports` exports | 15 | 3214 | 0.47% |
 | **all modules** | **18** | **3856** | **0.47%** |
 
-`__C_specific_handler` and the shim's own `awnt_*`/`ntk_*` hooks are
-counted with the provided set, not with the Windows denominator.
+`__C_specific_handler` is provided by the Windows kernel too and is
+counted with the provided set; the shim's own `awnt_*`/`ntk_*` hooks
+are not Windows names and are not part of this table.
 
 ## The provided surface
 
@@ -63,7 +66,7 @@ provided (100.0%).
 
 - an import the shim does not provide (the list above is the whole surface)
 - HIGHLOW (32-bit absolute) relocations: the rebased value does not fit
-- writable and executable code, except the pre-Win8 INIT artifact whose write bit is dropped with a note
+- writable and executable code, except the pre-Win8 INIT era artifact whose write bit is dropped with a note
 - references into sections the translation does not emit
 - absolute 64-bit addresses outside the Windows kernel shared data page
 - privileged hardware instructions (IN/OUT/RDMSR/WRMSR/HLT) without the operator's explicit --allow-privileged-{read,write,halt}
