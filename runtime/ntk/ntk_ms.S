@@ -7,7 +7,9 @@
  * stack over a 32-byte shadow space. Both entry points copy the register
  * arguments and the first stack arguments into a descriptor and call an
  * ordinary ms_abi formatter with it (non-variadic C, so clang compiles it,
- * and it preserves the Microsoft nonvolatile registers for the caller).
+ * and it preserves the Microsoft nonvolatile registers for the caller). The
+ * descriptor sits above the 32 bytes this frame reserves for the callee's
+ * home area: an ms_abi callee owns those bytes and may write into them.
  * The formatter walks the descriptor by the format string, so the tail
  * beyond the recorded slots is never read.
  *
@@ -22,33 +24,37 @@
 	endbr64				/* IBT: the export takes this address */
 	push	%rbp
 	mov	%rsp, %rbp
-	sub	$256, %rsp		/* keeps 16-byte alignment for the call */
-	mov	%rcx, 0(%rsp)		/* slot 0: the format */
-	mov	%rdx, 8(%rsp)		/* slot 1 */
-	mov	%r8, 16(%rsp)		/* slot 2 */
-	mov	%r9, 24(%rsp)		/* slot 3 */
+	sub	$288, %rsp		/* 32 bytes of callee home area + the slots */
+	mov	%rcx, 32(%rsp)		/* slot 0: the format */
+	mov	%rdx, 40(%rsp)		/* slot 1 */
+	mov	%r8, 48(%rsp)		/* slot 2 */
+	mov	%r9, 56(%rsp)		/* slot 3 */
 	/* slots 4..11: the caller's stack arguments; entry rsp is %rbp+16,
-	 * its first 32 bytes are the shadow space, argument 5 sits at +40 */
+	 * its first 32 bytes are the shadow space, argument 5 sits at +40.
+	 * All eight are read unconditionally: they live inside the caller's
+	 * own frame, which the caller had mapped to make this call, so the
+	 * reads cannot fault. The formatter only consumes the slots the
+	 * format string calls for. */
 	mov	%rbp, %rax
 	add	$48, %rax		/* = entry rsp + 40: argument 5 */
 	mov	0(%rax), %rdx
-	mov	%rdx, 32(%rsp)
-	mov	8(%rax), %rdx
-	mov	%rdx, 40(%rsp)
-	mov	16(%rax), %rdx
-	mov	%rdx, 48(%rsp)
-	mov	24(%rax), %rdx
-	mov	%rdx, 56(%rsp)
-	mov	32(%rax), %rdx
 	mov	%rdx, 64(%rsp)
-	mov	40(%rax), %rdx
+	mov	8(%rax), %rdx
 	mov	%rdx, 72(%rsp)
-	mov	48(%rax), %rdx
+	mov	16(%rax), %rdx
 	mov	%rdx, 80(%rsp)
-	mov	56(%rax), %rdx
+	mov	24(%rax), %rdx
 	mov	%rdx, 88(%rsp)
-	mov	(%rsp), %rcx		/* fmt: ms_abi argument 1 */
-	lea	8(%rsp), %rdx		/* slots 1..10: ms_abi argument 2 */
+	mov	32(%rax), %rdx
+	mov	%rdx, 96(%rsp)
+	mov	40(%rax), %rdx
+	mov	%rdx, 104(%rsp)
+	mov	48(%rax), %rdx
+	mov	%rdx, 112(%rsp)
+	mov	56(%rax), %rdx
+	mov	%rdx, 120(%rsp)
+	mov	32(%rsp), %rcx		/* fmt: ms_abi argument 1 */
+	lea	40(%rsp), %rdx		/* slots 1..10: ms_abi argument 2 */
 	call	ntk_dbg_impl
 	leave
 	RET
@@ -58,31 +64,31 @@
 	endbr64				/* IBT: the export takes this address */
 	push	%rbp
 	mov	%rsp, %rbp
-	sub	$256, %rsp
-	mov	%r8, 0(%rsp)		/* slot 0: the format */
-	mov	%rcx, 8(%rsp)		/* slot 1: component id */
-	mov	%rdx, 16(%rsp)		/* slot 2: level */
-	mov	%r9, 24(%rsp)		/* slot 3: first variadic argument */
+	sub	$288, %rsp
+	mov	%r8, 32(%rsp)		/* slot 0: the format */
+	mov	%rcx, 40(%rsp)		/* slot 1: component id */
+	mov	%rdx, 48(%rsp)		/* slot 2: level */
+	mov	%r9, 56(%rsp)		/* slot 3: first variadic argument */
 	mov	%rbp, %rax
 	add	$48, %rax		/* = entry rsp + 40: stack arguments */
 	mov	0(%rax), %rdx
-	mov	%rdx, 32(%rsp)
-	mov	8(%rax), %rdx
-	mov	%rdx, 40(%rsp)
-	mov	16(%rax), %rdx
-	mov	%rdx, 48(%rsp)
-	mov	24(%rax), %rdx
-	mov	%rdx, 56(%rsp)
-	mov	32(%rax), %rdx
 	mov	%rdx, 64(%rsp)
-	mov	40(%rax), %rdx
+	mov	8(%rax), %rdx
 	mov	%rdx, 72(%rsp)
-	mov	48(%rax), %rdx
+	mov	16(%rax), %rdx
 	mov	%rdx, 80(%rsp)
-	mov	56(%rax), %rdx
+	mov	24(%rax), %rdx
 	mov	%rdx, 88(%rsp)
-	mov	(%rsp), %rcx		/* fmt: ms_abi argument 1 */
-	lea	8(%rsp), %rdx		/* compid, level, variadic tail: argument 2 */
+	mov	32(%rax), %rdx
+	mov	%rdx, 96(%rsp)
+	mov	40(%rax), %rdx
+	mov	%rdx, 104(%rsp)
+	mov	48(%rax), %rdx
+	mov	%rdx, 112(%rsp)
+	mov	56(%rax), %rdx
+	mov	%rdx, 120(%rsp)
+	mov	32(%rsp), %rcx		/* fmt: ms_abi argument 1 */
+	lea	40(%rsp), %rdx		/* compid, level, variadic tail: argument 2 */
 	call	ntk_dbg_impl_ex
 	leave
 	RET

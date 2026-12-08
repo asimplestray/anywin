@@ -338,6 +338,10 @@ static void add_skip(Sys *s, uint32_t beg, uint32_t end)
 {
     if (beg >= end)
         return;
+    if (end > s->image_size || beg > s->image_size)
+        refuse(s->path, beg,
+               "metadata extends to RVA 0x%x beyond the image size 0x%x",
+               end, s->image_size);
     s->skip = xgrow(s->skip, &s->nskip, &s->cskip, sizeof *s->skip);
     s->skip[s->nskip++] = (Run){beg, end, 0};
 }
@@ -425,11 +429,21 @@ static void load_pe(Sys *s)
     for (uint32_t i = 0; i < ndirs && i < 16; i++) {
         s->dd[i][0] = rd32(dirs + 8 * i);
         s->dd[i][1] = rd32(dirs + 8 * i + 4);
+        if (s->dd[i][1] && ((uint64_t)s->dd[i][0] > s->image_size ||
+                            (uint64_t)s->dd[i][0] + s->dd[i][1] > s->image_size))
+            die("%s: data directory %u extends beyond the image", s->path, i);
     }
     if (!s->image_size || s->image_size > 0x40000000u)
         die("%s: image size 0x%x is not sane", s->path, s->image_size);
     if ((uint64_t)s->size_of_headers > fsize)
         die("%s: SizeOfHeaders 0x%x beyond the file", s->path, s->size_of_headers);
+    if (s->size_of_headers > s->image_size)
+        die("%s: SizeOfHeaders 0x%x beyond SizeOfImage 0x%x",
+            s->path, s->size_of_headers, s->image_size);
+    if (nsects < 0 || nsects > 96)
+        die("%s: %d section headers is not sane", s->path, nsects);
+    if ((uint64_t)(optsize + 20) + (uint64_t)nsects * 40 > s->size_of_headers)
+        die("%s: the section table extends beyond SizeOfHeaders", s->path);
 
     s->image = xalloc(s->image_size, 1);
     memcpy(s->image, file, s->size_of_headers);
@@ -675,7 +689,11 @@ static const uint16_t tbl1[256] = {
      * both are the operator's explicit consent, never a default */
     FR8,  FR8,  FR8,  FR8,  FPRI|FI8, FPRI|FI8, FPWR|FI8, FPWR|FI8,
     FR32, FR32, FR,   FR8,  FPRI,     FPRI,     FPWR,     FPWR,
-    /* F0-F2 patterns are prefixes; F1 icebp; F4 hlt; F5 cmc; F6/F7 grp3 */
+    /* F0-F2 patterns are prefixes; F1 icebp; F4 hlt; F5 cmc; F6/F7 grp3.
+     * FA/FB = CLI/STI are accepted without a consent flag: interrupt
+     * control is a legitimate ring-0 instruction a Windows driver may use,
+     * unlike port/MSR access and HLT, which touch the machine outside the
+     * driver's normal reach and stay behind the flags */
     FN,   FN,   FN,   FN,   FHALT, FN,  FM,   FM,
     FN,   FN,   FN,   FN,   FN,   FN,   FM,   FM,
 };
@@ -911,21 +929,16 @@ static int dec64(const uint8_t *p, size_t avail, size_t *lenp, long *disp_off, s
             }
         } else if (rm == 5) {
             if (mod == 0) {
-                if (!rex_b) {
-                    /* rip-relative disp32 */
-                    if (avail < 4)
-                        BADRET;
-                    disp = (long)(p - start);
-                    dsize = 4;
-                    p += 4;
-                    avail -= 4;
-                } else {
-                    /* [r13+disp32] */
-                    if (avail < 4)
-                        BADRET;
-                    p += 4;
-                    avail -= 4;
-                }
+                /* rip-relative disp32. REX.B is redundant on this encoding:
+                 * the mod=00/rm=101 form is the disp32 slot itself, and a
+                 * bare [r13] without a displacement is not encodable, so a
+                 * prefixed rm=101 still resolves relative to RIP. */
+                if (avail < 4)
+                    BADRET;
+                disp = (long)(p - start);
+                dsize = 4;
+                p += 4;
+                avail -= 4;
             } else if (mod == 1) {
                 if (!avail)
                     BADRET;
@@ -1593,7 +1606,11 @@ static void emit_span(FILE *o, const Sys *s, const char *binfile, uint32_t lo, u
             /* the RIP the instruction uses is the end of the whole instruction;
              * when the displacement is not its last field (an immediate follows
              * it) the relocation must compensate for those bytes too */
-            fprintf(o, "\t.long aw_data+%u-.-4\n", wr->target - s->data_lo - (uint32_t)wr->trail);
+            long addend = (long)wr->target - (long)s->data_lo - (long)wr->trail;
+            if (addend >= 0)
+                fprintf(o, "\t.long aw_data+%lu-.-4\n", (unsigned long)addend);
+            else
+                fprintf(o, "\t.long aw_data-%lu-.-4\n", (unsigned long)-addend);
             p += 4;
             w++;
         }
@@ -1641,14 +1658,18 @@ static void gen_assembly(const Sys *s, const char *bindir, const char *binfile)
      * emulated DRIVER_OBJECT, so a second concurrent driver must fail its
      * init instead of racing the first one.	Return -EBUSY = -16. */
     fprintf(o, "\t/* DriverEntry(image+entry, registry path) with the emulated DRIVER_OBJECT */\n");
+    fprintf(o, "\tendbr64\n"); /* IBT: the kernel calls this entry indirectly */
     fprintf(o, "\tpushq %%rbp\n\tmovq %%rsp, %%rbp\n\tandq $-16, %%rsp\n");
-    fprintf(o, "\tpushq %%rbx\n");
-    fprintf(o, "\tsubq $24, %%rsp\n");
+    fprintf(o, "\tpushq %%rbx\n\tpushq %%r12\n");
+    /* the full MS-ABI shadow space (32 bytes); the pushes keep rsp 16-byte
+     * aligned for the calls and sit above it, outside the callee's home area */
+    fprintf(o, "\tsubq $32, %%rsp\n");
     fprintf(o, "\tcall awnt_driver_claim\n\ttestl %%eax, %%eax\n\tjne 2f\n");
     fprintf(o, "\tmovabsq $aw_img+%u, %%rbx\n", s->entry_rva);
     fprintf(o, "\tcall awnt_fpu_enter\n");
-    fprintf(o, "\tcall awnt_driver_object\n\tmovq %%rax, %%rcx\n");
+    fprintf(o, "\tcall awnt_driver_object\n\tmovq %%rax, %%r12\n");
     fprintf(o, "\tcall awnt_regpath\n\tmovq %%rax, %%rdx\n");
+    fprintf(o, "\tmovq %%r12, %%rcx\n"); /* rcx is caller-saved across the regpath call */
     fprintf(o, "\tcall *%%rbx\n");
     fprintf(o, "\tmovl %%eax, %%edi\n");
     fprintf(o, "\tcall awnt_fpu_leave\n");
@@ -1656,11 +1677,16 @@ static void gen_assembly(const Sys *s, const char *bindir, const char *binfile)
     fprintf(o, "\ttestl %%edi, %%edi\n\tjs 1f\n\txorl %%eax, %%eax\n\tjmp 3f\n");
     fprintf(o, "1:\tcall awnt_driver_release\n\tmovl $-5, %%eax\n\tjmp 3f\n");
     fprintf(o, "2:\tmovl $-16, %%eax\n\tjmp 3f\n");
-    fprintf(o, "3:\taddq $24, %%rsp\n\tpopq %%rbx\n\tmovq %%rbp, %%rsp\n\tpopq %%rbp\n\tret\n");
+    fprintf(o, "3:\taddq $32, %%rsp\n\tpopq %%r12\n\tpopq %%rbx\n\tmovq %%rbp, %%rsp\n\tpopq %%rbp\n\tret\n");
     fprintf(o, "\t.size init_module,.-init_module\n");
     fprintf(o, "\t.globl cleanup_module\n\t.type cleanup_module,@function\ncleanup_module:\n");
+    fprintf(o, "\tendbr64\n"); /* IBT: the kernel calls this entry indirectly */
     fprintf(o, "\tpushq %%rbp\n\tmovq %%rsp, %%rbp\n\tandq $-16, %%rsp\n");
-    fprintf(o, "\tcall awnt_driver_unload\n\tcall awnt_driver_release\n");
+    fprintf(o, "\tsubq $32, %%rsp\n"); /* the MS-ABI shadow space for the unload call */
+    fprintf(o, "\tcall awnt_fpu_enter\n");
+    fprintf(o, "\tcall awnt_driver_unload\n");
+    fprintf(o, "\tcall awnt_fpu_leave\n");
+    fprintf(o, "\tcall awnt_driver_release\n");
     fprintf(o, "\txorl %%eax, %%eax\n\tmovq %%rbp, %%rsp\n\tpopq %%rbp\n\tret\n\t.size cleanup_module,.-cleanup_module\n");
     /* module metadata: proprietary, honest about what the image is, so
      * modpost taints the kernel instead of pretending the driver is free
@@ -1690,6 +1716,11 @@ static void gen_makefile(const Sys *s, const char *bindir)
      * the assembler with the kernel tree as cwd, so the directory must come
      * from the include path */
     fprintf(o, "asflags-y += -I$(src)\n");
+    fprintf(o, "# the stubs call awnt_* from the anywin ntk shim; set NTSHIM to the\n");
+    fprintf(o, "# directory the shim was built in so modpost resolves those symbols\n");
+    fprintf(o, "# (without it modpost warns about undefined symbols and insmod fails)\n");
+    fprintf(o, "NTSHIM ?= $(src)/../ntk\n");
+    fprintf(o, "export KBUILD_EXTRA_SYMBOLS = $(NTSHIM)/Module.symvers\n");
     fprintf(o, "all:\n\t$(MAKE) -C /lib/modules/$$(uname -r)/build M=$$PWD modules\n");
     fprintf(o, "clean:\n\t$(MAKE) -C /lib/modules/$$(uname -r)/build M=$$PWD clean\n");
     fclose(o);
@@ -1873,11 +1904,33 @@ static int is_padding(const uint8_t *b, size_t len)
     return 0;
 }
 
+/* a single-quoted shell word; paths from the operator may contain quotes */
+static void sh_quote(char *out, size_t cap, const char *in)
+{
+    size_t o = 0;
+    if (o + 1 < cap)
+        out[o++] = '\'';
+    for (size_t i = 0; in[i] && o + 5 < cap; i++) {
+        if (in[i] == '\'') {
+            memcpy(out + o, "'\\''", 4);
+            o += 4;
+        } else
+            out[o++] = in[i];
+    }
+    if (o + 1 < cap)
+        out[o++] = '\'';
+    out[o] = 0;
+}
+
 static void check(Sys *s, const char *bindir)
 {
-    char cmd[16384], path[16384];
-    snprintf(cmd, sizeof cmd, "cd '%s' && cc -c -o awgencheck.o %s.S && ld -r -o awgencheck.ko awgencheck.o",
-             bindir, s->name);
+    char cmd[16384], path[16384], qdir[8192], qhlp[8192], qimg[8192];
+    char helper[8192];
+    helper_path(helper, sizeof helper);
+    sh_quote(qdir, sizeof qdir, bindir);
+    sh_quote(qhlp, sizeof qhlp, helper);
+    snprintf(cmd, sizeof cmd, "cd %s && cc -c -o awgencheck.o %s.S && ld -r -o awgencheck.ko awgencheck.o",
+             qdir, s->name);
     if (system(cmd))
         die("%s: --check: the generated assembly does not assemble cleanly", s->path);
     snprintf(path, sizeof path, "%s/awgencheck.ko", bindir);
@@ -1990,8 +2043,6 @@ static void check(Sys *s, const char *bindir)
         }
     }
 
-    char helper[8192];
-    helper_path(helper, sizeof helper);
     /* dump the relocated image copy and sweep every executable section with
      * the independent decoder (capstone) */
     static char imgpath[4096];
@@ -2006,8 +2057,10 @@ static void check(Sys *s, const char *bindir)
     fclose(f);
     int fails = 0;
     for (int q = 0; q < s->nruns; q++) {
-        if (!s->runs[q].code)
-            continue; /* gap runs hold junk-decoded non-code; not comparable */
+        /* every run is verified, not only the .pdata-anchored ones: the
+         * sweep decodes the gaps linearly from the run start, so the
+         * independent decoder can replay exactly those bytes. Leaf functions
+         * outside .pdata live in these runs and deserve the same check. */
         uint32_t rbeg = s->runs[q].beg, rend = s->runs[q].cend;
         if (rend <= rbeg)
             continue;
@@ -2094,11 +2147,13 @@ static void check(Sys *s, const char *bindir)
     if (!fails) {
         /* every rip-relative reference of the relocated image must resolve
          * inside the image and never into the stale writable span */
-        char spanbuf[4096];
+        size_t spancap = 128 + (size_t)s->nsects * 64 + (size_t)s->nruns * 64;
+        char *spanbuf = xalloc((int)spancap, 1);
         spanbuf[0] = 0;
         int nspan = 0;
+        sh_quote(qimg, sizeof qimg, imgpath);
         snprintf(cmd, sizeof cmd,
-                 "python3 '%s' staleruns '%s' 0x%llx 0x%llx 0x%llx 0x%x '", helper, imgpath,
+                 "python3 %s staleruns %s 0x%llx 0x%llx 0x%llx 0x%x '", qhlp, qimg,
                  (unsigned long long)(sim[DATA] - sim[IMG]),
                  (unsigned long long)s->data_lo,
                  (unsigned long long)(s->data_hi - s->data_lo), s->image_size);
@@ -2114,8 +2169,6 @@ static void check(Sys *s, const char *bindir)
         strcat(spanbuf, "' '");
         int nrun = 0;
         for (int k = 0; k < s->nruns; k++) {
-            if (!s->runs[k].code)
-                continue;
             char rpair[64];
             snprintf(rpair, sizeof rpair, "%s0x%x,0x%x", nrun++ ? ";" : "",
                      s->runs[k].beg, s->runs[k].cend);
@@ -2125,6 +2178,7 @@ static void check(Sys *s, const char *bindir)
         if (strlen(spanbuf) + strlen(cmd) >= sizeof cmd)
             die("check: command too long");
         strcat(cmd, spanbuf);
+        free(spanbuf);
         if (getenv("ANYWIN_SYSKO_DBG"))
             fprintf(stderr, "CMD: %s\n", cmd);
         snprintf(path, sizeof path, "%s/.check_stale.out", bindir);
@@ -2226,6 +2280,9 @@ static void usage(void)
     exit(2);
 }
 
+static const char **used_names;
+static int nused_names, cused_names;
+
 int sysko_main(int argc, char **argv)
 {
     static const char guard[] = "--i-am-fully-aware-that-i-could-compromise-the-kernel";
@@ -2295,10 +2352,46 @@ int sysko_main(int argc, char **argv)
             snprintf(dirbuf, sizeof dirbuf, "%s", sys.name);
         char bindir[4096];
         snprintf(bindir, sizeof bindir, "%s/%s", base, sys.name);
-        mkpath(bindir);
-        emit(&sys, bindir);
-        if (do_check)
-            check(&sys, bindir);
+        /* two input files can sanitize to the same project name; the second
+         * would silently overwrite the first */
+        for (int k = 0; k < nused_names; k++)
+            if (!strcmp(used_names[k], sys.name))
+                refuse(sys.path, 0,
+                       "two input files map to the same output name '%s'; translate them "
+                       "separately with -o", sys.name);
+        if (nused_names == cused_names)
+            used_names = realloc(used_names, (cused_names = cused_names ? cused_names * 2 : 8) *
+                                                       sizeof *used_names);
+        if (!used_names)
+            die("out of memory");
+        used_names[nused_names++] = sys.name;
+        if (do_check) {
+            /* publish only a verified project: build in a staging directory
+             * and move it into place after --check ok; on a refusal the
+             * staging directory is left behind for inspection */
+            char stagedir[4200];
+            snprintf(stagedir, sizeof stagedir, "%s.tmp", bindir);
+            mkpath(stagedir);
+            emit(&sys, stagedir);
+            check(&sys, stagedir);
+            if (rename(stagedir, bindir)) {
+                if (errno != EEXIST && errno != ENOTEMPTY)
+                    die("cannot move %s into place as %s: %s", stagedir, bindir, strerror(errno));
+                /* a previous project of the same name: replace it wholesale,
+                 * only after --check ok, so a stale .ko can never sit beside
+                 * a fresh .S */
+                char q[8192], rm[17000];
+                sh_quote(q, sizeof q, bindir);
+                snprintf(rm, sizeof rm, "rm -rf %s", q);
+                if (system(rm))
+                    die("cannot replace the previous project at %s", bindir);
+                if (rename(stagedir, bindir))
+                    die("cannot move %s into place as %s: %s", stagedir, bindir, strerror(errno));
+            }
+        } else {
+            mkpath(bindir);
+            emit(&sys, bindir);
+        }
     }
     return 0;
 }

@@ -40,6 +40,8 @@ run() {
 }
 
 run no_overfit       -- "$root/tests/no_overfit.sh"
+run sysko            --tool python3 -- "$root/tests/sysko.sh" "$build"
+run sysko_fuzz       --tool python3 -- "$root/tests/sysko_fuzz.sh" "$build"
 run check_hooks_core -- "$root/tests/check_hooks_core.sh" "$build"
 run check_imports    -- "$root/tests/check_imports.sh" "$build"
 run managed_pinvoke --tool x86_64-w64-mingw32-gcc -- "$root/tests/managed_pinvoke.sh" "$build"

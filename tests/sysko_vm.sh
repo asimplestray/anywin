@@ -13,13 +13,19 @@ build=${1:-$root/build}
 case $build in /*) ;; *) build=$PWD/$build ;; esac
 bin=$build/anywin
 vm=$build/sysko_vm
-kernel=/boot/vmlinuz-linux-cachyos
-
 fail() { echo "sysko_vm: $*" >&2; exit 1; }
 skip() { echo "sysko_vm: SKIP ($*)" >&2; exit 77; }
 
 [ -x "$bin" ] || fail "run make first"
-[ -r "$kernel" ] || fail "$kernel not readable"
+# the running host's own kernel image, under the names distributions use
+kernel=
+for k in "/boot/vmlinuz-$(uname -r)" /boot/vmlinuz-linux /boot/vmlinuz-linux-cachyos \
+         /boot/vmlinuz /boot/vmlinuz-generic /boot/vmlinuz-lts; do
+    [ -r "$k" ] || continue
+    kernel=$k
+    break
+done
+[ -n "$kernel" ] || skip "no readable kernel image under /boot"
 command -v qemu-system-x86_64 >/dev/null 2>&1 || skip "no qemu-system-x86_64"
 [ -w /dev/kvm ] || skip "no KVM (/dev/kvm not writable)"
 command -v cpio >/dev/null 2>&1 || skip "no cpio"

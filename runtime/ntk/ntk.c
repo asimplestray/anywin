@@ -26,6 +26,20 @@
 #include <linux/mutex.h>
 #include <linux/io.h>
 #include <linux/memremap.h>
+
+/* The stubs hold a kernel FPU section for the whole translated call: the
+ * image executes SSE instructions there. Everything the shim does inside
+ * that section must therefore not sleep, so every shim call that can sleep
+ * (mutexes, GFP_KERNEL allocation, mapping, the PCI bus) closes and reopens
+ * the section around itself with this wrapper. The stubs guarantee the
+ * section is held on every path that reaches the shim from the image. */
+#define AWNT_MAY_SLEEP(expr_) \
+	do { \
+		kernel_fpu_end(); \
+		expr_; \
+		kernel_fpu_begin(); \
+	} while (0)
+
 #include <linux/pci.h>
 
 #include "ntk_abi.h"
@@ -85,12 +99,15 @@ NTCALL long awnt_driver_claim(void)
 	return atomic_xchg(&awnt_driver_claimed, 1) ? -EBUSY : 0;
 }
 
+static void awnt_pool_drain(void);
+
 NTCALL void awnt_driver_release(void)
 {
 	/* the claim is over: what the failed driver left behind (devices,
 	 * symbolic links, mapped windows) cannot outlive it */
 	awnt_dev_drain();
 	awnt_map_drain();
+	awnt_pool_drain();
 	atomic_set(&awnt_driver_claimed, 0);
 }
 
@@ -98,7 +115,7 @@ static void awnt_map_drain(void)
 {
 	struct awnt_map *m, *nx;
 
-	mutex_lock(&awnt_mapmux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_mapmux));
 	m = awnt_maps;
 	awnt_maps = NULL;
 	mutex_unlock(&awnt_mapmux);
@@ -106,9 +123,9 @@ static void awnt_map_drain(void)
 		nx = m->next;
 		pr_warn("anywin: unmapping a window a driver left open (%px)\n", m->base);
 		if (m->cached)
-			memunmap(m->base);
+			AWNT_MAY_SLEEP(memunmap(m->base));
 		else
-			iounmap(m->base);
+			AWNT_MAY_SLEEP(iounmap(m->base));
 		kfree(m);
 		m = nx;
 	}
@@ -119,9 +136,10 @@ NTCALL void *awnt_driver_object(void)
 	memset(&awnt_drvobj, 0, sizeof awnt_drvobj);
 	awnt_drvobj.Type = 4; /* IO_TYPE_DRIVER on Windows */
 	awnt_drvobj.Size = sizeof awnt_drvobj;
-	awnt_drvobj.DriverName.Buffer = (WCHAR_ *)L"\\Driver\\anywin";
-	awnt_drvobj.DriverName.Length = 15 * sizeof(WCHAR_);
-	awnt_drvobj.DriverName.MaximumLength = 16 * sizeof(WCHAR_);
+	static const WCHAR_ drvname[] = L"\\Driver\\anywin";
+	awnt_drvobj.DriverName.Buffer = (WCHAR_ *)drvname;
+	awnt_drvobj.DriverName.Length = (sizeof drvname / sizeof(WCHAR_) - 1) * sizeof(WCHAR_);
+	awnt_drvobj.DriverName.MaximumLength = sizeof drvname;
 	awnt_driver_live = true;
 	return &awnt_drvobj;
 }
@@ -267,7 +285,7 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 	int left = 0, plus = 0, space = 0, alt = 0, zero = 0;
 	for (;;) {
 		if (i >= flen)
-			return i - 1; /* dangling '%': print nothing */
+			return i; /* dangling '%': print nothing, advance past it */
 		char f = fmt[i];
 		if (f == '-') { left = 1; i++; }
 		else if (f == '+') { plus = 1; i++; }
@@ -288,6 +306,7 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 		i++;
 		if (i < flen && fmt[i] == '*') {
 			i++;
+			prec = (long)(int)TAKE(w); /* the '*' takes an int argument */
 		} else {
 			prec = 0;
 			while (i < flen && fmt[i] >= '0' && fmt[i] <= '9')
@@ -297,12 +316,12 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 		}
 	}
 	if (i >= flen)
-		return i - 1;
+		return i;
 	/* length modifiers: Microsoft long is 32 bits */
 	int l32 = 0, l64 = 0, wide = 0;
 	for (;;) {
 		if (i >= flen)
-			return i - 1;
+			return i;
 		char f = fmt[i];
 		if (f == 'I') { /* I64 sizes the argument 64 bits, I32 is 32 */
 			if (i + 2 < flen && fmt[i + 1] == '6' && fmt[i + 2] == '4') {
@@ -328,7 +347,7 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 		break;
 	}
 	if (i >= flen)
-		return i - 1;
+		return i;
 	char cv = fmt[i];
 	/* digits into a local buffer, then padded below */
 	char num[96];
@@ -350,10 +369,20 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 		i++;
 		break;
 	case 's': {
-		if (wide)
-			s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w), 1ull << 40);
-		else
+		if (wide) {
+			s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w), prec >= 0 ? (unsigned long long)prec : 1ull << 40);
+		} else {
 			s = (const char *)(uintptr_t)TAKE(w);
+			if (s && prec >= 0) {
+				/* %.Ns: read at most prec bytes */
+				size_t n = strnlen(s, (size_t)prec);
+				if (n > sizeof num - 1)
+					n = sizeof num - 1;
+				memcpy(num, s, n);
+				num[n] = 0;
+				s = num;
+			}
+		}
 		if (!s)
 			s = "(null)";
 		i++;
@@ -560,9 +589,33 @@ NTCALL void ntk_dbg_impl_ex(const char *fmt, const void *desc)
 struct poolhdr {
 	u64 magic;
 	u64 tag;
+	u64 size;
+	struct poolhdr *next;
 };
 
 #define POOL_MAGIC 0x616E7977696E706full /* "anywinpo" */
+
+/* outstanding allocations: a failed DriverEntry must not leak what it
+ * allocated; the release drains what the driver never freed */
+static struct poolhdr *awnt_pool;
+static DEFINE_MUTEX(awnt_poolmux);
+
+static void awnt_pool_drain(void)
+{
+	struct poolhdr *h;
+
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_poolmux));
+	h = awnt_pool;
+	awnt_pool = NULL;
+	mutex_unlock(&awnt_poolmux);
+	while (h) {
+		struct poolhdr *nx = h->next;
+		pr_warn("anywin: ntk: draining a %llu-byte pool block the driver never freed\n",
+		        (unsigned long long)h->size);
+		kfree(h);
+		h = nx;
+	}
+}
 
 NTCALL void *ExAllocatePoolWithTag(int pooltype, unsigned long long nbytes, unsigned long tag)
 {
@@ -580,11 +633,17 @@ NTCALL void *ExAllocatePoolWithTag(int pooltype, unsigned long long nbytes, unsi
 		pr_err("anywin: ntk: ExAllocatePoolWithTag size %llu rejected\n", nbytes);
 		return NULL;
 	}
-	struct poolhdr *h = kmalloc(sizeof *h + nbytes, GFP_KERNEL);
+	struct poolhdr *h;
+	AWNT_MAY_SLEEP(h = kmalloc(sizeof *h + nbytes, GFP_KERNEL));
 	if (!h)
 		return NULL;
 	h->magic = POOL_MAGIC;
 	h->tag = tag;
+	h->size = nbytes;
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_poolmux));
+	h->next = awnt_pool;
+	awnt_pool = h;
+	mutex_unlock(&awnt_poolmux);
 	return h + 1;
 }
 
@@ -599,6 +658,15 @@ NTCALL void ExFreePoolWithTag(void *p, unsigned long tag)
 		       (const char *)&tag, (const char *)&h->tag);
 		return;
 	}
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_poolmux));
+	{
+		struct poolhdr **pp;
+		for (pp = &awnt_pool; *pp && *pp != h; pp = &(*pp)->next)
+			;
+		if (*pp)
+			*pp = h->next;
+	}
+	mutex_unlock(&awnt_poolmux);
 	kfree(h);
 }
 
@@ -665,13 +733,14 @@ struct awnt_link {
 };
 static LIST_HEAD(awnt_links);
 
-static void awnt_dev_relink(void)
+static void awnt_dev_relink(PDRIVER_OBJECT drv)
 {
 	/* the Windows driver chain: the driver object points at the newest
 	 * device and each device links the one created after it, so the chain
-	 * is rebuilt from our newest-first list every time it changes */
+	 * is rebuilt from our newest-first list every time it changes. The
+	 * owning driver object is explicit: an empty list must publish NULL,
+	 * not leave the last deleted device's address dangling in it. */
 	void *prev = NULL;
-	PDRIVER_OBJECT drv = NULL;
 	struct awnt_dev *d;
 
 	for (d = awnt_devs; d; d = d->next) {
@@ -679,8 +748,7 @@ static void awnt_dev_relink(void)
 		prev = &d->dobj;
 		drv = d->dobj.DriverObject;
 	}
-	if (drv)
-		drv->DeviceObject = prev;
+	drv->DeviceObject = prev;
 }
 
 static void awnt_dev_drain(void)
@@ -689,7 +757,7 @@ static void awnt_dev_drain(void)
 	struct awnt_link *l, *lt;
 	struct awnt_dev *d;
 
-	mutex_lock(&awnt_domux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
 	d = awnt_devs;
 	awnt_devs = NULL;
 	mutex_unlock(&awnt_domux);
@@ -723,17 +791,18 @@ NTCALL NTSTATUS IoCreateDevice(void *driver, ULONG extsize,
 		pr_warn("anywin: IoCreateDevice extension size %u refused\n", extsize);
 		return STATUS_INSUFFICIENT_RES;
 	}
-	mutex_lock(&awnt_domux);
-	for (q = awnt_devs; q; q = q->next) {
-		if (q->own_name.Length == (name ? name->Length : 0) &&
-		    (!(name ? name->Length : 0) ||
-		     memcmp(name->Buffer, q->own_name.Buffer, name->Length) == 0)) {
-			st = STATUS_OBJECT_NAME_COLLISION;
-			goto done;
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
+	/* only named devices collide: WDM allows any number of unnamed ones */
+	if (name && name->Length)
+		for (q = awnt_devs; q; q = q->next) {
+			if (q->own_name.Length == name->Length &&
+			    memcmp(name->Buffer, q->own_name.Buffer, name->Length) == 0) {
+				st = STATUS_OBJECT_NAME_COLLISION;
+				goto done;
+			}
 		}
-	}
 	alloc = sizeof *d + extsize + (name ? name->Length : 0);
-	d = kzalloc(alloc, GFP_KERNEL);
+	AWNT_MAY_SLEEP(d = kzalloc(alloc, GFP_KERNEL));
 	if (!d) {
 		st = STATUS_INSUFFICIENT_RES;
 		goto done;
@@ -757,7 +826,7 @@ NTCALL NTSTATUS IoCreateDevice(void *driver, ULONG extsize,
 		d->dobj.DeviceExtension = (char *)d + sizeof *d;
 	d->next = awnt_devs;
 	awnt_devs = d;
-	awnt_dev_relink();
+	awnt_dev_relink((PDRIVER_OBJECT)driver);
 	*out = &d->dobj;
 	pr_info("anywin: device %s created\n", ntk_wstring(name));
 done:
@@ -773,13 +842,13 @@ NTCALL void IoDeleteDevice(void *device)
 
 	if (!d)
 		return;
-	mutex_lock(&awnt_domux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
 	for (pp = &awnt_devs; *pp && *pp != d; pp = &(*pp)->next)
 		;
 	if (*pp) {
 		pr_info("anywin: device %s deleted\n", ntk_wstring(&d->own_name));
 		*pp = d->next;
-		awnt_dev_relink();
+		awnt_dev_relink((PDRIVER_OBJECT)d->dobj.DriverObject);
 		kfree(d);
 	} else {
 		pr_warn_ratelimited("anywin: IoDeleteDevice on an unknown object\n");
@@ -793,7 +862,7 @@ NTCALL NTSTATUS IoCreateSymbolicLink(PUNICODE_STRING link, PUNICODE_STRING targe
 
 	if (!link || !link->Length || link->Length > 1024)
 		return STATUS_UNSUCCESSFUL;
-	mutex_lock(&awnt_domux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
 	list_for_each_entry(q, &awnt_links, node) {
 		if (q->len == (unsigned)link->Length &&
 		    memcmp(q->link, link->Buffer, link->Length) == 0) {
@@ -801,7 +870,7 @@ NTCALL NTSTATUS IoCreateSymbolicLink(PUNICODE_STRING link, PUNICODE_STRING targe
 			return STATUS_OBJECT_NAME_COLLISION;
 		}
 	}
-	l = kzalloc(sizeof *l + link->Length, GFP_KERNEL);
+	AWNT_MAY_SLEEP(l = kzalloc(sizeof *l + link->Length, GFP_KERNEL));
 	if (!l) {
 		mutex_unlock(&awnt_domux);
 		return STATUS_INSUFFICIENT_RES;
@@ -822,7 +891,7 @@ NTCALL NTSTATUS IoDeleteSymbolicLink(PUNICODE_STRING link)
 
 	if (!link || !link->Length)
 		return st;
-	mutex_lock(&awnt_domux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
 	list_for_each_entry_safe(l, tmp, &awnt_links, node) {
 		if (l->len == (unsigned)link->Length &&
 		    memcmp(l->link, link->Buffer, link->Length) == 0) {
@@ -852,23 +921,23 @@ NTCALL void *MmMapIoSpace(LARGE_INTEGER phys, ULONG64 nbytes, ULONG cache)
 		return NULL;
 	}
 	if (cache == MmCached)
-		base = memremap((phys_addr_t)phys.QuadPart, (size_t)nbytes, MEMREMAP_WB);
+		AWNT_MAY_SLEEP(base = memremap((phys_addr_t)phys.QuadPart, (size_t)nbytes, MEMREMAP_WB));
 	else
-		base = ioremap((phys_addr_t)phys.QuadPart, (size_t)nbytes);
+		AWNT_MAY_SLEEP(base = ioremap((phys_addr_t)phys.QuadPart, (size_t)nbytes));
 	if (!base)
 		return NULL;
-	m = kzalloc(sizeof *m, GFP_KERNEL);
+	AWNT_MAY_SLEEP(m = kzalloc(sizeof *m, GFP_KERNEL));
 	if (!m) {
 		if (cache == MmCached)
-			memunmap(base);
+			AWNT_MAY_SLEEP(memunmap(base));
 		else
-			iounmap(base);
+			AWNT_MAY_SLEEP(iounmap(base));
 		return NULL;
 	}
 	m->base = base;
 	m->size = nbytes;
 	m->cached = (cache == MmCached);
-	mutex_lock(&awnt_mapmux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_mapmux));
 	m->next = awnt_maps;
 	awnt_maps = m;
 	mutex_unlock(&awnt_mapmux);
@@ -881,7 +950,7 @@ NTCALL void MmUnmapIoSpace(void *base, ULONG64 nbytes)
 
 	if (!base)
 		return;
-	mutex_lock(&awnt_mapmux);
+	AWNT_MAY_SLEEP(mutex_lock(&awnt_mapmux));
 	for (pp = &awnt_maps; *pp; pp = &(*pp)->next) {
 		if ((*pp)->base == base && (*pp)->size == nbytes) {
 			hit = *pp;
@@ -895,9 +964,9 @@ NTCALL void MmUnmapIoSpace(void *base, ULONG64 nbytes)
 		return;
 	}
 	if (hit->cached)
-		memunmap(base);
+		AWNT_MAY_SLEEP(memunmap(base));
 	else
-		iounmap(base);
+		AWNT_MAY_SLEEP(iounmap(base));
 	kfree(hit);
 }
 
@@ -946,12 +1015,16 @@ NTCALL long __C_specific_handler(void *rec, void *frame, void *ctx,
 
 /* ---------- HAL: legacy PCI configuration access ---------- */
 
+/* the WDK packs PCI_SLOT_NUMBER as Device in the low five bits and
+ * Function in the next three */
 static struct pci_dev *awnt_pci_lookup(ULONG bus, ULONG slot)
 {
-	unsigned dev = (slot >> 5) & 0x1f;
-	unsigned fn = slot & 7;
+	struct pci_dev *pdev;
+	unsigned dev = slot & 0x1f;
+	unsigned fn = (slot >> 5) & 7;
 
-	return pci_get_domain_bus_and_slot(0, bus, PCI_DEVFN(dev, fn));
+	AWNT_MAY_SLEEP(pdev = pci_get_domain_bus_and_slot(0, bus, PCI_DEVFN(dev, fn)));
+	return pdev;
 }
 
 NTCALL ULONG HalGetBusDataByOffset(int bustype, ULONG bus, ULONG slot,
@@ -971,17 +1044,23 @@ NTCALL ULONG HalGetBusDataByOffset(int bustype, ULONG bus, ULONG slot,
 		unsigned cur = off + got;
 		if (len - got >= 4 && !(cur & 3)) {
 			u32 v;
-			pci_read_config_dword(pdev, cur, &v);
+			bool bad;
+			AWNT_MAY_SLEEP(bad = pci_read_config_dword(pdev, cur, &v));
+			if (bad)
+				break; /* a failed access ends the transfer */
 			memcpy((char *)buf + got, &v, 4);
 			got += 4;
 		} else if (len - got >= 2 && !(cur & 1)) {
 			u16 v;
-			pci_read_config_word(pdev, cur, &v);
+			bool bad;
+			AWNT_MAY_SLEEP(bad = pci_read_config_word(pdev, cur, &v));
+			if (bad)
+				break;
 			memcpy((char *)buf + got, &v, 2);
 			got += 2;
 		} else {
 			u8 v;
-			pci_read_config_byte(pdev, cur, &v);
+			AWNT_MAY_SLEEP(pci_read_config_byte(pdev, cur, &v));
 			((char *)buf)[got] = v;
 			got += 1;
 		}
@@ -1007,16 +1086,25 @@ NTCALL ULONG HalSetBusDataByOffset(int bustype, ULONG bus, ULONG slot,
 		unsigned cur = off + put;
 		if (len - put >= 4 && !(cur & 3)) {
 			u32 v;
+			bool bad;
 			memcpy(&v, (char *)buf + put, 4);
-			pci_write_config_dword(pdev, cur, v);
+			AWNT_MAY_SLEEP(bad = pci_write_config_dword(pdev, cur, v));
+			if (bad)
+				break; /* a failed access ends the transfer */
 			put += 4;
 		} else if (len - put >= 2 && !(cur & 1)) {
 			u16 v;
+			bool bad;
 			memcpy(&v, (char *)buf + put, 2);
-			pci_write_config_word(pdev, cur, v);
+			AWNT_MAY_SLEEP(bad = pci_write_config_word(pdev, cur, v));
+			if (bad)
+				break;
 			put += 2;
 		} else {
-			pci_write_config_byte(pdev, cur, ((char *)buf)[put]);
+			bool bad;
+			AWNT_MAY_SLEEP(bad = pci_write_config_byte(pdev, cur, ((char *)buf)[put]));
+			if (bad)
+				break;
 			put += 1;
 		}
 	}
@@ -1041,10 +1129,12 @@ u8 awnt_ksd_shadow[0x1000] __aligned(0x1000);
 static void awnt_ksd_fill(void)
 {
 	u64 boot = ktime_get_boottime_ns();
-	u64 real = ktime_get_real_ns() + 11644473600ull * 10000000ull;
+	/* convert to the Windows 100 ns unit FIRST: the epoch offset below is
+	 * already counted in 100 ns units, scaling the sum would scale it twice */
+	u64 real = ktime_get_real_ns() / 100 + 11644473600ull * 10000000ull;
 
 	*(u64 *)(void *)(awnt_ksd_shadow + 0x008) = boot / 100;    /* InterruptTime */
-	*(u64 *)(void *)(awnt_ksd_shadow + 0x014) = real / 100;    /* SystemTime */
+	*(u64 *)(void *)(awnt_ksd_shadow + 0x014) = real;          /* SystemTime */
 	*(u64 *)(void *)(awnt_ksd_shadow + 0x320) = boot / 100000; /* TickCountQuad */
 }
 

@@ -98,8 +98,9 @@ If a program you care about fails, open an issue with the `--list` output and th
 applies at `insmod`, `DriverEntry`/`DriverUnload` as `init_module`/`cleanup_module`). It is a static
 translation: nothing is interpreted or built at run time. The runtime kernel shim (`runtime/ntk/`)
 provides the ntoskrnl functions a driver may call; anything the shim does not provide, and anything the
-decoder cannot vouch for (segment prefixes, privileged instructions, non-standard encodings), stops the
-translation loudly instead of guessing.
+decoder cannot vouch for (segment prefixes, port/MSR/HLT-class privileged instructions, non-standard
+encodings), stops the translation loudly instead of guessing. Ordinary ring-0 instructions such as
+CLI/STI are accepted: they are within the privilege the translated driver already runs with.
 
 This is deliberately hard to run: every invocation requires
 `--i-am-fully-aware-that-i-could-compromise-the-kernel`, because a translated driver runs with full

@@ -106,8 +106,10 @@ typedef struct _DRIVER_OBJECT {
 #define MmCached          1
 #define MmWriteCombined   0x8
 
-/* BUS_DATA_TYPE: only PCIConfiguration is implemented */
-#define PCIConfiguration  2
+/* BUS_DATA_TYPE: only PCIConfiguration is implemented. The WDK enumerates
+ * ConfigurationSpace=0, Cmos, EisaConfiguration, Pos, Cbus, PCIConfiguration=5
+ * (the value 2 belongs to EisaConfiguration). */
+#define PCIConfiguration  5
 
 /* DEVICE_OBJECT, the fields a translated driver may touch early (create,
  * flags, extension, the back-pointer to its driver). The x86-64 WDM layout:

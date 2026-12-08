@@ -31,5 +31,6 @@ x86_64-w64-mingw32-dlltool -m i386:x86-64 -d ntk.def -l libntk.a
 for src in ${*:-*.c}; do
     # vminit.c builds on the host (static, for the microVM), never with mingw
     case "$src" in vminit.c|sysko_vm.c) continue ;; esac
-    case "$src" in *.c) recipe "${src%.c}" ;; esac
+    case "$src" in *.c) ;; *) src="$src.c" ;; esac
+    recipe "${src%.c}"
 done

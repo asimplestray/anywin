@@ -17,7 +17,7 @@ static int g_pool_ok;
  * read-only section (the bytes stay where the image put them) and one in a
  * writable section (the pointer bytes are merges into the writable copy) */
 /* non-static so mingw emits the address constant as a real base relocation */
-adder_t g_ops_ro[2] = {add2, add3b};
+const adder_t g_ops_ro[2] = {add2, add3b}; /* read-only: relocations in .rdata */
 static adder_t g_ops_rw[2] = {0};
 
 static int add2(int a, int b)
@@ -33,7 +33,8 @@ static int add3b(int a, int b)
 /* a switch wide enough for a jump table: rdata-resident, image-relative */
 static int pick(int k)
 {
-    switch (k) {
+    volatile int kk = k; /* keeps the switch a real jump table in the binary */
+    switch (kk) {
     case 0: return 10;
     case 1: return 20;
     case 2: return 30;
