@@ -65,6 +65,10 @@ test: all
 
 coverage: all
 	@python3 tools/coverage/gen.py
+	@python3 tools/kcoverage/gen.py
+
+kcoverage:
+	@python3 tools/kcoverage/gen.py
 
 clean:
 	rm -rf $(BUILD)
