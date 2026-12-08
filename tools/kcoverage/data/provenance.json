@@ -1,6 +1,6 @@
 {
   "windows": "11 24H2",
-  "description": "the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). Extracted on demand at generation time; the repository carries no Microsoft-derived data, only this provenance record.",
+  "description": "the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). The extracted name lists are committed; the binaries (.lib, .nupkg) are not.",
   "source": "https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584",
   "nupkg_sha256": "c393d03dfb640b5c92f546b32f6770ef68cd3aaf691956e7d66d8e2c28a1b55e",
   "extracted": "2026-12-08",

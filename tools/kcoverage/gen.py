@@ -4,13 +4,15 @@
 The user-mode counterpart (tools/coverage/gen.py) counts what the relinker
 binds. This one counts what --sys-to-ko can accept from a real driver:
 
-  denominator   the exports a Windows 11 kernel actually ships. Nothing
-                Microsoft-derived is committed: the generator downloads the
-                official WDK NuGet package (URL and sha256 pinned below),
-                verifies the hash, extracts the unique import-library symbol
-                names of Lib/<build>/km/x64 and caches them in data/
-                (gitignored). data/provenance.json records the pinned
-                package, the extraction date and the method.
+  denominator   the exports a Windows 11 kernel actually ships: the unique
+                import-library symbol names of Lib/<build>/km/x64, extracted
+                from the official WDK NuGet package (URL and sha256 pinned
+                below) and committed as data/*.exports.txt so the generator
+                runs offline. The binaries themselves (.lib, .nupkg) are
+                never committed -- names are facts, binaries are not ours to
+                redistribute. data/provenance.json records the pinned
+                package, the extraction date and the method; --refresh
+                re-extracts (and moves the pin) when a newer build is wanted.
   provided      the APIs runtime/ntk implements and tool/sysko.c accepts,
                 parsed from the code: EXPORT_SYMBOL and the ntk_apis[] table.
                 tests/sysko.sh already asserts the two lists agree; this
@@ -99,7 +101,7 @@ def lib_exports(libbytes):
 
 
 def refresh(force=False):
-    """download + verify + extract the pinned package into the gitignored cache"""
+    """download + verify + extract the pinned package, updating data/*.exports.txt"""
     cache = DATA / f"{NUGET['package'].lower()}.{NUGET['version']}.nupkg"
     if force or not cache.exists():
         print(f"kcoverage: downloading {NUGET['package']} {NUGET['version']} "
@@ -224,11 +226,10 @@ def main():
     w("`--sys-to-ko` translation accepts from a real driver, against what a")
     w(f"Windows {prov['windows']} kernel actually exports.")
     w("")
-    w("Denominator: " + prov["description"] + ". Nothing Microsoft-derived is")
-    w("committed: the generator downloads the pinned official package (hash")
-    w("checked) and caches the extracted name lists in `data/`, which is")
-    w("gitignored. Re-run `python3 tools/kcoverage/gen.py --refresh` to move")
-    w("the pinned package to a newer kernel build.")
+    w("Denominator: " + prov["description"] + " The name lists are committed")
+    w("as `data/*.exports.txt` so the document is reproducible offline; the")
+    w("binaries themselves are not. `--refresh` re-extracts from the pinned")
+    w("package (hash checked) and moves the pin when a newer build is wanted.")
     w("")
     w("| Metric | Provided | Total | Coverage |")
     w("|---|---:|---:|---:|")
