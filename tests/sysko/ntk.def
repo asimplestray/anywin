@@ -1,0 +1,22 @@
+LIBRARY ntoskrnl.exe
+EXPORTS
+DbgPrint
+DbgPrintEx
+ExAllocatePoolWithTag
+ExFreePoolWithTag
+RtlInitUnicodeString
+RtlInitAnsiString
+KeQuerySystemTime
+MmMapIoSpace
+MmUnmapIoSpace
+IoCreateDevice
+IoDeleteDevice
+IoCreateSymbolicLink
+IoDeleteSymbolicLink
+IofCompleteRequest
+KeBugCheckEx
+__C_specific_handler
+LIBRARY hal.dll
+EXPORTS
+HalGetBusDataByOffset
+HalSetBusDataByOffset

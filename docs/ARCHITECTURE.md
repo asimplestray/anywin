@@ -138,3 +138,69 @@ its thread (X events, the message pump, DirectInput reads, waits over 2 ms, pres
 
 Only general Win32 mechanisms, never application-specific behavior (`tests/no_overfit.sh` checks
 this); each new capability gets a regression test. See [AGENTS.md](../AGENTS.md).
+
+
+## Kernel drivers: --sys-to-ko
+
+`tool/sysko.c` translates one x86-64 `.sys` into a Linux module project: `<name>.S` (assembly the kernel
+builds with kbuild), embedding `<name>_image.bin` (the verbatim image via `.incbin`) and a `Makefile`.
+The rules follow from what a
+Linux module is on kernel >= 6.4: text, rodata and data sections of a loaded module are separate
+allocations, so nothing may assume the PE layout is contiguous at run time — every reference that has
+to survive the move is an ELF relocation the module loader applies before the code runs.
+
+- The image copy (`.aw_img`, R+X) carries the bytes of every emitted section, including the PE headers
+  and padding; image-relative distances inside it are preserved by construction, so rip-relative
+  references whose target stays in read-only memory need no relocation.
+- The merged writable copy (`.aw_data`, R+W) carries the contents of every writable section.
+  References to it become relocations.
+- IAT slots (`FirstThunk`; `OriginalFirstThunk` only names them) and every base-relocated pointer
+  (`DIR64`) become `.quad <symbol>` expressions; `HIGHLOW` and anything by ordinal refuses.
+- A linear sweep decodes every executable byte; rip-relative references whose target lies in a
+  writable section become `R_X86_64_PC32` sites compensating for instruction bytes after the
+  displacement. An instruction the decoder cannot vouch for — fs/gs segment prefixes (KPCR/TEB access),
+  VEX/EVEX, port and MSR instructions, prefixes the 32-bit addressing uses — refuses the translation.
+- `--check` verifies on the host, never in any kernel: it assembles the generated `<name>.S`, simulates
+  the module loader's relocation application on two bases 16 MiB apart, refuses `PC32` overflow exactly
+  like the kernel would, and re-sweeps the relocated code with capstone, an independent decoder;
+  objdump's libopcodes proved unreliable for this (it splits multi-prefix nop padding and mis-slices
+  one move form), so the sweep does not use it.
+
+The shim `runtime/ntk/` (kbuild module `awnt`) provides the ntoskrnl subset a translated driver may
+import (`tests/sysko/ntk.def`); `ntk_abi.h` is the one header both sides compile, DRIVER_OBJECT with
+real WDM x64 offsets. Anything outside the list stops the translation. The translated driver and the
+shim never share memory beyond the calls: the shim keeps its own pool accounting (tags) and reports
+`DriverEntry`'s registry path.
+
+Everything above refuses rather than guesses. Running a translated module happens only inside the
+microVM (`tests/sysko_vm.sh`), never on the host: it boots QEMU/KVM with the running host's own kernel
+image, an initramfs whose PID 1 is a static C helper (`tests/sysko/vminit.c`, no busybox, direct
+syscalls, four CPUs), and inside it runs three stages, each checked against a freshly drained kernel
+log (`syslog(READ_CLEAR)`): (1) repeated load/run/unload cycles; (2) two translated drivers against
+one shim — sequentially, to prove the shim resets, and then concurrently from two threads, where the
+shim's claim rejects the loser with `-EBUSY` while a duplicate shim load refuses with `-EEXIST`;
+(3) one final full sequence with every documented marker. `VM_CPUS` and `VM_MEMMiB` override the VM
+shape for one-off flavors (the 1-CPU/256 MiB flavor passes too). The cross-ABI discipline the mechanism
+relies on: everything the driver calls (the shim's exports) is `ms_abi`, everything the shim calls
+back (the driver's `DriverUnload`, the entry point) is called through `ms_abi` pointer types from
+`ntk_abi.h`, and `<name>.S`'s stub claims the shim before `DriverEntry`, keeps the entry pointer in a
+callee-saved register across the shim calls and reserves the Microsoft shadow space. and the generated stub establishes the Microsoft 16-byte stack alignment by itself (it saves
+`rsp` in `rbp`, has `and $-16, %rsp`, and restores through `rbp` on both `init_module` and
+`cleanup_module`): the kernel calls module init with the Linux 8-byte stack preference
+(`-mpreferred-stack-boundary=3`), so whether the entry is 16-aligned depends on the caller, and a
+seam that crosses without realigning faults on the image's first `movaps` — reproduced on a
+7.0.0-generic kernel (Ubuntu/Zorin family) and held back to `tests/sysko.sh`, which refuses a stub
+without the two force-alignments. The shim keeps
+no shared mutable state without considering concurrency: the formatter's conversion buffers are
+per-CPU and the one-driver claim is an atomic exchange. As of the current tree this gate passes with
+a warning-free shim build, and every documented marker lands in the microVM ring buffer across all
+stages. The gate also runs against kernel images it does not build from: booted with the `vmlinuz`
+and headers of a running Ubuntu-family kernel (module shim compiled by that kernel's pinned gcc),
+it reproduces a real distribution kernel inside the microVM — the same driver image produced the
+same markers there as on the host that kernel came from, whose real machine first panicked until
+the alignment was fixed. That makes the microVM the first testbed a contributor needs: the
+kernel-side behavior it shows is the behavior a distribution kernel delivers on hardware. On the
+host, `tests/sysko_fuzz.sh` drives mutated driver binaries through the translator: it
+must never hang, never crash, and any mutant it translates must still pass `--check`, which is where
+refuse-rather-than-guess is enforced (currently: 64 mutations, 18 refused, the rest translated and
+vouched).

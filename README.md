@@ -91,6 +91,29 @@ ANYWIN_STRICT=1 ./app     # stop at the first unimplemented Win32 function
 If a program you care about fails, open an issue with the `--list` output and the log
 ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
+## Kernel drivers (ultra-experimental)
+
+`anywin --sys-to-ko` translates an x86-64 Windows kernel driver (`.sys`) into a Linux module project
+(the image copied verbatim into one ELF section, every memory reference an ELF relocation the kernel
+applies at `insmod`, `DriverEntry`/`DriverUnload` as `init_module`/`cleanup_module`). It is a static
+translation: nothing is interpreted or built at run time. The runtime kernel shim (`runtime/ntk/`)
+provides the ntoskrnl functions a driver may call; anything the shim does not provide, and anything the
+decoder cannot vouch for (segment prefixes, privileged instructions, non-standard encodings), stops the
+translation loudly instead of guessing.
+
+This is deliberately hard to run: every invocation requires
+`--i-am-fully-aware-that-i-could-compromise-the-kernel`, because a translated driver runs with full
+kernel privilege and a bug in it can crash the host. Test it only inside a virtual machine, never on
+the running host: `tests/sysko.sh` verifies everything verifiable on the host (the shim/API/deffile
+agreement, the guard, the translation and `--check`, which simulates the kernel's module loader and
+re-sweeps the code with capstone), and `tests/sysko_vm.sh` boots a 4-CPU QEMU/KVM microVM with the
+running host's own kernel image and an initramfs whose PID 1 is a static C helper; inside it the
+driver and the shim are loaded, run and unloaded repeatedly, two translated drivers race one shim
+(the loser is refused with -EBUSY, a duplicate shim load with -EEXIST) and every dmesg marker is
+verified per stage against a freshly drained kernel log (this gate currently passes). The refusal
+path is fuzzed on the host by `tests/sysko_fuzz.sh`: mutated driver binaries must either be refused
+or still pass `--check`; the translator never hangs or crashes.
+
 ## Requirements
 
 - x86-64 Linux with an X server (Xorg, or XWayland on a Wayland desktop).

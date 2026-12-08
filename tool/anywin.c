@@ -35,6 +35,9 @@
 #include "../runtime/modmap.h"
 #include "x86_argbytes.h"
 
+/* tool/sysko.c: the --sys-to-ko mode (Windows .sys driver -> Linux .ko project) */
+int sysko_main(int argc, char **argv);
+
 /*
  * Constants of runtime/modtab.h. The header is not included: its comments contain
  * a star-slash sequence in the middle of a word list, which closes the comment early,
@@ -2090,6 +2093,15 @@ static void usage(void)
 
 int main(int argc, char **argv)
 {
+    /* the kernel-driver translation mode handles its own options and needs no
+     * exe relinking; it requires its own acknowledgement flag */
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--sys-to-ko")) {
+            int rc = sysko_main(argc, argv);
+            if (fflush(stdout) || ferror(stdout))
+                return 1;
+            return rc;
+        }
     const char *in = NULL, *out = NULL, *rt = NULL, *cc = getenv("CC");
     int keep = 0, list = 0;
     char **dll_paths = NULL;

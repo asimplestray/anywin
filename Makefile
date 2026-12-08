@@ -30,9 +30,9 @@ RT32_OBJS   := $(patsubst runtime/%.c,$(BUILD)/rt32/%.o,$(RT32_SRCS))
 
 all: $(BUILD)/anywin $(BUILD)/libanywin.o $(BUILD)/libanywin_steam.o $(if $(HAVE32),$(BUILD)/libanywin32.o)
 
-$(BUILD)/anywin: tool/anywin.c runtime/modmap.h runtime/modtab.h
+$(BUILD)/anywin: tool/anywin.c tool/sysko.c runtime/modmap.h runtime/modtab.h
 	@mkdir -p $(dir $@)
-	$(CC) $(TOOLFLAGS) -o $@ tool/anywin.c
+	$(CC) $(TOOLFLAGS) -o $@ tool/anywin.c tool/sysko.c
 
 $(BUILD)/rt/%.o: runtime/%.c $(RT_HDRS)
 	@mkdir -p $(dir $@)
