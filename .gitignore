@@ -22,3 +22,6 @@ per_game_analysis/
 
 # proprietary programs kept out of the repository entirely (DMCA): the game folder is local only
 game/
+tools/kcoverage/data/*.lib
+tools/kcoverage/data/*.exports.txt
+tools/kcoverage/data/*.nupkg

@@ -4,33 +4,55 @@
 The user-mode counterpart (tools/coverage/gen.py) counts what the relinker
 binds. This one counts what --sys-to-ko can accept from a real driver:
 
-  denominator   the exports a Windows 11 kernel actually ships, taken from
-                Microsoft's own WDK import libraries (Lib/<build>/km/x64/
-                *.lib, NuGet Microsoft.Windows.WDK.x64). The .lib files are
-                not committed; the extracted name lists are (data/
-                *.exports.txt), with the provenance in data/provenance.json.
+  denominator   the exports a Windows 11 kernel actually ships. Nothing
+                Microsoft-derived is committed: the generator downloads the
+                official WDK NuGet package (URL and sha256 pinned below),
+                verifies the hash, extracts the unique import-library symbol
+                names of Lib/<build>/km/x64 and caches them in data/
+                (gitignored). data/provenance.json records the pinned
+                package, the extraction date and the method.
   provided      the APIs runtime/ntk implements and tool/sysko.c accepts,
                 parsed from the code: EXPORT_SYMBOL and the ntk_apis[] table.
                 tests/sysko.sh already asserts the two lists agree; this
                 generator refuses to produce a document when they don't.
   demanded      the import sets of the driver corpus: the test probe (parsed
                 from tests/sysko/probe.sys here) and the real third-party
-                real third-party drivers recorded in this generator's
-                REAL_DRIVERS table with their verification record (a driver
-                binary is not committed).
+                drivers recorded in this generator's REAL_DRIVERS table with
+                their verification record (a driver binary is not committed).
+
+Usage:
+  python3 tools/kcoverage/gen.py                # use the cache, download when missing
+  python3 tools/kcoverage/gen.py --refresh      # re-download and re-extract
 
 Outputs docs/KCOVERAGE.md and tools/kcoverage/summary.json.
 """
+import hashlib
 import json
 import re
 import struct
 import sys
+import urllib.request
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
+
+# the pinned official package the denominator comes from. The names are
+# extracted on the user's machine and cached outside version control: the
+# repository itself carries no Microsoft-derived data, only the method.
+NUGET = {
+    "package": "Microsoft.Windows.WDK.x64",
+    "version": "10.0.26100.6584",  # Windows 11 24H2 (build 26100) kernel surface
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.wdk.x64/"
+           "10.0.26100.6584/microsoft.windows.wdk.x64.10.0.26100.6584.nupkg",
+    "sha256": None,  # filled below from the recorded provenance
+    "libdir": "c/Lib/10.0.26100.0/km/x64",
+    "modules": ("ntoskrnl", "hal", "ndis"),
+}
+NUGET["sha256"] = json.loads((DATA / "provenance.json").read_text())["nupkg_sha256"]
 
 # behaviors a driver sees that differ from the Windows semantics, in one
 # line each. Everything else in the provided set aims to match the name's
@@ -70,11 +92,31 @@ REAL_DRIVERS = {
 SHIM_INTERNAL = re.compile(r"^awnt_|^ntk_")  # shim hooks, not Windows names
 
 
-def lib_exports(libpath):
+def lib_exports(libbytes):
     """unique __imp_ symbol names from a COFF import library"""
-    raw = libpath.read_bytes()
     return sorted(m.decode() for m in set(re.findall(
-        rb"__imp_([A-Za-z_][A-Za-z0-9_@$]+)", raw)))
+        rb"__imp_([A-Za-z_][A-Za-z0-9_@$]+)", libbytes)))
+
+
+def refresh(force=False):
+    """download + verify + extract the pinned package into the gitignored cache"""
+    cache = DATA / f"{NUGET['package'].lower()}.{NUGET['version']}.nupkg"
+    if force or not cache.exists():
+        print(f"kcoverage: downloading {NUGET['package']} {NUGET['version']} "
+              f"(official Microsoft package, {NUGET['url']})")
+        urllib.request.urlretrieve(NUGET["url"], cache)
+    digest = hashlib.sha256(cache.read_bytes()).hexdigest()
+    if digest != NUGET["sha256"]:
+        sys.exit(f"kcoverage: {cache.name} hash mismatch: {digest} != {NUGET['sha256']}")
+    z = zipfile.ZipFile(cache)
+    for mod in NUGET["modules"]:
+        entry = f"{NUGET['libdir']}/{mod}.lib"
+        names = lib_exports(z.read(entry))
+        (DATA / f"{mod}.exports.txt").write_text("\n".join(names) + "\n")
+        print(f"kcoverage: {mod}: {len(names)} exports extracted from {entry}")
+    prov = json.loads((DATA / "provenance.json").read_text())
+    prov["extracted"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    (DATA / "provenance.json").write_text(json.dumps(prov, indent=2) + "\n")
 
 
 def parse_pe_imports(path):
@@ -118,17 +160,17 @@ def parse_pe_imports(path):
 
 
 def main():
-    # the denominator: real export lists (from the .lib when present)
+    if "--refresh" in sys.argv[1:]:
+        refresh(force=True)
+    elif not any(DATA.glob("*.exports.txt")):
+        refresh()
     mods = {}
-    for lib in sorted(DATA.glob("*.lib")):
-        mods[lib.stem.lower()] = lib_exports(lib)
+    for txt in sorted(DATA.glob("*.exports.txt")):
+        mods[txt.stem] = [l for l in txt.read_text().splitlines() if l]
     if not mods:
-        for txt in sorted(DATA.glob("*.exports.txt")):
-            mods[txt.stem] = [l for l in txt.read_text().splitlines() if l]
-    if not mods:
-        sys.exit("kcoverage: no denominators: no data/*.lib and no data/*.exports.txt")
-    prov = json.loads((DATA / "provenance.json").read_text())
+        sys.exit("kcoverage: no denominators: run with --refresh")
     total = sum(len(v) for v in mods.values())
+    prov = json.loads((DATA / "provenance.json").read_text())
 
     # what the shim provides: the two lists must agree
     ntkc = (ROOT / "runtime" / "ntk" / "ntk.c").read_text()
@@ -165,8 +207,7 @@ def main():
         for m, names in info["imports"].items():
             for n in names:
                 demand_total += 1
-                ok = n in accepted
-                demand_ok += ok
+                demand_ok += n in accepted
         demand_rows.append((drv, info))
     for m, names in sorted(probe.items()):
         for n in names:
@@ -183,19 +224,22 @@ def main():
     w("`--sys-to-ko` translation accepts from a real driver, against what a")
     w(f"Windows {prov['windows']} kernel actually exports.")
     w("")
-    w("Denominator: " + prov["description"] + ". The name lists are")
-    w("committed as `data/*.exports.txt`; a `.lib` in `data/` is preferred")
-    w("when present (the extraction is reproducible, see the provenance).")
+    w("Denominator: " + prov["description"] + ". Nothing Microsoft-derived is")
+    w("committed: the generator downloads the pinned official package (hash")
+    w("checked) and caches the extracted name lists in `data/`, which is")
+    w("gitignored. Re-run `python3 tools/kcoverage/gen.py --refresh` to move")
+    w("the pinned package to a newer kernel build.")
     w("")
-    w(f"| Metric | Provided | Total | Coverage |")
-    w(f"|---|---:|---:|---:|")
+    w("| Metric | Provided | Total | Coverage |")
+    w("|---|---:|---:|---:|")
     for m in sorted(mods):
         have = len(by_mod.get(m, []))
         w(f"| `{m}` exports | {have} | {len(mods[m])} | {have/len(mods[m])*100:.2f}% |")
     w(f"| **all modules** | **{len(accepted)}** | **{total}** | **{len(accepted)/total*100:.2f}%** |")
     w("")
-    w("`__C_specific_handler` and the shim's own `awnt_*`/`ntk_*` hooks are")
-    w("counted with the provided set, not with the Windows denominator.")
+    w("`__C_specific_handler` is provided by the Windows kernel too and is")
+    w("counted with the provided set; the shim's own `awnt_*`/`ntk_*` hooks")
+    w("are not Windows names and are not part of this table.")
     w("")
     w("## The provided surface")
     w("")
@@ -228,20 +272,21 @@ def main():
     w("")
     w("| Driver | Module | Imports | Provided | Verified |")
     w("|---|---|---:|---:|---|")
-    rows = [(drv, info, sum(len(v) for v in info["imports"].values())) for drv, info in demand_rows]
-    for drv, info, n in rows:
+    for drv, info, in demand_rows:
+        n = sum(len(v) for v in info["imports"].values())
         ok = sum(1 for names in info["imports"].values() for x in names if x in accepted)
         w(f"| `{drv}` | {info['module']} | {n} | {ok} | yes |")
     w("| `probe.sys` (test) | " + " · ".join(sorted(probe)) + " | "
       + str(sum(len(v) for v in probe.values())) + " | "
-      + str(sum(1 for v in probe.values() for x in v if x in accepted)) + " | every run of tests/sysko_vm.sh |")
+      + str(sum(1 for v in probe.values() for x in v if x in accepted))
+      + " | every run of tests/sysko_vm.sh |")
     w("")
     w("## What the translation refuses, on principle")
     w("")
     for item in [
         "an import the shim does not provide (the list above is the whole surface)",
         "HIGHLOW (32-bit absolute) relocations: the rebased value does not fit",
-        "writable and executable code, except the pre-Win8 INIT artifact whose write bit is dropped with a note",
+        "writable and executable code, except the pre-Win8 INIT era artifact whose write bit is dropped with a note",
         "references into sections the translation does not emit",
         "absolute 64-bit addresses outside the Windows kernel shared data page",
         "privileged hardware instructions (IN/OUT/RDMSR/WRMSR/HLT) without the operator's explicit --allow-privileged-{read,write,halt}",
