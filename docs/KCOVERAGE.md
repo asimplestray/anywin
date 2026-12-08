@@ -5,11 +5,10 @@ The ring-0 counterpart of [`docs/COVERAGE.md`](COVERAGE.md): what the
 `--sys-to-ko` translation accepts from a real driver, against what a
 Windows 11 24H2 kernel actually exports.
 
-Denominator: the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). Extracted on demand at generation time; the repository carries no Microsoft-derived data, only this provenance record.. Nothing Microsoft-derived is
-committed: the generator downloads the pinned official package (hash
-checked) and caches the extracted name lists in `data/`, which is
-gitignored. Re-run `python3 tools/kcoverage/gen.py --refresh` to move
-the pinned package to a newer kernel build.
+Denominator: the import libraries Microsoft ships in the official WDK NuGet package Microsoft.Windows.WDK.x64 10.0.26100.6584 (Lib/10.0.26100.0/km/x64), which embed one entry per export of the matching Windows 11 24H2 kernel binaries (ntoskrnl.exe, HAL.dll, ndis.sys). The extracted name lists are committed; the binaries (.lib, .nupkg) are not. The name lists are committed
+as `data/*.exports.txt` so the document is reproducible offline; the
+binaries themselves are not. `--refresh` re-extracts from the pinned
+package (hash checked) and moves the pin when a newer build is wanted.
 
 | Metric | Provided | Total | Coverage |
 |---|---:|---:|---:|
