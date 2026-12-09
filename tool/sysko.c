@@ -802,7 +802,7 @@ static int dec64(const uint8_t *p, size_t avail, size_t *lenp, long *disp_off, s
 {
     const uint8_t *start = p;
     int rex_w = 0, rex_b = 0, rex = 0, osz = 0, was_f3 = 0;
-    uint8_t m = 0;
+    uint8_t m = 0, b2 = 0;
     long disp = -1;
     size_t dsize = 0;
     unsigned short flags;
@@ -851,7 +851,7 @@ static int dec64(const uint8_t *p, size_t avail, size_t *lenp, long *disp_off, s
     if (b1 == 0x0F) {
         if (!avail)
             BADRET;
-        uint8_t b2 = *p++;
+        b2 = *p++;
         avail--;
         if (b2 == 0x38 || b2 == 0x3A) {
             if (!avail)
@@ -884,6 +884,15 @@ static int dec64(const uint8_t *p, size_t avail, size_t *lenp, long *disp_off, s
         *disp_size = 0;
         return 1;
     }
+
+    /* 0F 71/72/73 are the whole-modrm group shifts with an imm8: the ISA
+     * encodes them REGISTER-ONLY (psrlw xmm, imm8). A mod field below 3 is
+     * not an instruction the processor ever executes, and a decoder that
+     * swallows it would translate bytes it cannot vouch for; capstone
+     * rejects them, so the check would disagree with the sweep later. */
+    if (b1 == 0x0F && (flags & FI8) && (b2 == 0x71 || b2 == 0x72 || b2 == 0x73) &&
+        avail && (*p >> 6) != 3)
+        BADRET;
 
     if (flags & FMO) {
         /* the absolute moffs64 forms exist only with REX.W */
@@ -1768,20 +1777,39 @@ static void emit(Sys *s, const char *bindir)
 /* path of tests/sysko/check_dis.py, found next to the tool binary */
 static void helper_path(char *out, size_t outn)
 {
-    char exe[4096];
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (n <= 0)
-        die("check: cannot locate the tool binary");
-    exe[n] = 0;
-    char *slash = strrchr(exe, '/');
-    if (!slash)
-        die("check: cannot locate the tool binary");
-    *slash = 0;
-    snprintf(out, outn, "%s/../tests/sysko/check_dis.py", exe);
-    char real[4096];
-    if (!realpath(out, real))
-        die("check: %s not found (the --check verifier needs it; pip install capstone)", out);
-    snprintf(out, outn, "%s", real);
+    /* The verifier ships with the source tree, but the executable may be
+     * built anywhere (make BUILD=...), so its own directory cannot be used
+     * to find the script. The Makefile bakes the source-tree path in at
+     * build time; ANYWIN_CHECK_DIS overrides it for an installed tree. */
+    const char *env = getenv("ANYWIN_CHECK_DIS");
+#ifdef ANYWIN_CHECK_DIS_DEFAULT
+    const char *built = ANYWIN_CHECK_DIS_DEFAULT;
+#else
+    const char *built = NULL;
+#endif
+
+    if (!env) {
+        if (built && !access(built, R_OK)) {
+            snprintf(out, outn, "%s", built);
+            return;
+        }
+        char exe[4096];
+        ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+        if (n <= 0)
+            die("check: cannot locate the tool binary");
+        exe[n] = 0;
+        char *slash = strrchr(exe, '/');
+        if (!slash)
+            die("check: cannot locate the tool binary");
+        *slash = 0;
+        snprintf(out, outn, "%s/../tests/sysko/check_dis.py", exe);
+        char real[4096];
+        if (!realpath(out, real))
+            die("check: %s not found (the --check verifier needs it; pip install capstone)", out);
+        snprintf(out, outn, "%s", real);
+        return;
+    }
+    snprintf(out, outn, "%s", env);
 }
 
 /* ---------- host-side check (--check): never the kernel ----------
@@ -1937,12 +1965,19 @@ static void check(Sys *s, const char *bindir)
     EObj e;
     e_load(&e, path);
 
-    /* simulated bases, far apart, exactly one section each */
+    /* simulated bases, far apart, exactly one section each. The gap between
+     * .aw_img and .aw_data is derived from the image size: a fixed gap lets
+     * the writable-copy window [dboff, dboff+dlen] overlap valid image RVAs
+     * once SizeOfImage exceeds it, and a stale reference to an RVA inside
+     * that overlap then passes as "a reference into the copy". */
     enum { IMG = 1, DATA = 2, STUB = 3, UND = 0 };
-    const uint64_t sim[4] = {0x100000000000ull, /* UND (no such symbol may exist) */
-                             0x100000000000ull, /* .aw_img */
-                             0x100000100000ull, /* .aw_data, 16 MiB later */
-                             0x100000200000ull}; /* .aw_stub, another 16 MiB */
+    uint64_t gap = ((uint64_t)s->image_size + 0xfffffull) & ~0xfffffull; /* 1 MiB aligned */
+    if (gap < 0x100000ull)
+        gap = 0x100000ull;
+    uint64_t sim[4] = {0x100000000000ull, /* UND (no such symbol may exist) */
+                      0x100000000000ull,            /* .aw_img */
+                      0x100000000000ull + gap,      /* .aw_data, past the whole image */
+                      0x100000000000ull + 2 * gap}; /* .aw_stub, another gap later */
     int *bcls = xalloc(e.nsh, sizeof *bcls);
     uint64_t *base = xalloc(e.nsh, sizeof *base);
     const char *anm[3] = {".aw_img", ".aw_data", ".aw_stub"};
@@ -2146,8 +2181,12 @@ static void check(Sys *s, const char *bindir)
     }
     if (!fails) {
         /* every rip-relative reference of the relocated image must resolve
-         * inside the image and never into the stale writable span */
-        size_t spancap = 128 + (size_t)s->nsects * 64 + (size_t)s->nruns * 64;
+         * inside the image and never into the stale writable span.
+         *
+         * The arguments grow with the section and run counts, and a section's
+         * RVA is printed in full, so a fixed estimate per pair is not a bound:
+         * the buffer grows instead of appending past its end. */
+        size_t spancap = 256, spanlen = 0;
         char *spanbuf = xalloc((int)spancap, 1);
         spanbuf[0] = 0;
         int nspan = 0;
@@ -2161,18 +2200,53 @@ static void check(Sys *s, const char *bindir)
             if (!(s->sects[i].i_emit && (s->sects[i].chars & PE_MEM_WRITE)))
                 continue;
             char pair[64];
-            snprintf(pair, sizeof pair, "%s0x%x,0x%x", nspan ? ";" : "",
+            int pn = snprintf(pair, sizeof pair, "%s0x%x,0x%x", nspan ? ";" : "",
                      s->sects[i].rva, s->sects[i].rva + s->sects[i].vsize);
-            strcat(spanbuf, pair);
+            if (pn < 0 || (size_t)pn >= sizeof pair)
+                die("check: section span does not fit its buffer");
+            if (spanlen + (size_t)pn + 1 > spancap) {
+                spancap = (spanlen + (size_t)pn + 1) * 2;
+                char *nb = realloc(spanbuf, spancap);
+                if (!nb)
+                    die("out of memory");
+                spanbuf = nb;
+            }
+            memcpy(spanbuf + spanlen, pair, (size_t)pn + 1);
+            spanlen += (size_t)pn;
             nspan++;
         }
+        if (spanlen + 3 + 8 > spancap) {
+            spancap = (spanlen + 3 + 8) * 2;
+            char *nb = realloc(spanbuf, spancap);
+            if (!nb)
+                die("out of memory");
+            spanbuf = nb;
+        }
         strcat(spanbuf, "' '");
+        spanlen += 3;
         int nrun = 0;
         for (int k = 0; k < s->nruns; k++) {
             char rpair[64];
-            snprintf(rpair, sizeof rpair, "%s0x%x,0x%x", nrun++ ? ";" : "",
+            int pn = snprintf(rpair, sizeof rpair, "%s0x%x,0x%x", nrun++ ? ";" : "",
                      s->runs[k].beg, s->runs[k].cend);
-            strcat(spanbuf, rpair);
+            if (pn < 0 || (size_t)pn >= sizeof rpair)
+                die("check: code run does not fit its buffer");
+            if (spanlen + (size_t)pn + 1 > spancap) {
+                spancap = (spanlen + (size_t)pn + 1) * 2;
+                char *nb = realloc(spanbuf, spancap);
+                if (!nb)
+                    die("out of memory");
+                spanbuf = nb;
+            }
+            memcpy(spanbuf + spanlen, rpair, (size_t)pn + 1);
+            spanlen += (size_t)pn;
+        }
+        if (spanlen + 5 + 8 > spancap) {
+            spancap = (spanlen + 5 + 8) * 2;
+            char *nb = realloc(spanbuf, spancap);
+            if (!nb)
+                die("out of memory");
+            spanbuf = nb;
         }
         strcat(spanbuf, "' 2>&1");
         if (strlen(spanbuf) + strlen(cmd) >= sizeof cmd)

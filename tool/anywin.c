@@ -2094,14 +2094,19 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     /* the kernel-driver translation mode handles its own options and needs no
-     * exe relinking; it requires its own acknowledgement flag */
-    for (int i = 1; i < argc; i++)
-        if (!strcmp(argv[i], "--sys-to-ko")) {
-            int rc = sysko_main(argc, argv);
-            if (fflush(stdout) || ferror(stdout))
-                return 1;
-            return rc;
-        }
+     * exe relinking; it requires its own acknowledgement flag.
+     *
+     * The selector is recognized only where the documented usage puts it (the
+     * first argument). A bare scan for the string treated
+     * `anywin app.exe -o --sys-to-ko` as driver mode, because `--sys-to-ko`
+     * there is the VALUE of -o; that command used to write the ELF to a file
+     * of that name, and must keep doing so. */
+    if (argc > 1 && !strcmp(argv[1], "--sys-to-ko")) {
+        int rc = sysko_main(argc, argv);
+        if (fflush(stdout) || ferror(stdout))
+            return 1;
+        return rc;
+    }
     const char *in = NULL, *out = NULL, *rt = NULL, *cc = getenv("CC");
     int keep = 0, list = 0;
     char **dll_paths = NULL;

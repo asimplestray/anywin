@@ -98,7 +98,7 @@ static void report(const char *what, long r)
             num2[--p2] = (char)('0' + ee % 10);
             ee /= 10;
         } while (ee);
-        for (const char *q = &num2[p]; *q; q++)
+        for (const char *q = &num2[p2]; *q; q++)
             buf[n++] = *q;
     } else
         buf[n++] = '0';
@@ -234,6 +234,10 @@ int main(void)
             fails++;
         if (rmmod("probe_b") != 0)
             fails++;
+        /* the sequential loads above already wrote their own
+         * "DriverEntry ok"; drain the log now so the race stage can only
+         * see a marker the race winner wrote itself */
+        klog(log_stage, sizeof log_stage);
         /* concurrently: one of the two loads, the other must get -EBUSY */
         struct loadjob a = { "/probe_a.ko", 0 };
         struct loadjob b = { "/probe_b.ko", 0 };

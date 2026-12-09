@@ -84,7 +84,21 @@ grep -c "andq \$-16, %rsp" "$build/sysko_probe/probe/probe.S" 2>/dev/null | grep
     rc=1
 }
 
-# 4. refusal: a driver importing a symbol outside the shim whitelist must fail
+# 4. refusal: a driver importing a symbol outside the shim whitelist must fail.
+# The fixture generation is a hard prerequisite: a missing tool or a failed
+# build must fail the test, not silently skip the refusal assertions and let
+# the script print "refusals hold" without having tested anything.
+command -v x86_64-w64-mingw32-dlltool >/dev/null 2>&1 || {
+    echo "sysko: x86_64-w64-mingw32-dlltool is required for the refusal fixture" >&2
+    exit 1
+}
+command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1 || {
+    echo "sysko: x86_64-w64-mingw32-gcc is required for the refusal fixture" >&2
+    exit 1
+}
+# recreate the directory so a stale bad.sys from an earlier run cannot stand
+# in for a fixture that failed to build this time
+rm -rf "$build/sysko_bad"
 mkdir -p "$build/sysko_bad"
 cat >"$build/sysko_bad/fake.def" <<'EOF'
 LIBRARY ntoskrnl.exe
@@ -99,9 +113,13 @@ grep -q HalDisplayString "$root/tool/sysko.c" && {
     exit 1
 }
 # build a tiny .sys that imports HalDisplayString through the import library
-x86_64-w64-mingw32-dlltool -m i386:x86-64 -l "$build/sysko_bad/fake.lib" -d "$build/sysko_bad/fake.def" 2>/dev/null || true
-if [ -f "$build/sysko_bad/fake.lib" ]; then
-    cat >"$build/sysko_bad/bad.c" <<'EOF'
+x86_64-w64-mingw32-dlltool -m i386:x86-64 -l "$build/sysko_bad/fake.lib" -d "$build/sysko_bad/fake.def" \
+    >"$build/sysko_bad/dlltool.log" 2>&1 || {
+    cat "$build/sysko_bad/dlltool.log" >&2
+    echo "sysko: dlltool failed to build the refusal fixture" >&2
+    exit 1
+}
+cat >"$build/sysko_bad/bad.c" <<'EOF'
 void *ExAllocatePoolWithTag(int, unsigned long long, unsigned long);
 void ExFreePoolWithTag(void *, unsigned long);
 void RtlInitUnicodeString(void *, const unsigned short *);
@@ -114,21 +132,22 @@ void DriverEntry(void *a, void *b)
     HalDisplayString("no\n");
 }
 EOF
-    x86_64-w64-mingw32-gcc -O0 -nostdlib -Wl,-e,DriverEntry -Wl,--subsystem,native \
-        -Wl,--dynamicbase -o "$build/sysko_bad/bad.sys" "$build/sysko_bad/bad.c" "$build/sysko_bad/fake.lib" 2>/dev/null \
-    || true
-    if [ -f "$build/sysko_bad/bad.sys" ]; then
-        if "$bin" --sys-to-ko --i-am-fully-aware-that-i-could-compromise-the-kernel \
-                "$build/sysko_bad/bad.sys" -o "$build/sysko_bad/out" 2>"$build/sysko_bad/bad.log"; then
-            echo "sysko: an import outside the shim whitelist did not stop the translation" >&2
-            rc=1
-        fi
-        grep -q "HalDisplayString" "$build/sysko_bad/bad.log" || {
-            echo "sysko: whitelist refusal without the symbol name" >&2
-            rc=1
-        }
-    fi
+x86_64-w64-mingw32-gcc -O0 -nostdlib -Wl,-e,DriverEntry -Wl,--subsystem,native \
+    -Wl,--dynamicbase -o "$build/sysko_bad/bad.sys" "$build/sysko_bad/bad.c" "$build/sysko_bad/fake.lib" \
+    >"$build/sysko_bad/gcc.log" 2>&1 || {
+    cat "$build/sysko_bad/gcc.log" >&2
+    echo "sysko: the compiler failed to build the refusal fixture" >&2
+    exit 1
+}
+if "$bin" --sys-to-ko --i-am-fully-aware-that-i-could-compromise-the-kernel \
+        "$build/sysko_bad/bad.sys" -o "$build/sysko_bad/out" 2>"$build/sysko_bad/bad.log"; then
+    echo "sysko: an import outside the shim whitelist did not stop the translation" >&2
+    rc=1
 fi
+grep -q "HalDisplayString" "$build/sysko_bad/bad.log" || {
+    echo "sysko: whitelist refusal without the symbol name" >&2
+    rc=1
+}
 
 if [ $rc -ne 0 ]; then echo "sysko: FAILED" >&2; exit 1; fi
 echo "sysko: ok (API lists agree, guard enforced, probe translates, --check clean, refusals hold)"

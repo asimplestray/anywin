@@ -32,7 +32,8 @@ all: $(BUILD)/anywin $(BUILD)/libanywin.o $(BUILD)/libanywin_steam.o $(if $(HAVE
 
 $(BUILD)/anywin: tool/anywin.c tool/sysko.c runtime/modmap.h runtime/modtab.h
 	@mkdir -p $(dir $@)
-	$(CC) $(TOOLFLAGS) -o $@ tool/anywin.c tool/sysko.c
+	$(CC) $(TOOLFLAGS) -DANYWIN_CHECK_DIS_DEFAULT='"$(CURDIR)/tests/sysko/check_dis.py"' \
+		-o $@ tool/anywin.c tool/sysko.c
 
 $(BUILD)/rt/%.o: runtime/%.c $(RT_HDRS)
 	@mkdir -p $(dir $@)

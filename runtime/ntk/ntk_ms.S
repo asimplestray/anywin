@@ -54,9 +54,10 @@
 	mov	56(%rax), %rdx
 	mov	%rdx, 120(%rsp)
 	mov	32(%rsp), %rcx		/* fmt: ms_abi argument 1 */
-	lea	40(%rsp), %rdx		/* slots 1..10: ms_abi argument 2 */
+	lea	40(%rsp), %rdx		/* slots 1..11: ms_abi argument 2 */
 	call	ntk_dbg_impl
 	leave
+	xor	%eax, %eax		/* STATUS_SUCCESS: DbgPrint returns a status */
 	RET
 	SYM_FUNC_END(DbgPrint)
 
@@ -91,6 +92,7 @@
 	lea	40(%rsp), %rdx		/* compid, level, variadic tail: argument 2 */
 	call	ntk_dbg_impl_ex
 	leave
+	xor	%eax, %eax		/* STATUS_SUCCESS: DbgPrintEx returns a status */
 	RET
 	SYM_FUNC_END(DbgPrintEx)
 

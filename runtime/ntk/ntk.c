@@ -32,7 +32,13 @@
  * that section must therefore not sleep, so every shim call that can sleep
  * (mutexes, GFP_KERNEL allocation, mapping, the PCI bus) closes and reopens
  * the section around itself with this wrapper. The stubs guarantee the
- * section is held on every path that reaches the shim from the image. */
+ * section is held on every path that reaches the shim from the image.
+ *
+ * The lifecycle hooks the stub itself calls (awnt_driver_release and the
+ * drain helpers it runs) are NOT in that section: the stub opens the section
+ * around the image call and the driver's unload only. Those helpers must use
+ * plain kernel calls, never this wrapper, or the section is closed without
+ * having been opened. */
 #define AWNT_MAY_SLEEP(expr_) \
 	do { \
 		kernel_fpu_end(); \
@@ -60,8 +66,8 @@ NTCALL long awnt_driver_claim(void);
 static void awnt_dev_drain(void);
 static void awnt_map_drain(void);
 NTCALL void awnt_driver_release(void);
-NTCALL void ntk_dbg_impl(const char *fmt, const void *desc);
-NTCALL void ntk_dbg_impl_ex(const char *fmt, const void *desc);
+NTCALL NTSTATUS ntk_dbg_impl(const char *fmt, const void *desc);
+NTCALL NTSTATUS ntk_dbg_impl_ex(const char *fmt, const void *desc);
 
 /* the translated drivers are x86-64 only at this point */
 #ifdef CONFIG_X86_64
@@ -115,7 +121,7 @@ static void awnt_map_drain(void)
 {
 	struct awnt_map *m, *nx;
 
-	AWNT_MAY_SLEEP(mutex_lock(&awnt_mapmux));
+	mutex_lock(&awnt_mapmux);
 	m = awnt_maps;
 	awnt_maps = NULL;
 	mutex_unlock(&awnt_mapmux);
@@ -123,9 +129,9 @@ static void awnt_map_drain(void)
 		nx = m->next;
 		pr_warn("anywin: unmapping a window a driver left open (%px)\n", m->base);
 		if (m->cached)
-			AWNT_MAY_SLEEP(memunmap(m->base));
+			memunmap(m->base);
 		else
-			AWNT_MAY_SLEEP(iounmap(m->base));
+			iounmap(m->base);
 		kfree(m);
 		m = nx;
 	}
@@ -183,19 +189,23 @@ NTCALL void awnt_fpu_leave(void)
 /* ---------- DbgPrint: narrow formatting with the NT extensions ---------- */
 
 /* Convert UTF-16LE to an ASCII-safe narrow buffer. Code points above 127
- * print as '?': the shim does not carry a full UTF conversion kernel-side. */
-static DEFINE_PER_CPU(char[512], ntk_wbuf);
+ * print as '?': the shim does not carry a full UTF conversion kernel-side.
+ *
+ * Every caller supplies its own storage. A per-CPU scratch buffer looked
+ * cheaper, but DbgPrint is reachable from DriverUnload with preemption
+ * enabled: after the conversion returns and before the caller copies it out,
+ * a preemption followed by another conversion on the same CPU would overwrite
+ * the text. Storage owned by the call cannot be taken away from it. */
+#define NTK_WBUF_SZ 512
 
-static const char *ntk_widen(const WCHAR_ *w, unsigned long long maxch)
+static const char *ntk_widen(const WCHAR_ *w, unsigned long long maxch,
+			     char *out, size_t cap)
 {
-	/* per-CPU: DbgPrint runs on any CPU, and the conversion is copied
-	 * into the output before the next one starts */
-	char *out = this_cpu_ptr(ntk_wbuf);
 	size_t k = 0;
 	for (unsigned long long i = 0; i < maxch && w && w[i]; i++) {
 		WCHAR_ c = w[i];
 		out[k++] = c < 128 ? (char)c : '?';
-		if (k + 1 >= 512)
+		if (k + 1 >= cap)
 			break;
 	}
 	if (!w)
@@ -205,26 +215,25 @@ static const char *ntk_widen(const WCHAR_ *w, unsigned long long maxch)
 }
 
 /* a UNICODE_STRING argument (Length/MaximumLength are bytes) */
-static const char *ntk_wstring(const UNICODE_STRING *us)
+static const char *ntk_wstring(const UNICODE_STRING *us, char *out, size_t cap)
 {
 	if (!us)
 		return "(null)";
 	if (us->Length > us->MaximumLength || !us->Buffer)
 		return "<bad UNICODE_STRING>";
-	return ntk_widen(us->Buffer, us->Length / sizeof(WCHAR_));
+	return ntk_widen(us->Buffer, us->Length / sizeof(WCHAR_), out, cap);
 }
 
 /* the narrow %Z: the ANSI_STRING's bytes (Buffer, Length bytes), copied
  * because the caller's string may not outlive the printk call */
-static const char *ntk_ansichar(const ANSI_STRING *as)
+static const char *ntk_ansichar(const ANSI_STRING *as, char *out, size_t cap)
 {
+	size_t k = 0;
 	if (!as || !as->Buffer || as->Length == 0)
 		return "";
-	char *out = this_cpu_ptr(ntk_wbuf);
-	size_t k = 0;
 	for (size_t i = 0; i < (size_t)as->Length; i++) {
 		out[k++] = as->Buffer[i];
-		if (k + 1 >= 512)
+		if (k + 1 >= cap)
 			break;
 	}
 	out[k] = 0;
@@ -232,7 +241,11 @@ static const char *ntk_ansichar(const ANSI_STRING *as)
 }
 
 #define NTFMT_MAXOUT 1024
-#define NTARG_SLOTS 10
+/* the descriptor the assembly fills: DbgPrint writes 11 variadic slots
+ * (rdx, r8, r9 and eight stack arguments) and DbgPrintEx 12 (compid, level,
+ * r9 and eight stack arguments). The struct is sized for the larger one so
+ * no argument the wrapper saved is dropped on the floor. */
+#define NTARG_SLOTS 12
 
 enum { NTFMT_V_OK = 0, NTFMT_V_TRUN = 1 };
 
@@ -351,6 +364,8 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 	char cv = fmt[i];
 	/* digits into a local buffer, then padded below */
 	char num[96];
+	/* %S/%W/%wZ conversions land here: storage owned by this call */
+	char widebuf[NTK_WBUF_SZ];
 	const char *s = NULL;
 	char sign = 0;
 	unsigned long long uv = 0;
@@ -359,18 +374,20 @@ static size_t ntfmt_one(const char *fmt, size_t i, size_t flen, ntwalk *w,
 	case 'Z': case 'z':
 		/* plain %Z is an ANSI_STRING (narrow); %wZ a UNICODE_STRING */
 		if (wide)
-			s = ntk_wstring((UNICODE_STRING *)(uintptr_t)TAKE(w));
+			s = ntk_wstring((UNICODE_STRING *)(uintptr_t)TAKE(w), widebuf, sizeof widebuf);
 		else
-			s = ntk_ansichar((ANSI_STRING *)(uintptr_t)TAKE(w));
+			s = ntk_ansichar((ANSI_STRING *)(uintptr_t)TAKE(w), widebuf, sizeof widebuf);
 		i++;
 		break;
 	case 'S': case 'W':
-		s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w), 1ull << 40);
+		s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w), 1ull << 40, widebuf, sizeof widebuf);
 		i++;
 		break;
 	case 's': {
 		if (wide) {
-			s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w), prec >= 0 ? (unsigned long long)prec : 1ull << 40);
+			s = ntk_widen((WCHAR_ *)(uintptr_t)TAKE(w),
+				      prec >= 0 ? (unsigned long long)prec : 1ull << 40,
+				      widebuf, sizeof widebuf);
 		} else {
 			s = (const char *)(uintptr_t)TAKE(w);
 			if (s && prec >= 0) {
@@ -559,29 +576,44 @@ static void ntk_dbg_impl_common(const char *prefix, const char *fmt, const ntarg
 	printk(KERN_DEBUG "%s%s\n", prefix, conv);
 }
 
-/* called by ntk_ms.S: rdi = fmt, rsi = descriptor (slots after the first) */
-NTCALL void ntk_dbg_impl(const char *fmt, const void *desc)
+/* called by ntk_ms.S: rdi = fmt, rsi = descriptor (slots after the first).
+ * DbgPrint's wrapper saves rdx, r8, r9 and eight stack arguments: 11 slots.
+ * Every slot the formatter may walk is initialized; the rest stay zero, so a
+ * format with more conversions than arguments prints zeros instead of
+ * reading uninitialized stack. */
+#define NTDESC_SLOTS_DBGPRINT 11
+
+NTCALL NTSTATUS ntk_dbg_impl(const char *fmt, const void *desc)
 {
 	ntargs a;
-	memcpy(&a, desc, sizeof a);
+
+	memset(&a, 0, sizeof a);
+	memcpy(&a, desc, NTDESC_SLOTS_DBGPRINT * sizeof(u64));
 	ntk_dbg_impl_common("", fmt, &a);
+	return STATUS_SUCCESS;
 }
 
-/* the descriptor of DbgPrintEx carries compid (slot 1) and level (slot 2) */
-NTCALL void ntk_dbg_impl_ex(const char *fmt, const void *desc)
+/* the descriptor of DbgPrintEx carries compid (slot 1) and level (slot 2), so
+ * 9 slots of variadic arguments follow them: r9 and the eight stack slots. */
+#define NTDESC_SLOTS_DBGPRINTEX 9
+
+NTCALL NTSTATUS ntk_dbg_impl_ex(const char *fmt, const void *desc)
 {
 	const u64 *d = desc;
 	char prefix[32];
+	ntargs a;
+
 	snprintf(prefix, sizeof prefix, "[%llx,%llx] ",
 		 (unsigned long long)d[0], (unsigned long long)d[1]);
-	ntargs a;
-	memcpy(&a, d + 2, sizeof a - 2 * sizeof(u64)); /* the first va and the stack tail */
+	memset(&a, 0, sizeof a);
+	memcpy(&a, d + 2, NTDESC_SLOTS_DBGPRINTEX * sizeof(u64));
 	ntk_dbg_impl_common(prefix, fmt, &a);
+	return STATUS_SUCCESS;
 }
 
-/* DbgPrint returns the number of characters on Windows; the translated code
- * built against the VOID prototype above ignores the return value, and the
- * shim keeps the prototype. */
+/* DbgPrint and DbgPrintEx return STATUS_SUCCESS on Windows; the wrappers in
+ * ntk_ms.S put that in eax explicitly, so a driver testing the result takes
+ * the success branch. */
 /* ---------- pool ---------- */
 
 /* Windows pool allocations carry a tag the driver may free with; a small
@@ -604,7 +636,7 @@ static void awnt_pool_drain(void)
 {
 	struct poolhdr *h;
 
-	AWNT_MAY_SLEEP(mutex_lock(&awnt_poolmux));
+	mutex_lock(&awnt_poolmux);
 	h = awnt_pool;
 	awnt_pool = NULL;
 	mutex_unlock(&awnt_poolmux);
@@ -757,7 +789,7 @@ static void awnt_dev_drain(void)
 	struct awnt_link *l, *lt;
 	struct awnt_dev *d;
 
-	AWNT_MAY_SLEEP(mutex_lock(&awnt_domux));
+	mutex_lock(&awnt_domux);
 	d = awnt_devs;
 	awnt_devs = NULL;
 	mutex_unlock(&awnt_domux);
@@ -828,7 +860,8 @@ NTCALL NTSTATUS IoCreateDevice(void *driver, ULONG extsize,
 	awnt_devs = d;
 	awnt_dev_relink((PDRIVER_OBJECT)driver);
 	*out = &d->dobj;
-	pr_info("anywin: device %s created\n", ntk_wstring(name));
+	char wbuf[NTK_WBUF_SZ];
+	pr_info("anywin: device %s created\n", ntk_wstring(name, wbuf, sizeof wbuf));
 done:
 	mutex_unlock(&awnt_domux);
 	return st;
@@ -846,7 +879,9 @@ NTCALL void IoDeleteDevice(void *device)
 	for (pp = &awnt_devs; *pp && *pp != d; pp = &(*pp)->next)
 		;
 	if (*pp) {
-		pr_info("anywin: device %s deleted\n", ntk_wstring(&d->own_name));
+		char wbuf[NTK_WBUF_SZ];
+		pr_info("anywin: device %s deleted\n",
+			ntk_wstring(&d->own_name, wbuf, sizeof wbuf));
 		*pp = d->next;
 		awnt_dev_relink((PDRIVER_OBJECT)d->dobj.DriverObject);
 		kfree(d);
@@ -879,7 +914,8 @@ NTCALL NTSTATUS IoCreateSymbolicLink(PUNICODE_STRING link, PUNICODE_STRING targe
 	l->len = link->Length;
 	memcpy(l->link, link->Buffer, link->Length);
 	list_add(&l->node, &awnt_links);
-	pr_info("anywin: symlink %s created\n", ntk_wstring(link));
+	char wbuf[NTK_WBUF_SZ];
+	pr_info("anywin: symlink %s created\n", ntk_wstring(link, wbuf, sizeof wbuf));
 	mutex_unlock(&awnt_domux);
 	return STATUS_SUCCESS;
 }
@@ -895,7 +931,9 @@ NTCALL NTSTATUS IoDeleteSymbolicLink(PUNICODE_STRING link)
 	list_for_each_entry_safe(l, tmp, &awnt_links, node) {
 		if (l->len == (unsigned)link->Length &&
 		    memcmp(l->link, link->Buffer, link->Length) == 0) {
-			pr_info("anywin: symlink %s deleted\n", ntk_wstring(link));
+			char wbuf[NTK_WBUF_SZ];
+			pr_info("anywin: symlink %s deleted\n",
+				ntk_wstring(link, wbuf, sizeof wbuf));
 			list_del(&l->node);
 			kfree(l);
 			st = STATUS_SUCCESS;
@@ -1112,7 +1150,7 @@ NTCALL ULONG HalSetBusDataByOffset(int bustype, ULONG bus, ULONG slot,
 	return put;
 }
 
-/* ---------- the Windows kernel-mode shared data page ----------
+/* ---------- the Windows kernel-mode shared data page ---------- */
 
 /* KUSER_SHARED_DATA lives at a fixed kernel address (0xfffff78000000000 on
  * x86-64) and compilers inline its reads as a movabs of the page address

@@ -201,6 +201,11 @@ def main():
                 break
         if not placed:
             unplaced.append(api)
+    # the aggregate counts only names that exist in the denominator: a
+    # documented DDI with no ntoskrnl x64 export (KeQuerySystemTime) is
+    # provided but cannot be a fraction of a set that does not contain it,
+    # so it stays visible on its own line instead of inflating the numerator
+    placed_count = len(accepted) - len(unplaced)
 
     # the corpus: the probe's imports parsed here + the recorded real drivers
     probe = parse_pe_imports(ROOT / "tests" / "sysko" / "probe.sys")
@@ -236,8 +241,15 @@ def main():
     for m in sorted(mods):
         have = len(by_mod.get(m, []))
         w(f"| `{m}` exports | {have} | {len(mods[m])} | {have/len(mods[m])*100:.2f}% |")
-    w(f"| **all modules** | **{len(accepted)}** | **{total}** | **{len(accepted)/total*100:.2f}%** |")
+    w(f"| **all modules** | **{placed_count}** | **{total}** | "
+      f"**{placed_count/total*100:.2f}%** |")
     w("")
+    if unplaced:
+        w(f"{len(unplaced)} further provided name(s) the Windows kernel does not export")
+        w("(documented DDIs; listed below) are not counted in the aggregate, so")
+        w("`all modules` is provided exports placed in the denominator, not the")
+        w(f"raw provided set ({len(accepted)}).")
+        w("")
     w("`__C_specific_handler` is provided by the Windows kernel too and is")
     w("counted with the provided set; the shim's own `awnt_*`/`ntk_*` hooks")
     w("are not Windows names and are not part of this table.")
@@ -303,12 +315,15 @@ def main():
         "generated": now,
         "denominator": {m: len(v) for m, v in mods.items()},
         "provided": len(accepted),
+        "provided_placed": placed_count,
+        "provided_unplaced": len(unplaced),
         "corpus": {"imports": demand_total, "provided": demand_ok},
         "provenance": prov,
     }
     (HERE / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(f"kcoverage: docs/KCOVERAGE.md: {len(accepted)} provided, "
-          f"{total} in the Windows denominator ({len(accepted)/total*100:.2f}%), "
+    print(f"kcoverage: docs/KCOVERAGE.md: {placed_count} provided placed "
+          f"({len(accepted)} provided, {len(unplaced)} unplaced), "
+          f"{total} in the Windows denominator ({placed_count/total*100:.2f}%), "
           f"corpus {demand_ok}/{demand_total}")
 
 

@@ -29,8 +29,23 @@ recipe() {
 x86_64-w64-mingw32-dlltool -m i386:x86-64 -d ntk.def -l libntk.a
 
 for src in ${*:-*.c}; do
+    # accept the documented bare name as well as name.c
+    case "$src" in
+        *.c) base=${src%.c} ;;
+        *)   base=$src ;;
+    esac
     # vminit.c builds on the host (static, for the microVM), never with mingw
-    case "$src" in vminit.c|sysko_vm.c) continue ;; esac
-    case "$src" in *.c) ;; *) src="$src.c" ;; esac
-    recipe "${src%.c}"
+    case "$base" in
+        vminit|sysko_vm)
+            echo "build_probe: $base.c is a host program, not a .sys fixture; skipped" >&2
+            continue
+            ;;
+    esac
+    # an unknown target silently skipped here would leave later tests running
+    # an old fixture; refuse it instead
+    [ -f "$base.c" ] || {
+        echo "build_probe: unknown target '$src' (no $base.c)" >&2
+        exit 1
+    }
+    recipe "$base"
 done

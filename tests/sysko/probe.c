@@ -30,25 +30,30 @@ static int add3b(int a, int b)
     return a * b;
 }
 
-/* a switch wide enough for a jump table: rdata-resident, image-relative */
+/* a switch wide enough for a jump table: rdata-resident, image-relative.
+ * The selector comes from a runtime value and each arm does its own
+ * arithmetic, so the compiler must keep a real indirect jump instead of
+ * folding a constant argument into a straight-line return. */
 static int pick(int k)
 {
     volatile int kk = k; /* keeps the switch a real jump table in the binary */
+    int r;
     switch (kk) {
-    case 0: return 10;
-    case 1: return 20;
-    case 2: return 30;
-    case 3: return 40;
-    case 4: return 50;
-    case 5: return 60;
-    case 6: return 70;
-    case 7: return 80;
-    case 8: return 90;
-    case 9: return 100;
-    case 10: return 110;
-    case 11: return 120;
-    default: return -1;
+    case 0:  r = g_counter + 10; break;
+    case 1:  r = g_counter + 20; break;
+    case 2:  r = g_counter + 30; break;
+    case 3:  r = g_counter + 40; break;
+    case 4:  r = g_counter + 50; break;
+    case 5:  r = g_counter + 60; break;
+    case 6:  r = g_counter + 70; break;
+    case 7:  r = g_counter + 80; break;
+    case 8:  r = g_counter + 90; break;
+    case 9:  r = g_counter + 100; break;
+    case 10: r = g_counter + 110; break;
+    case 11: r = g_counter + 120; break;
+    default: r = -1; break;
     }
+    return r;
 }
 
 static void __stdcall driver_unload(void *drv)
@@ -89,8 +94,10 @@ NTSTATUS __stdcall DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING regpath)
     if ((*g_ops_rw[0])(10, 20) != 30)
         return STATUS_UNSUCCESSFUL;
 
-    /* jump table */
-    if (pick(7) != 80 || pick(11) != 120 || pick(99) != -1)
+    /* jump table: runtime selectors, so the arms and the indirect jump are
+     * real instructions in the binary rather than folded constants */
+    volatile int sel = 7;
+    if (pick(sel) != 80 || pick(sel + 4) != 120 || pick(sel + 92) != -1)
         return STATUS_UNSUCCESSFUL;
 
     LARGE_INTEGER t;

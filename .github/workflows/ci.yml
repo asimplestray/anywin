@@ -24,7 +24,8 @@ jobs:
             mingw-w64-gcc clang lld lib32-glibc lib32-gcc-libs \
             xorg-server-xvfb xorg-xprop xdotool metacity imagemagick \
             vulkan-icd-loader vulkan-swrast libxcb \
-            ttf-dejavu ttf-liberation
+            ttf-dejavu ttf-liberation \
+            python-capstone
 
       - uses: actions/checkout@v4
 

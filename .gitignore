@@ -1,5 +1,6 @@
 build*/
 *.o
+*.a
 *.exe
 !todo.exe
 *.ppm

@@ -20,6 +20,12 @@ skip() { echo "sysko_fuzz: SKIP ($*)" >&2; exit 77; }
 [ -x "$bin" ] || fail "run make first"
 [ -r "$root/tests/sysko/probe.sys" ] || fail "no probe.sys (build it with tests/sysko/build_probe.sh)"
 command -v python3 >/dev/null 2>&1 || skip "no python3"
+# the vouching half of this test IS --check, so without capstone the rounds
+# would be silently weaker: skip loudly instead of claiming coverage
+python3 -c 'import capstone' 2>/dev/null || skip "no capstone module (--check needs it)"
+# without timeout(1) the invocation below returns 127 without ever running
+# the translator, and every round would count as a refusal
+command -v timeout >/dev/null 2>&1 || fail "timeout(1) is required to bound each translator run"
 
 mkdir -p "$fz"
 flags="--sys-to-ko --i-am-fully-aware-that-i-could-compromise-the-kernel"
@@ -54,6 +60,12 @@ with open(dst, 'wb') as f:
 PYEOF
     rc=0
     timeout 25 "$bin" $flags "$out/mutant.sys" -o "$out" >/dev/null 2>"$out/t.log" || rc=$?
+    # 126/127 mean the translator could not be launched at all: that is a
+    # harness failure, never a refusal by the translator
+    if [ $rc -eq 126 ] || [ $rc -eq 127 ]; then
+        sed -n 1,5p "$out/t.log" >&2
+        fail "the translator could not be launched on mutant $i (rc=$rc)"
+    fi
     if [ $rc -ge 128 ]; then
         sed -n 1,5p "$out/t.log" >&2
         fail "the translator crashed on mutant $i (signal $((rc - 128)))"
@@ -66,6 +78,10 @@ PYEOF
     # it translated: the independent check must vouch for the result
     crc=0
     timeout 25 "$bin" $flags "$out/mutant.sys" -o "$out" --check >/dev/null 2>"$out/c.log" || crc=$?
+    if [ $crc -eq 126 ] || [ $crc -eq 127 ]; then
+        sed -n 1,5p "$out/c.log" >&2
+        fail "--check could not be launched on mutant $i (rc=$crc)"
+    fi
     if [ $crc -ge 128 ]; then
         sed -n 1,5p "$out/c.log" >&2
         fail "--check crashed on mutant $i"

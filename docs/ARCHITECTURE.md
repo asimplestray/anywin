@@ -161,10 +161,17 @@ to survive the move is an ELF relocation the module loader applies before the co
   displacement. An instruction the decoder cannot vouch for — fs/gs segment prefixes (KPCR/TEB access),
   VEX/EVEX, port and MSR instructions, prefixes the 32-bit addressing uses — refuses the translation.
 - `--check` verifies on the host, never in any kernel: it assembles the generated `<name>.S`, simulates
-  the module loader's relocation application on two bases 16 MiB apart, refuses `PC32` overflow exactly
-  like the kernel would, and re-sweeps the relocated code with capstone, an independent decoder;
-  objdump's libopcodes proved unreliable for this (it splits multi-prefix nop padding and mis-slices
-  one move form), so the sweep does not use it.
+  the module loader's relocation application on two bases farther apart than the whole image (the gap
+  is the image size rounded up to 1 MiB, never less than 1 MiB, so the simulated writable copy can
+  never overlap a valid image RVA), refuses `PC32` overflow the way the kernel would, and re-sweeps the
+  relocated code with capstone, an independent decoder; objdump's libopcodes proved unreliable for this
+  (it splits multi-prefix nop padding and mis-slices one move form), so the sweep does not use it.
+  Its limits are deliberate and explicit: it models ONE synthetic layout (two bases, one section each,
+  no kernel address-space randomization, no module-allocated text), it runs capstone only over the byte
+  ranges the sweep marked as code (data and padding are compared as bytes, not decoded), and its `PC32`
+  overflow test is stricter than Linux 6.12's module loader, which can place the two bases within
+  ±2 GiB on some kernels — a translation that passes `--check` therefore cannot fail that relocation,
+  while one that fails it might still load elsewhere.
 
 The shim `runtime/ntk/` (kbuild module `awnt`) provides the ntoskrnl subset a translated driver may
 import (`tests/sysko/ntk.def`); `ntk_abi.h` is the one header both sides compile, DRIVER_OBJECT with

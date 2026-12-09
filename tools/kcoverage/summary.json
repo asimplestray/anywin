@@ -1,11 +1,13 @@
 {
-  "generated": "2026-12-08",
+  "generated": "2026-12-09",
   "denominator": {
     "hal.exports": 88,
     "ndis.exports": 554,
     "ntoskrnl.exports": 3214
   },
   "provided": 18,
+  "provided_placed": 17,
+  "provided_unplaced": 1,
   "corpus": {
     "imports": 19,
     "provided": 19

@@ -72,8 +72,8 @@ typedef NTWCALL void (*PDRIVER_STARTIO)(void *, void *);
 typedef NTWCALL void (*PDRIVER_INIT)(void *, void *);
 
 typedef struct _DRIVER_OBJECT {
-    ULONG Type;                   /* +0x00 */
-    ULONG Size;                   /* +0x04 */
+    USHORT Type;                  /* +0x00 */
+    USHORT Size;                  /* +0x02 */
     void *DeviceObject;           /* +0x08 */
     ULONG Flags;                  /* +0x10 */
     ULONG pad;                    /* +0x14 */
@@ -151,9 +151,9 @@ typedef NTWCALL long (*__C_SEH_DISPATCH)(void *);
  * convention of these is the native one; the shim compiles matching ms_abi
  * wrappers. */
 NTKAPI
-void DbgPrint(const char *fmt, ...);
+NTSTATUS DbgPrint(const char *fmt, ...);
 NTKAPI
-void DbgPrintEx(unsigned long compid, unsigned long level, const char *fmt, ...);
+NTSTATUS DbgPrintEx(unsigned long compid, unsigned long level, const char *fmt, ...);
 NTKAPI
 void *ExAllocatePoolWithTag(int pooltype, unsigned long long nbytes, unsigned long tag);
 NTKAPI
